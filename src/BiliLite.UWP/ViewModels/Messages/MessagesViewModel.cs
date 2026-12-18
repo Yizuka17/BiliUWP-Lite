@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using BiliLite.Models.Attributes;
 using BiliLite.Models.Common.Msg;
 using BiliLite.ViewModels.Common;
@@ -38,6 +38,22 @@ namespace BiliLite.ViewModels.Messages
         public bool ReplyMeLoading { get; set; }
 
         public bool HasMoreReplyMe { get; set; }
+        public int UnreadCount { get; set; }
+        [DependsOn(nameof(UnreadCount))]
+        public bool HasUnread => UnreadCount > 0;
+        [DependsOn(nameof(UnreadCount))]
+        public string UnreadLabel => UnreadCount > 99 ? "99+" : UnreadCount.ToString();
+        public bool UnreadLoading { get; set; }
+        public ObservableCollection<ReplyMeMessageViewModel> LikeMessages { get; set; }
+        public ObservableCollection<ReplyMeMessageViewModel> AtMessages { get; set; }
+        public bool LikeLoading { get; set; }
+        public bool AtLoading { get; set; }
+        public bool HasMoreLikes { get; set; }
+        public bool HasMoreAt { get; set; }
+        public long? LikeCursorId { get; set; }
+        public long? LikeCursorTime { get; set; }
+        public long? AtCursorId { get; set; }
+        public long? AtCursorTime { get; set; }
 
         [DoNotNotify]
         public long? ReplyMeCurseId { get; set; }

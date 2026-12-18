@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Bilibili.App.Dynamic.V2;
 using BiliLite.Extensions;
 using BiliLite.Extensions.Notifications;
@@ -8,6 +8,7 @@ using BiliLite.Models.Common.Msg;
 using BiliLite.Models.Common.Msg.MsgContent;
 using BiliLite.Models.Common.UserDynamic;
 using BiliLite.Models.Exceptions;
+using BiliLite.Models.Requests;
 using BiliLite.Models.Requests.Api;
 using BiliLite.Models.Requests.Api.User;
 using BiliLite.Modules;
@@ -244,6 +245,7 @@ namespace BiliLite.Services.Biz
                 if (!results.status)
                     throw new CustomizedErrorException(results.message);
                 chatContext.UnreadMsgCount = 0;
+                _ = RefreshUnreadAsync(viewModel);
             }
             catch (Exception ex)
             {
@@ -288,6 +290,7 @@ namespace BiliLite.Services.Biz
 
         public async Task<List<ReplyMeMessageViewModel>> GetReplyMeMsgs(MessagesViewModel viewModel, bool loadMore = false)
         {
+            if (viewModel.ReplyMeLoading) return new List<ReplyMeMessageViewModel>();
             viewModel.ReplyMeLoading = true;
             try
             {
@@ -314,6 +317,7 @@ namespace BiliLite.Services.Biz
                 viewModel.HasMoreReplyMe = !data.data.Cursor.IsEnd;
                 viewModel.ReplyMeCurseId = data.data.Cursor.Id;
                 viewModel.ReplyMeCurseTime = data.data.Cursor.Time;
+                _ = RefreshUnreadAsync(viewModel);
                 return messages;
             }
             catch (Exception ex)
@@ -325,6 +329,126 @@ namespace BiliLite.Services.Biz
             {
                 viewModel.ReplyMeLoading = false;
             }
+        }
+
+        private async Task<JObject> GetNotificationData(ApiModel api)
+        {
+            var result = await api.Request();
+            if (!result.status) return null;
+            var response = await result.GetData<JObject>();
+            return response.success ? response.data : null;
+        }
+
+        public async Task RefreshUnreadAsync(MessagesViewModel viewModel)
+        {
+            if (!SettingService.Account.Logined)
+            {
+                viewModel.UnreadCount = 0;
+                return;
+            }
+            if (viewModel.UnreadLoading) return;
+            viewModel.UnreadLoading = true;
+            var account = SettingService.Account.UserID;
+            try
+            {
+                var feedTask = GetNotificationData(m_messageApi.NotificationUnread());
+                var privateTask = GetNotificationData(m_messageApi.PrivateMessageUnread());
+                await Task.WhenAll(feedTask, privateTask);
+                var feed = await feedTask;
+                var chat = await privateTask;
+                if (!SettingService.Account.Logined || SettingService.Account.UserID != account || feed == null || chat == null) return;
+                long total = new[] { "at", "like", "reply", "sys_msg" }
+                    .Sum(key => Math.Max(0, feed.Value<long?>(key) ?? 0));
+                total += new[] { "follow_unread", "unfollow_unread", "unfollow_push_msg", "biz_msg_follow_unread", "biz_msg_unfollow_unread", "custom_unread" }
+                    .Sum(key => Math.Max(0, chat.Value<long?>(key) ?? 0));
+                viewModel.UnreadCount = (int)Math.Min(int.MaxValue, total);
+            }
+            catch (Exception ex) { _logger.Debug($"获取未读消息数失败: {ex.Message}"); }
+            finally { viewModel.UnreadLoading = false; }
+        }
+
+        public async Task GetNotificationsAsync(MessagesViewModel viewModel, bool likes, bool more = false)
+        {
+            if (likes ? viewModel.LikeLoading : viewModel.AtLoading) return;
+            if (likes) viewModel.LikeLoading = true;
+            else viewModel.AtLoading = true;
+            try
+            {
+                var cursorId = likes ? viewModel.LikeCursorId : viewModel.AtCursorId;
+                var cursorTime = likes ? viewModel.LikeCursorTime : viewModel.AtCursorTime;
+                var data = await GetNotificationData(m_messageApi.NotificationFeed(likes,
+                    more ? cursorId : null, more ? cursorTime : null));
+                if (data == null) throw new CustomizedErrorException("消息加载失败");
+                var page = likes ? data["total"] : data;
+                var messages = new List<ReplyMeMessageViewModel>();
+                IEnumerable<JToken> items = page?["items"]?.Children() ?? Enumerable.Empty<JToken>();
+                if (likes && !more)
+                    items = (data["latest"]?["items"]?.Children() ?? Enumerable.Empty<JToken>()).Concat(items);
+                foreach (var item in items)
+                {
+                    var content = item["item"];
+                    if (content == null) continue;
+                    var user = likes ? item["users"]?.FirstOrDefault() : item["user"];
+                    var count = item.Value<int?>("counts") ?? 1;
+                    var time = item.Value<long?>(likes ? "like_time" : "at_time") ?? 0;
+                    messages.Add(new ReplyMeMessageViewModel
+                    {
+                        Id = item.Value<long?>("id")?.ToString(),
+                        UserId = user?.Value<long?>("mid")?.ToString(),
+                        UserName = user?.Value<string>("nickname") ?? "用户",
+                        UserFace = user?.Value<string>("avatar"),
+                        Content = likes ? (count > 1 ? $"等 {count} 人赞了你" : "赞了你") : content.Value<string>("source_content"),
+                        Title = content.Value<string>("title") ?? content.Value<string>("business"),
+                        Url = content.Value<string>("native_uri"),
+                        Time = DateTimeOffset.FromUnixTimeSeconds(time),
+                        SubjectId = content.Value<long?>("subject_id") ?? 0,
+                        RootId = content.Value<long?>("root_id") ?? 0,
+                        SourceId = content.Value<long?>("source_id") ?? 0,
+                        BusinessId = content.Value<int?>("business_id") ?? 0,
+                    });
+                }
+                var existing = likes ? viewModel.LikeMessages : viewModel.AtMessages;
+                var combined = more && existing != null ? existing.Concat(messages) : messages;
+                var collection = new ObservableCollection<ReplyMeMessageViewModel>(combined.GroupBy(x => x.Id).Select(x => x.First()));
+                var cursor = page?["cursor"];
+                var hasMore = cursor != null && !(cursor.Value<bool?>("is_end") ?? true);
+                if (likes)
+                {
+                    viewModel.LikeMessages = collection;
+                    viewModel.HasMoreLikes = hasMore;
+                    viewModel.LikeCursorId = cursor?.Value<long?>("id");
+                    viewModel.LikeCursorTime = cursor?.Value<long?>("time");
+                }
+                else
+                {
+                    viewModel.AtMessages = collection;
+                    viewModel.HasMoreAt = hasMore;
+                    viewModel.AtCursorId = cursor?.Value<long?>("id");
+                    viewModel.AtCursorTime = cursor?.Value<long?>("time");
+                }
+                _ = RefreshUnreadAsync(viewModel);
+            }
+            catch (Exception ex) { HandleError(ex); }
+            finally
+            {
+                if (likes) viewModel.LikeLoading = false;
+                else viewModel.AtLoading = false;
+            }
+        }
+
+        public async Task LikeNotificationReplyAsync(ReplyMeMessageViewModel message)
+        {
+            if (message.SubjectId <= 0 || message.SourceId <= 0 || message.BusinessId <= 0) return;
+            try
+            {
+                var result = await m_commentApi.Like(message.SubjectId.ToString(), message.SourceId.ToString(),
+                    message.HasLike ? 0 : 1, message.BusinessId).Request();
+                if (!result.status) throw new CustomizedErrorException(result.message);
+                var response = await result.GetData<JObject>();
+                if (!response.success) throw new CustomizedErrorException(response.message);
+                message.HasLike = !message.HasLike;
+            }
+            catch (Exception ex) { HandleError(ex); }
         }
 
         private void OpenImage(object data)

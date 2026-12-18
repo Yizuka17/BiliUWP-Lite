@@ -405,6 +405,8 @@ namespace BiliLite.Controls
         private (int Generation, int Segment) m_lastDanmakuRequest;
         private DateTime m_nextDanmakuRequest;
         private double m_playbackRate = 1.0;
+        private double m_rateBeforeHold = 1.0;
+        private bool m_temporaryRateActive;
         private bool m_alwaysShowProgress;
         private bool m_showCompactProgress;
         private readonly System.Diagnostics.Stopwatch m_controlIdle = System.Diagnostics.Stopwatch.StartNew();
@@ -1869,6 +1871,7 @@ namespace BiliLite.Controls
 
         private Task SetVideoPlaybackRate(double rate)
         {
+            if (m_isDisposing || m_playbackRate == rate) return Task.CompletedTask;
             m_playbackRate = rate;
             m_danmakuController?.SetPlaybackRate(rate);
             return m_playerController.SetRate(rate);
@@ -2565,16 +2568,20 @@ namespace BiliLite.Controls
 
         public void StartHighRateSpeedPlay()
         {
-            m_playerToastService.KeepStart(PlayerToastService.ACCELERATING_KEY, "倍速播放中");
+            if (m_temporaryRateActive || m_isDisposing) return;
+            m_temporaryRateActive = true;
+            m_rateBeforeHold = m_playbackRate;
+            TemporaryRateIndicator.Visibility = Visibility.Visible;
             var highRatePlaySpeed = SettingService.GetValue(SettingConstants.Player.HIGH_RATE_PLAY_SPEED, 2.0d);
             _ = SetVideoPlaybackRate(highRatePlaySpeed);
         }
 
         public void StopHighRateSpeedPlay()
         {
-            m_playerToastService.KeepClose(PlayerToastService.ACCELERATING_KEY);
-            var defaultSpeed = SettingService.GetValue<double>(SettingConstants.Player.DEFAULT_VIDEO_SPEED, 1.0d);
-            _ = SetVideoPlaybackRate(defaultSpeed);
+            if (!m_temporaryRateActive) return;
+            m_temporaryRateActive = false;
+            TemporaryRateIndicator.Visibility = Visibility.Collapsed;
+            _ = SetVideoPlaybackRate(m_rateBeforeHold);
         }
 
         private void OnManipulationStarted(object sender, ManipulationStartedEventArgs e)
@@ -3738,10 +3745,11 @@ namespace BiliLite.Controls
 
         public async void Dispose()
         {
+            if (m_isDisposing) return;
+            m_isDisposing = true;
             _logger.Trace("Dispose PlayerControl");
             // 播放器销毁前关掉小窗，且不回接播放
             CloseMiniWindowIfPlaying();
-            m_isDisposing = true;
             m_danmakuGeneration++;
             SettingService.ValueChanged -= VoteCapsuleSettingChanged;
             SettingService.ValueChanged -= ProgressVisibilitySettingChanged;
@@ -3812,7 +3820,6 @@ namespace BiliLite.Controls
                     _logger.Error("释放弹幕控制器失败", ex);
                 }
 
-                m_isDisposing = false;
             }
         }
 

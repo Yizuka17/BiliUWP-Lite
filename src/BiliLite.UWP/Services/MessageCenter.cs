@@ -1,4 +1,4 @@
-﻿using BiliLite.Controls;
+using BiliLite.Controls;
 using BiliLite.Extensions;
 using BiliLite.Models;
 using BiliLite.Models.Common;
@@ -103,8 +103,43 @@ namespace BiliLite.Services
         ///统一处理Url
         /// </summary>
         /// <param name="par"></param>
+        public static void NavigateToVideoComment(string videoId, long rootId, long replyId, bool dontGoTo = false)
+        {
+            NavigateToPage(null, new NavigationInfo
+            {
+                icon = Symbol.Play, page = typeof(VideoDetailPage), title = "视频加载中...",
+                parameters = $"{videoId}|comment|{rootId}|{replyId}", dontGoTo = dontGoTo,
+            });
+        }
+
+        private static bool TryNavigateCommentUrl(string url, bool dontGoTo)
+        {
+            var path = System.Text.RegularExpressions.Regex.Match(url,
+                @"bilibili://comment/(?:detail|msg_fold)/1/(\d+)/(\d+)(?:/(\d+))?");
+            var root = System.Text.RegularExpressions.Regex.Match(url, @"[?&](?:comment_root_id|root)=(\d+)");
+            var reply = System.Text.RegularExpressions.Regex.Match(url, @"[?&](?:comment_secondary_id|anchor)=(\d+)");
+            if (path.Success)
+            {
+                long.TryParse(path.Groups[2].Value, out var rootId);
+                long.TryParse(reply.Success ? reply.Groups[1].Value : path.Groups[3].Value, out var replyId);
+                NavigateToVideoComment(path.Groups[1].Value, rootId, replyId, dontGoTo);
+                return true;
+            }
+            if (!root.Success) return false;
+            var video = System.Text.RegularExpressions.Regex.Match(url, @"(?:bilibili://video/|bilibili\.com/video/)(?:av)?(\d+|BV[0-9A-Za-z]+)");
+            if (!video.Success && url.Contains("/h5/comment/sub") &&
+                System.Text.RegularExpressions.Regex.IsMatch(url, @"[?&]pageType=1(?:&|$)"))
+                video = System.Text.RegularExpressions.Regex.Match(url, @"[?&]oid=(\d+)");
+            if (!video.Success || !long.TryParse(root.Groups[1].Value, out var commentRoot)) return false;
+            long.TryParse(reply.Groups[1].Value, out var commentReply);
+            NavigateToVideoComment(video.Groups[1].Value, commentRoot, commentReply, dontGoTo);
+            return true;
+        }
+
         public static async Task<bool> HandelUrl(string url, bool dontGoTo = false)
         {
+            if (string.IsNullOrWhiteSpace(url)) return false;
+            if (TryNavigateCommentUrl(url, dontGoTo)) return true;
             var uriHref = "";
             if (url.IsUrl())
             {

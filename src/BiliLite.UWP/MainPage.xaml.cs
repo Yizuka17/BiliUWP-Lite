@@ -290,10 +290,15 @@ namespace BiliLite
         {
             _logger.Trace($"ClosePage: 移除标签 {tabItem?.Header}");
             if (tabItem?.Content is not MyFrame frame || !tabView.TabItems.Contains(tabItem)) return;
+            var closeFrame = frame.CaptureClose();
             tabView.TabItems.Remove(tabItem);
-            frame.Close();
-            frame.PointerPressed -= Content_PointerPressed;
-            tabItem.Content = null;
+            // Complete the visible tab selection before releasing the page and its media resources.
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
+            {
+                closeFrame();
+                frame.PointerPressed -= Content_PointerPressed;
+                tabItem.Content = null;
+            });
             var pageSaveService = App.ServiceProvider.GetRequiredService<PageSaveService>();
             await pageSaveService.RemovePage(frame.PageId);
         }

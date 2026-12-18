@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using BiliLite.Models.Common;
 using BiliLite.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -113,6 +113,31 @@ namespace BiliLite.Models.Requests.Api.User
                 need_cookie = true,
             };
 
+            return api;
+        }
+
+        public ApiModel NotificationUnread() => new ApiModel
+        {
+            method = HttpMethods.Get, baseUrl = "https://api.bilibili.com/x/msgfeed/unread",
+            parameter = "build=0&mobi_app=web", need_cookie = true,
+        };
+
+        public ApiModel PrivateMessageUnread() => new ApiModel
+        {
+            method = HttpMethods.Get, baseUrl = "https://api.vc.bilibili.com/session_svr/v1/session_svr/single_unread",
+            parameter = "build=0&mobi_app=web&unread_type=0", need_cookie = true,
+        };
+
+        public ApiModel NotificationFeed(bool likes, long? cursorId, long? cursorTime)
+        {
+            var kind = likes ? "like" : "at";
+            var api = new ApiModel
+            {
+                method = HttpMethods.Get, baseUrl = $"https://api.bilibili.com/x/msgfeed/{kind}",
+                parameter = "platform=web&build=0&mobi_app=web", need_cookie = true,
+            };
+            if (cursorId.HasValue && cursorTime.HasValue)
+                api.parameter += $"&id={cursorId}&{kind}_time={cursorTime}";
             return api;
         }
 

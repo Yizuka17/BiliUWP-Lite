@@ -1,4 +1,4 @@
-﻿using BiliLite.Services;
+using BiliLite.Services;
 using BiliLite.ViewModels.Common;
 using Microsoft.Extensions.DependencyInjection;
 using PropertyChanged;
@@ -12,6 +12,10 @@ public class ReplyMeMessageViewModel : BaseViewModel
 {
     [DoNotNotify]
     public string Id { get; set; }
+    public long SubjectId { get; set; }
+    public long RootId { get; set; }
+    public long SourceId { get; set; }
+    public int BusinessId { get; set; }
 
     [DoNotNotify]
     public string UserId { get; set; }

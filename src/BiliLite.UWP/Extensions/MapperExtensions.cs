@@ -293,6 +293,10 @@ namespace BiliLite.Extensions
 
 
                 expression.CreateMap<BiliReplyMeData, ReplyMeMessageViewModel>()
+                    .ForMember(dest => dest.SubjectId, opt => opt.MapFrom(src => src.Item.SubjectId))
+                    .ForMember(dest => dest.RootId, opt => opt.MapFrom(src => src.Item.RootId))
+                    .ForMember(dest => dest.SourceId, opt => opt.MapFrom(src => src.Item.SourceId))
+                    .ForMember(dest => dest.BusinessId, opt => opt.MapFrom(src => src.Item.BusinessId))
                     .ForMember(dest => dest.UserId,
                         opt => opt.MapFrom(src =>
                             src.User.Mid))
@@ -319,7 +323,7 @@ namespace BiliLite.Extensions
                             DateTimeOffset.FromUnixTimeSeconds(src.ReplyTime)))
                     .ForMember(dest => dest.Url,
                         opt => opt.MapFrom(src =>
-                            src.Item.NativeUri));
+                            src.Item.NativeUri ?? src.Item.Uri));
 
                 expression.CreateMap<DanmakuItem, DanmakuSimpleItem>()
                     .ForMember(dest => dest.ProgressMs,

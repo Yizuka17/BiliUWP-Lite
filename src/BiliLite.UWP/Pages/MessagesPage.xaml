@@ -18,6 +18,25 @@
                 <ResourceDictionary Source="/Controls/ChatMessages/ChatMessageTemplate.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
+            <DataTemplate x:Key="NotificationItemTemplate" x:DataType="messages:ReplyMeMessageViewModel">
+                <Grid Padding="4,14" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Ellipse Width="42" Height="42" VerticalAlignment="Top">
+                        <Ellipse.Fill><ImageBrush ImageSource="{x:Bind UserFace}" Stretch="UniformToFill"/></Ellipse.Fill>
+                    </Ellipse>
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <TextBlock Text="{x:Bind UserName}" FontSize="15" />
+                        <TextBlock Text="{x:Bind Content}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                            MaxLines="2" Opacity="0.75"/>
+                        <TextBlock Text="{x:Bind TimeStr}" Opacity="0.65" FontSize="12"/>
+                    </StackPanel>
+                </Grid>
+            </DataTemplate>
+
             <Flyout  x:Key="FaceFlyout" x:Name="FaceFlyout">
                 <Grid Width="320">
                     <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="FacePivot" ItemsSource="{x:Bind Path=m_emoteViewModel.Packages,Mode=OneWay}">
@@ -208,7 +227,8 @@
                 </PivotItem.Header>
                 <Grid Padding="12 0" x:Name="ReplyMeGrid" Loaded="ReplyMeGrid_OnLoaded">
                     <muxc:RefreshContainer RefreshRequested="PullRepliesRequested">
-                    <ListView  ItemsSource="{x:Bind m_viewModel.ReplyMeMessages,Mode=OneWay}">
+                    <ListView ItemsSource="{x:Bind m_viewModel.ReplyMeMessages,Mode=OneWay}"
+                              IsItemClickEnabled="True" SelectionMode="None" ItemClick="Notification_ItemClick">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="messages:ReplyMeMessageViewModel">
                                 <Grid Padding="0 24">
@@ -297,8 +317,32 @@
                 <PivotItem.Header>
                     <TextBlock FontSize="15">AT我的</TextBlock>
                 </PivotItem.Header>
-                <Grid x:Name="AtMeGrid" Loaded="AtMeGrid_OnLoaded">
-                    <TextBlock>施工中，敬请期待</TextBlock>
+                <Grid x:Name="AtMeGrid" Padding="12,0" Loaded="AtMeGrid_OnLoaded">
+                    <muxc:RefreshContainer RefreshRequested="PullAtRequested">
+                        <ListView ItemsSource="{x:Bind m_viewModel.AtMessages,Mode=OneWay}" ItemTemplate="{StaticResource NotificationItemTemplate}"
+                                  IsItemClickEnabled="True" SelectionMode="None" ItemClick="Notification_ItemClick">
+                            <ListView.Footer><StackPanel>
+                                <controls:AutoLoadMoreButton Click="LoadMoreAt_Click" AutomaticLoad="LoadMoreAt_Click"
+                                    Visibility="{x:Bind m_viewModel.HasMoreAt,Mode=OneWay}" HorizontalAlignment="Center" Content="加载更多"/>
+                                <muxc:ProgressRing IsActive="{x:Bind m_viewModel.AtLoading,Mode=OneWay}" HorizontalAlignment="Center"/>
+                            </StackPanel></ListView.Footer>
+                        </ListView>
+                    </muxc:RefreshContainer>
+                </Grid>
+            </PivotItem>
+            <PivotItem Margin="0">
+                <PivotItem.Header><TextBlock FontSize="15">收到的赞</TextBlock></PivotItem.Header>
+                <Grid Padding="12,0" Loaded="LikeMeGrid_OnLoaded">
+                    <muxc:RefreshContainer RefreshRequested="PullLikesRequested">
+                        <ListView ItemsSource="{x:Bind m_viewModel.LikeMessages,Mode=OneWay}" ItemTemplate="{StaticResource NotificationItemTemplate}"
+                                  IsItemClickEnabled="True" SelectionMode="None" ItemClick="Notification_ItemClick">
+                            <ListView.Footer><StackPanel>
+                                <controls:AutoLoadMoreButton Click="LoadMoreLikes_Click" AutomaticLoad="LoadMoreLikes_Click"
+                                    Visibility="{x:Bind m_viewModel.HasMoreLikes,Mode=OneWay}" HorizontalAlignment="Center" Content="加载更多"/>
+                                <muxc:ProgressRing IsActive="{x:Bind m_viewModel.LikeLoading,Mode=OneWay}" HorizontalAlignment="Center"/>
+                            </StackPanel></ListView.Footer>
+                        </ListView>
+                    </muxc:RefreshContainer>
                 </Grid>
             </PivotItem>
         </Pivot>

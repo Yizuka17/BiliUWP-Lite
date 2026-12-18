@@ -8,6 +8,7 @@ using BiliLite.Services;
 using BiliLite.Services.Biz;
 using BiliLite.ViewModels.Download;
 using BiliLite.ViewModels.Home;
+using BiliLite.ViewModels.Messages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Toolkit.Uwp.Connectivity;
 using System;
@@ -32,11 +33,19 @@ namespace BiliLite.Pages
         private readonly SearchService m_searchService;
         // private readonly CookieService m_cookieService;
         private readonly HomeViewModel m_viewModel;
+        private readonly MessagesViewModel m_messagesViewModel;
+        private readonly MessagesService m_messagesService;
+        private readonly DispatcherTimer m_unreadTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         readonly Account account;
 
         public HomePage()
         {
+            m_messagesViewModel = App.ServiceProvider.GetRequiredService<MessagesViewModel>();
+            m_messagesService = App.ServiceProvider.GetRequiredService<MessagesService>();
             this.InitializeComponent();
+            Loaded += (_, _) => { m_unreadTimer.Start(); _ = m_messagesService.RefreshUnreadAsync(m_messagesViewModel); };
+            Unloaded += (_, _) => m_unreadTimer.Stop();
+            m_unreadTimer.Tick += (_, _) => { if (Visibility == Visibility.Visible) _ = m_messagesService.RefreshUnreadAsync(m_messagesViewModel); };
             MessageCenter.LoginedEvent += MessageCenter_LoginedEvent;
             MessageCenter.LogoutedEvent += MessageCenter_LogoutedEvent;
             m_viewModel = new HomeViewModel();
@@ -129,6 +138,7 @@ namespace BiliLite.Pages
             else
             {
                 m_viewModel.IsLogin = false;
+                m_messagesViewModel.UnreadCount = 0;
                 foreach (var item in m_viewModel.HomeNavItems)
                 {
                     if (item.Show && item.NeedLogin) item.Show = false;
@@ -262,6 +272,9 @@ namespace BiliLite.Pages
                 parameters = SettingService.Account.UserID
             });
         }
+
+        private void UserFlyout_Opening(object sender, object e)
+            => _ = m_messagesService.RefreshUnreadAsync(m_messagesViewModel);
 
         private void MenuMessage_Click(object sender, RoutedEventArgs e)
         {

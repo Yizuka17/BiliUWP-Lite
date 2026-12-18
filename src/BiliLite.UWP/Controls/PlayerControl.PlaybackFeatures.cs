@@ -21,14 +21,20 @@ namespace BiliLite.Controls
 
         public void SetTabActive(bool active)
         {
+            if (m_isTabActive == active || m_isDisposing) return;
             m_isTabActive = active;
             if (ShouldPauseInactiveTab)
             {
-                Pause();
-                ReleaseSystemMediaTransportControls();
                 m_positionTimer?.Stop();
+                _ = Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
+                {
+                    if (!ShouldPauseInactiveTab || m_isDisposing) return;
+                    StopHighRateSpeedPlay();
+                    if (IsPlaying || Buffering) Pause();
+                    ReleaseSystemMediaTransportControls();
+                });
             }
-            else if (active && !m_isDisposing)
+            else if (active)
             {
                 m_positionTimer?.Start();
             }

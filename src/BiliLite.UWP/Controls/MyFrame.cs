@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,10 +12,12 @@ namespace BiliLite.Controls
         public string PageId { get; set; }
 
         public event EventHandler ClosedPage;
-        public void Close()
+        public Action CaptureClose()
         {
-            ClosedPage?.Invoke(this,null);
+            var handlers = ClosedPage;
+            return () => handlers?.Invoke(this, EventArgs.Empty);
         }
+        public void Close() => CaptureClose()();
 
     }
 }

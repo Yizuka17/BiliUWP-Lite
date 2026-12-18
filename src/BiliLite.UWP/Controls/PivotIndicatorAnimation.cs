@@ -11,7 +11,7 @@ using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Media;
 using NavigationView = Microsoft.UI.Xaml.Controls.NavigationView;
 using NavigationViewItem = Microsoft.UI.Xaml.Controls.NavigationViewItem;
-using NavigationViewSelectionChangedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs;
+using NavigationViewItemInvokedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewItemInvokedEventArgs;
 
 namespace BiliLite.Controls
 {
@@ -33,6 +33,7 @@ namespace BiliLite.Controls
             public readonly Dictionary<UIElement, (object Opacity, object HitTest)> HiddenHeaderElements = new Dictionary<UIElement, (object, object)>();
             public VectorChangedEventHandler<object> ItemsChanged;
             public long SelectionToken;
+            public bool SelectionRefreshQueued;
         }
 
         private static readonly ConditionalWeakTable<Pivot, HeaderState> States = new ConditionalWeakTable<Pivot, HeaderState>();
@@ -105,12 +106,13 @@ namespace BiliLite.Controls
             var state = new HeaderState { Navigation = navigation, External = external != null };
             States.Add(pivot, state);
             SyncItems(pivot, state);
-            navigation.SelectionChanged += NavigationSelectionChanged;
+            navigation.ItemInvoked += NavigationItemInvoked;
             navigation.Tag = pivot;
             state.SelectionToken = pivot.RegisterPropertyChangedCallback(Pivot.SelectedIndexProperty, (_, _) =>
             {
                 if (!state.Synchronizing) SyncSelection(pivot, state);
             });
+            pivot.SelectionChanged += PivotSelectionChanged;
             state.ItemsChanged = (_, _) => SyncItems(pivot, state);
             pivot.Items.VectorChanged += state.ItemsChanged;
             if (state.External)
@@ -204,10 +206,10 @@ namespace BiliLite.Controls
             if (navigation != null && e.NewSize.Height > 0) navigation.Height = e.NewSize.Height;
         }
 
-        private static void NavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+        private static void NavigationItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
         {
             if (sender.Tag is not Pivot pivot || !States.TryGetValue(pivot, out var state) || state.Synchronizing ||
-                args.SelectedItem is not NavigationViewItem item) return;
+                args.InvokedItemContainer is not NavigationViewItem item) return;
             var index = pivot.Items.IndexOf(item.Tag);
             if (index < 0 || pivot.SelectedIndex == index) return;
             state.Synchronizing = true;
@@ -215,10 +217,29 @@ namespace BiliLite.Controls
             finally { state.Synchronizing = false; }
         }
 
+        private static object SelectedSource(Pivot pivot)
+            => pivot.SelectedIndex >= 0 && pivot.SelectedIndex < pivot.Items.Count ? pivot.Items[pivot.SelectedIndex] : null;
+
+        private static void PivotSelectionChanged(object sender, SelectionChangedEventArgs args)
+        {
+            var pivot = (Pivot)sender;
+            if (!States.TryGetValue(pivot, out var state)) return;
+            if (!state.Synchronizing) SyncSelection(pivot, state);
+            if (state.SelectionRefreshQueued) return;
+            state.SelectionRefreshQueued = true;
+            _ = pivot.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            {
+                state.SelectionRefreshQueued = false;
+                if (States.TryGetValue(pivot, out var active) && active == state && !state.Synchronizing)
+                    SyncSelection(pivot, state);
+            });
+        }
+
         private static void SyncSelection(Pivot pivot, HeaderState state)
         {
-            var selected = state.Navigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(item => Equals(item.Tag, pivot.SelectedItem));
-            if (state.Navigation.MenuItems.Count != pivot.Items.Count || selected == null && pivot.SelectedItem != null)
+            var source = SelectedSource(pivot);
+            var selected = state.Navigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(item => Equals(item.Tag, source));
+            if (state.Navigation.MenuItems.Count != pivot.Items.Count || selected == null && source != null)
             {
                 SyncItems(pivot, state);
                 return;
@@ -256,7 +277,7 @@ namespace BiliLite.Controls
                     menu.Insert(index, existing ?? CreateItem(pivot, state.Navigation, source));
                 }
                 while (menu.Count > sources.Count) menu.RemoveAt(menu.Count - 1);
-                state.Navigation.SelectedItem = menu.OfType<NavigationViewItem>().FirstOrDefault(item => Equals(item.Tag, pivot.SelectedItem));
+                state.Navigation.SelectedItem = menu.OfType<NavigationViewItem>().FirstOrDefault(item => Equals(item.Tag, SelectedSource(pivot)));
             }
             finally { state.Synchronizing = false; }
         }
@@ -309,9 +330,10 @@ namespace BiliLite.Controls
         private static void Detach(Pivot pivot)
         {
             if (!States.TryGetValue(pivot, out var state)) return;
-            state.Navigation.SelectionChanged -= NavigationSelectionChanged;
+            state.Navigation.ItemInvoked -= NavigationItemInvoked;
             state.Navigation.Tag = null;
             pivot.UnregisterPropertyChangedCallback(Pivot.SelectedIndexProperty, state.SelectionToken);
+            pivot.SelectionChanged -= PivotSelectionChanged;
             pivot.Items.VectorChanged -= state.ItemsChanged;
             if (state.LayoutHandler != null) pivot.LayoutUpdated -= state.LayoutHandler;
             if (state.External)

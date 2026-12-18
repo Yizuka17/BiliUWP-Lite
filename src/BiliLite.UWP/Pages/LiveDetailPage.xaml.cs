@@ -1,4 +1,4 @@
-﻿using BiliLite.Controls;
+using BiliLite.Controls;
 using BiliLite.Converters;
 using BiliLite.Extensions;
 using BiliLite.Extensions.Notifications;
@@ -275,11 +275,6 @@ namespace BiliLite.Pages
             timer_focus.Stop();
             controlTimer.Stop();
 
-            if (this.Parent is MyFrame frame)
-            {
-                frame.ClosedPage -= LiveDetailPage_ClosedPage;
-            }
-
             UnInitPlayerEvent();
         }
 
@@ -298,6 +293,7 @@ namespace BiliLite.Pages
 
         private async void LiveDetailPage_ClosedPage(object sender, EventArgs e)
         {
+            if (sender is MyFrame frame) frame.ClosedPage -= LiveDetailPage_ClosedPage;
             await StopPlay();
             ShakaPlayer.Dispose();
             MpegtsPlayer.Dispose();
@@ -326,6 +322,7 @@ namespace BiliLite.Pages
         {
             if (e.NavigationMode == NavigationMode.Back)
             {
+                if (this.Parent is MyFrame frame) frame.ClosedPage -= LiveDetailPage_ClosedPage;
                 await StopPlay();
                 ShakaPlayer.Dispose();
                 MpegtsPlayer.Dispose();

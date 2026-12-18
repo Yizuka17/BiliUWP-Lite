@@ -44,6 +44,53 @@ namespace BiliLite.Controls
 
         private void CloseThread_Click(object sender, RoutedEventArgs e) => CloseThread();
 
+        private async Task LocateNotificationThreadAsync(long rootId, long target)
+        {
+            var context = m_loadCommentInfo;
+            var generation = m_commentGeneration;
+            var threadGeneration = m_threadGeneration;
+            try
+            {
+                var root = m_viewModel.Comments?.FirstOrDefault(x => x.RpId == rootId);
+                if (root == null)
+                {
+                    var user = new BiliLite.gRPC.Api.GrpcBiliUserInfo(SettingService.Account.AccessKey,
+                        SettingService.Account.UserID, SettingService.Account.GetLoginAppKeySecret().Appkey);
+                    var request = new Bilibili.Main.Community.Reply.V1.ReplyInfoReq { Rpid = rootId };
+                    var result = await BiliLite.gRPC.Api.GrpcRequest.Instance.SendMessage(
+                        "https://app.bilibili.com/bilibili.main.community.reply.v1.Reply/ReplyInfo", request, user);
+                    if (result.status)
+                    {
+                        var info = Bilibili.Main.Community.Reply.V1.ReplyInfoReply.Parser.ParseFrom(result.results).Reply;
+                        if (info != null && info.Id != 0 && info.Root == 0) root = MapLocatedReply(info);
+                        else if (info != null && info.Root > 0)
+                        {
+                            if (target == 0) target = info.Id;
+                            rootId = info.Root;
+                        }
+                    }
+                    if (root == null)
+                    {
+                        var rest = await m_commentApi.Reply(context.Oid, rootId.ToString(), 1, context.CommentMode).Request();
+                        if (rest.status)
+                        {
+                            var data = JObject.Parse(rest.results);
+                            var dto = data["data"]?["root"]?.ToObject<CommentItem>();
+                            if (dto != null) root = m_mapper.Map<CommentViewModel>(dto);
+                        }
+                    }
+                }
+                if (context != m_loadCommentInfo || generation != m_commentGeneration || threadGeneration != m_threadGeneration) return;
+                if (root == null) { NotificationShowExtensions.ShowMessageToast("无法定位该评论，可能已删除"); return; }
+                await OpenThread(root, target == root.RpId ? 0 : target);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn("定位通知评论失败", ex);
+                if (generation == m_commentGeneration) NotificationShowExtensions.ShowMessageToast("定位评论失败");
+            }
+        }
+
         private async Task OpenThread(CommentViewModel root, long target = 0)
         {
             if (root == null || m_loadCommentInfo == null) return;
@@ -274,6 +321,7 @@ namespace BiliLite.Controls
             var dto = new CommentItem {
                 RpId = reply.Id, RpidStr = reply.Id.ToString(), Root = reply.Root, Parent = reply.Parent,
                 Oid = reply.Oid, Type = (int)reply.Type, Mid = reply.Mid, Ctime = reply.Ctime, Like = (int)reply.Like,
+                Count = (int)Math.Min(reply.Count, int.MaxValue), Rcount = (int)Math.Min(reply.Count, int.MaxValue),
                 Member = new CommentMemberModel { Mid = reply.Mid.ToString(), Uname = reply.Member?.Name ?? "用户", Avatar = reply.Member?.Face,
                     LevelInfo = new CommentMemberModel { CurrentLevel = (int)(reply.Member?.Level ?? 0) },
                     Vip = new CommentMemberModel { VipType = (int)(reply.Member?.VipType ?? 0) } },

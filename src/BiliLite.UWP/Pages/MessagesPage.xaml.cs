@@ -1,4 +1,5 @@
-﻿using BiliLite.Extensions;
+using BiliLite.Extensions;
+using BiliLite.Services;
 using BiliLite.Models.Common;
 using BiliLite.Models.Requests.Api;
 using BiliLite.Services.Biz;
@@ -35,6 +36,18 @@ namespace BiliLite.Pages
             m_emoteViewModel = App.ServiceProvider.GetService<EmoteViewModel>();
             m_messagesService = App.ServiceProvider.GetRequiredService<MessagesService>();
             this.InitializeComponent();
+            pivot.SelectionChanged += MessagePivot_SelectionChanged;
+        }
+
+        private async void MessagePivot_SelectionChanged(object sender, SelectionChangedEventArgs args)
+        {
+            // Loading a notification feed can mark it read on the server. Fetch it only when its tab is selected.
+            switch (pivot.SelectedIndex)
+            {
+                case 1: await m_messagesService.GetReplyMeMsgs(m_viewModel); break;
+                case 2: await m_messagesService.GetNotificationsAsync(m_viewModel, false); break;
+                case 3: await m_messagesService.GetNotificationsAsync(m_viewModel, true); break;
+            }
         }
 
         private async void ChatContextListView_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -157,7 +170,7 @@ namespace BiliLite.Pages
 
         private async void ReplyMeGrid_OnLoaded(object sender, RoutedEventArgs e)
         {
-            if (m_viewModel.ReplyMeMessages != null) return;
+            if (pivot.SelectedIndex != 1 || m_viewModel.ReplyMeMessages != null) return;
             await m_messagesService.GetReplyMeMsgs(m_viewModel);
         }
 
@@ -175,14 +188,33 @@ namespace BiliLite.Pages
             }
         }
 
-        private void BtnLike_Click(object sender, RoutedEventArgs e)
+        private async void BtnLike_Click(object sender, RoutedEventArgs e)
         {
-            throw new NotImplementedException();
+            if ((sender as FrameworkElement)?.DataContext is ReplyMeMessageViewModel message)
+                await m_messagesService.LikeNotificationReplyAsync(message);
         }
 
-        private void BtnShowReplyBtn_Click(object sender, RoutedEventArgs e)
+        private async void BtnShowReplyBtn_Click(object sender, RoutedEventArgs e)
         {
-            throw new NotImplementedException();
+            if ((sender as FrameworkElement)?.DataContext is ReplyMeMessageViewModel message)
+                await OpenNotificationAsync(message);
+        }
+
+        private async void Notification_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is ReplyMeMessageViewModel message) await OpenNotificationAsync(message);
+        }
+
+        private async System.Threading.Tasks.Task OpenNotificationAsync(ReplyMeMessageViewModel message)
+        {
+            if (message.BusinessId == (int)CommentApi.CommentType.Video && message.SubjectId > 0 &&
+                (message.RootId > 0 || message.SourceId > 0))
+            {
+                MessageCenter.NavigateToVideoComment(message.SubjectId.ToString(),
+                    message.RootId > 0 ? message.RootId : message.SourceId, message.SourceId);
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(message.Url)) await MessageCenter.HandelUrl(message.Url);
         }
 
         private async void RefreshReplyMeMsgs_OnClick(object sender, RoutedEventArgs e)
@@ -209,9 +241,23 @@ namespace BiliLite.Pages
             await m_messagesService.GetReplyMeMsgs(m_viewModel, true);
         }
 
-        private void AtMeGrid_OnLoaded(object sender, RoutedEventArgs e)
+        private async void AtMeGrid_OnLoaded(object sender, RoutedEventArgs e)
         {
-            
+            if (pivot.SelectedIndex == 2 && m_viewModel.AtMessages == null) await m_messagesService.GetNotificationsAsync(m_viewModel, false);
         }
+
+        private async void LikeMeGrid_OnLoaded(object sender, RoutedEventArgs e)
+        {
+            if (pivot.SelectedIndex == 3 && m_viewModel.LikeMessages == null) await m_messagesService.GetNotificationsAsync(m_viewModel, true);
+        }
+
+        private async void LoadMoreAt_Click(object sender, RoutedEventArgs e)
+            => await m_messagesService.GetNotificationsAsync(m_viewModel, false, true);
+        private async void LoadMoreLikes_Click(object sender, RoutedEventArgs e)
+            => await m_messagesService.GetNotificationsAsync(m_viewModel, true, true);
+        private async void PullAtRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+            => await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, () => m_messagesService.GetNotificationsAsync(m_viewModel, false));
+        private async void PullLikesRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+            => await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, () => m_messagesService.GetNotificationsAsync(m_viewModel, true));
     }
 }

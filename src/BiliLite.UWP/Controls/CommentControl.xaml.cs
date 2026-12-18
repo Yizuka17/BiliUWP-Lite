@@ -707,7 +707,15 @@ namespace BiliLite.Controls
                 m_viewModel.IsCommentDialog = loadCommentInfo.IsDialog;
                 m_loadCommentInfo = loadCommentInfo;
                 m_page = 1;
-                await GetComment();
+                var commentsTask = GetComment();
+                if (loadCommentInfo.TargetRoot > 0)
+                {
+                    var root = loadCommentInfo.TargetRoot;
+                    var reply = loadCommentInfo.TargetReply;
+                    loadCommentInfo.TargetRoot = loadCommentInfo.TargetReply = 0;
+                    await LocateNotificationThreadAsync(root, reply);
+                }
+                await commentsTask;
             }
             catch (Exception ex)
             {

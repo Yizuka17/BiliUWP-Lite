@@ -576,6 +576,12 @@
                         Tapped="Grid_Tapped" />
 
                     <Canvas x:Name="ToolTipContainer" />
+                    <Border x:Name="TemporaryRateIndicator" Visibility="Collapsed" IsHitTestVisible="False"
+                            HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,120"
+                            Padding="16,12" CornerRadius="{ThemeResource OverlayCornerRadius}"
+                            Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+                        <TextBlock Text="倍速播放中" Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}" />
+                    </Border>
                     <Grid>
                         <StackPanel
                             x:Name="GridBuffering"

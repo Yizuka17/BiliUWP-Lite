@@ -17,7 +17,13 @@ namespace BiliLite.Services
     {
         private static readonly ILogger _logger = GlobalLogger.FromCurrentType();
         private List<IShortcutFunction> m_shortcutKeys;
-        private List<IShortcutFunction> m_releaseMapsCache;
+        private sealed class HeldShortcut
+        {
+            public object Page;
+            public bool Started;
+        }
+
+        private readonly Dictionary<IShortcutFunction, HeldShortcut> m_releaseMapsCache = new Dictionary<IShortcutFunction, HeldShortcut>();
         private readonly Dictionary<string, DateTimeOffset> m_keyDownTimeCache;
         private IMainPage m_mainPage;
         private bool m_recording = false;
@@ -30,7 +36,6 @@ namespace BiliLite.Services
             m_mapper = mapper;
             m_settingSqlService = settingSqlService;
             m_keyDownTimeCache = new Dictionary<string, DateTimeOffset>();
-            m_releaseMapsCache = new List<IShortcutFunction>();
             LoadShortcutFunctions();
         }
 
@@ -94,32 +99,20 @@ namespace BiliLite.Services
 
                 if (shortcutKeyFunction.ReleaseFunction != null)
                 {
-                    if (!m_releaseMapsCache.Contains(shortcutKeyFunction))
+                    if (m_releaseMapsCache.ContainsKey(shortcutKeyFunction)) continue;
+                    var held = new HeldShortcut { Page = m_mainPage.CurrentPage };
+                    m_releaseMapsCache.Add(shortcutKeyFunction, held);
+                    try
                     {
-                        shortcutKeyFunction.Canceled = false;
-                        m_releaseMapsCache.Add(shortcutKeyFunction);
-                        {
-                            try
-                            {
-                                await Task.Delay(m_pressActionDelayTime + 1);
-                                if (!shortcutKeyFunction.Canceled)
-                                {
-                                    var page = m_mainPage.CurrentPage;
-                                    _logger.Trace("keyPressAction: " + shortcutKeyFunction.GetType().ToString());
-                                    Window.Current.Dispatcher.RunAsync(CoreDispatcherPriority.Normal,
-                                        () => { shortcutKeyFunction.Action(page); });
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.Warn("按住行为执行失败", ex);
-                            }
-                            finally
-                            {
-                                // m_releaseMapsCache.Remove(shortcutKeyFunction);
-                            }
-                        }
-                        ;
+                        await Task.Delay(m_pressActionDelayTime + 1);
+                        if (!m_releaseMapsCache.TryGetValue(shortcutKeyFunction, out var current) || current != held ||
+                            !ReferenceEquals(held.Page, m_mainPage.CurrentPage)) continue;
+                        held.Started = true;
+                        await shortcutKeyFunction.Action(held.Page);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Warn("按住行为执行失败", ex);
                     }
                 }
                 else
@@ -169,28 +162,13 @@ namespace BiliLite.Services
                     }
                 }
 
-                foreach (var shortcutKeyFunction in m_releaseMapsCache)
-                {
-                    if (shortcutKeyFunction.Keys.Contains(key))
-                    {
-                        shortcutKeyFunction.Canceled = true;
-                    }
-                }
             }
-            else
+
+            foreach (var entry in m_releaseMapsCache.ToArray())
             {
-                foreach (var (shortcutKeyFunction, shortcutKeyCodes) in
-                         m_releaseMapsCache.ToDictionary(x => x, y => y.Keys))
-                {
-                    if (shortcutKeyCodes.Contains(key))
-                    {
-                        shortcutKeyFunction.Canceled = true;
-                        var page = m_mainPage.CurrentPage;
-                        _logger.Trace("keyReleaseAction: " + shortcutKeyFunction.GetType().ToString());
-                        shortcutKeyFunction.ReleaseFunction.Action(page);
-                        m_releaseMapsCache.Remove(shortcutKeyFunction);
-                    }
-                }
+                if (!entry.Key.Keys.Contains(key)) continue;
+                m_releaseMapsCache.Remove(entry.Key);
+                if (entry.Value.Started) _ = entry.Key.ReleaseFunction.Action(entry.Value.Page);
             }
         }
 

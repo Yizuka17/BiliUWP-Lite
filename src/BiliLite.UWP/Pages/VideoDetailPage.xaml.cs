@@ -54,6 +54,8 @@ namespace BiliLite.Pages
         private int m_deferredDetailLoadVersion;
         // 每个视频仅自动触发一次评论加载，避免重复请求。
         private bool m_hasLoadedCommentForCurrentVideo;
+        private long m_pendingCommentRoot;
+        private long m_pendingCommentReply;
         private readonly Stack<VideoHistoryEntry> m_videoHistory = new Stack<VideoHistoryEntry>();
 
         public bool CanGoBackInVideo => m_videoHistory.Count > 0;
@@ -240,6 +242,14 @@ namespace BiliLite.Pages
                 else
                 {
                     var id = e.Parameter.ToString();
+                    var target = id.Split('|');
+                    if (target.Length == 4 && target[1] == "comment" &&
+                        long.TryParse(target[2], out m_pendingCommentRoot) &&
+                        long.TryParse(target[3], out m_pendingCommentReply))
+                    {
+                        id = target[0];
+                        pivot.SelectedItem = CommentPivotItem;
+                    }
                     await InitializeVideo(id);
                 }
 
@@ -698,8 +708,12 @@ namespace BiliLite.Pages
             {
                 CommentMode = (int)CommentApi.CommentType.Video,
                 CommentSort = CommentApi.CommentSort.Hot,
-                Oid = m_viewModel.VideoInfo.Aid
+                Oid = m_viewModel.VideoInfo.Aid,
+                TargetRoot = m_pendingCommentRoot,
+                TargetReply = m_pendingCommentReply,
             });
+            m_pendingCommentRoot = 0;
+            m_pendingCommentReply = 0;
         }
 
         private void PlayerControl_FullWindowEvent(object sender, bool e)

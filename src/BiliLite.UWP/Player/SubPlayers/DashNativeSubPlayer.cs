@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -29,6 +29,7 @@ namespace BiliLite.Player.SubPlayers
         private MediaPlayer m_mediaPlayer;
         private MediaPlayer m_audioPlayer;
         private MediaTimelineController m_timelineController;
+        private readonly object m_rateChangeLock = new object();
         private string m_url;
         private bool m_isBuffering;
         private double m_bufferCache;
@@ -442,16 +443,32 @@ namespace BiliLite.Player.SubPlayers
         public override async Task SetRate(double value)
         {
             m_rate = value;
-            if (m_timelineController != null)
-            {
-                m_timelineController.ClockRate = value;
-                return;
-            }
+            var timeline = m_timelineController;
+            var player = m_mediaPlayer;
+            if (timeline == null && player == null) return;
 
-            if (m_mediaPlayer?.PlaybackSession != null)
+            // Native clock changes can wait for the decoder. Keep this off the XAML dispatcher
+            // and discard superseded requests when a temporary speed gesture ends quickly.
+            await Task.Run(() =>
             {
-                m_mediaPlayer.PlaybackSession.PlaybackRate = value;
-            }
+                lock (m_rateChangeLock)
+                {
+                    if (System.Threading.Volatile.Read(ref m_rate) != value ||
+                        !ReferenceEquals(timeline, m_timelineController) || !ReferenceEquals(player, m_mediaPlayer)) return;
+                    try
+                    {
+                        if (timeline != null)
+                        {
+                            if (timeline.ClockRate != value) timeline.ClockRate = value;
+                        }
+                        else if (player?.PlaybackSession != null && player.PlaybackSession.PlaybackRate != value)
+                        {
+                            player.PlaybackSession.PlaybackRate = value;
+                        }
+                    }
+                    catch (Exception) when (!ReferenceEquals(player, m_mediaPlayer) || !ReferenceEquals(timeline, m_timelineController)) { }
+                }
+            });
         }
 
         public override async Task SetPosition(double value)

@@ -19,7 +19,9 @@
         PointerMoved="TrackGrid_PointerMoved"
         PointerPressed="TrackGrid_PointerPressed">
         <ToolTipService.ToolTip>
-            <ToolTip Name="ProgressToolTip" />
+            <ToolTip Name="ProgressToolTip" RequestedTheme="{x:Bind ActualTheme, Mode=OneWay}"
+                Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+                Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}" />
         </ToolTipService.ToolTip>
 
         <!--  可视背景条（5px 高度，位于中间）  -->

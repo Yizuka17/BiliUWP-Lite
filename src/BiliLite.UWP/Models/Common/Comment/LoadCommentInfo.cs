@@ -1,4 +1,4 @@
-﻿using BiliLite.Models.Requests.Api;
+using BiliLite.Models.Requests.Api;
 
 namespace BiliLite.Models.Common.Comment
 {
@@ -8,5 +8,7 @@ namespace BiliLite.Models.Common.Comment
         public CommentApi.CommentSort CommentSort { get; set; }
         public string Oid { get; set; }
         public bool IsDialog { get; set; } = false;
+        public long TargetRoot { get; set; }
+        public long TargetReply { get; set; }
     }
 }
