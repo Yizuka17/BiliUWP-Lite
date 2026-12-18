@@ -19,6 +19,16 @@
             </TransitionCollection>
         </StackPanel.ChildrenTransitions>
 
+        <controls:SettingsCard x:Name="SCCachePath" Header="缓存位置" Description="写入所选位置下的 BiliLiteCache 目录。播放临时文件立即生效，图片缓存下次启动时生效；已有缓存不移动" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="CachePathText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="选择缓存位置" Click="ChooseCacheFolder" />
+                    <Button Content="恢复默认" Click="ResetCacheFolder" />
+                    <Button Content="打开目录" Click="OpenCacheFolder" />
+                </StackPanel>
+            </StackPanel>
+        </controls:SettingsCard>
         <controls:SettingsExpander Header="图片质量" IsExpanded="True">
             <controls:SettingsExpander.HeaderIcon>
                 <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE91B;" />

@@ -39,6 +39,7 @@ namespace BiliLite.Pages.Home
             base.OnNavigatedTo(e);
 
             SetStaggered();
+            _ = m_viewModel.LoadAuthors();
             if (e.NavigationMode == NavigationMode.New && m_viewModel.DynamicItems == null)
             {
                 await m_viewModel.GetDynamicItems();
@@ -109,6 +110,9 @@ namespace BiliLite.Pages.Home
                 case 3:
                     ListDyn3.ScrollToTop();
                     break;
+                case 4:
+                    ListDyn4.ScrollToTop();
+                    break;
             }
         }
 
@@ -131,6 +135,17 @@ namespace BiliLite.Pages.Home
             m_currentShowType = showType;
             await m_viewModel.GetDynamicItems(showType: showType);
         }
+
+        private async void AuthorList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (AuthorList.SelectedItem is not UserDynamicAllViewModel.DynamicAuthor author || pivot == null) return;
+            m_viewModel.SelectAuthor(author);
+            var index = author.Mid == -1 ? 0 : 4;
+            if (pivot.SelectedIndex != index) pivot.SelectedIndex = index;
+            else await m_viewModel.GetDynamicItems(showType: (UserDynamicShowType)index);
+        }
+
+        private async void LoadMoreAuthors_Click(object sender, RoutedEventArgs e) => await m_viewModel.LoadAuthors();
 
         private void CloseCommentCore()
         {
@@ -196,7 +211,9 @@ namespace BiliLite.Pages.Home
 
         public async Task Refresh()
         {
-            await m_viewModel.GetDynamicItems(showType: m_currentShowType);
+            if (m_viewModel.Loading) return;
+            await Task.WhenAll(m_viewModel.LoadAuthors(refresh: true),
+                m_viewModel.GetDynamicItems(showType: m_currentShowType));
         }
 
         public void UpdatePivotLayout()
@@ -204,5 +221,12 @@ namespace BiliLite.Pages.Home
             pivot.UseLayoutRounding = !pivot.UseLayoutRounding;
             pivot.UseLayoutRounding = !pivot.UseLayoutRounding;
         }
+        private async void PullRefreshRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+        {
+            await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, async () => {
+                if (!m_viewModel.Loading) await Refresh();
+            });
+        }
+
     }
 }

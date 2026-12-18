@@ -15,7 +15,7 @@ using DXAlignment = DanmakuDirectX.DanmakuAlignmentMode;
 using DXItem = DanmakuDirectX.DanmakuItem;
 using DXLayer = DanmakuDirectX.DanmakuDefaultLayerDef;
 using DXMode = DanmakuDirectX.DanmakuMode;
-using FrostItem = Atelier39.DanmakuItem;
+using FrostItem = BiliLite.DanmakuFrost.DanmakuItem;
 
 namespace BiliLite.Services
 {
@@ -78,11 +78,12 @@ namespace BiliLite.Services
             configuration.FontFamilyName = m_fontFamily;
             configuration.FontSizeScale = m_fontZoom;
             configuration.RollingAreaRatio = (float)m_area;
-            configuration.RollingSpeedBase = m_speed / 2.0;
+            configuration.RollingSpeedBase = m_speed / 2.0 * PlaybackRate;
             configuration.TextOpacity = m_opacity;
             configuration.OutlineSize = m_outlineSize;
 
             m_renderer = new DanmakuDirectXRenderer(m_host, configuration);
+            m_renderer.Pause();
 
             if (SettingService.GetValue(SettingConstants.VideoDanmaku.DANMAKU_DEBUG_MODE, false))
             {
@@ -99,6 +100,7 @@ namespace BiliLite.Services
         public override void Hide()
         {
             base.Hide();
+            m_renderer?.Stop();
             if (m_host != null)
             {
                 m_host.Visibility = Visibility.Collapsed;
@@ -168,6 +170,12 @@ namespace BiliLite.Services
             UpdateConfiguration();
         }
 
+        public override void SetPlaybackRate(double rate)
+        {
+            base.SetPlaybackRate(rate);
+            UpdateConfiguration();
+        }
+
         public override void SetSpeed(int speed)
         {
             base.SetSpeed(speed);
@@ -228,7 +236,7 @@ namespace BiliLite.Services
 
         public override void Add(BiliDanmakuItem danmakuItem, bool owner)
         {
-            if (m_renderer == null || danmakuItem == null)
+            if (m_renderer == null || DanmakuViewModel.IsHide || danmakuItem == null)
             {
                 return;
             }
@@ -266,13 +274,13 @@ namespace BiliLite.Services
 
         public override void Resume()
         {
-            m_renderer?.Resume();
+            if (!DanmakuViewModel.IsHide) m_renderer?.Resume();
         }
 
-        public override void UpdateTime(long position)
+        public override void UpdateTime(double position)
         {
             base.UpdateTime(position);
-            m_renderer?.UpdateTime((uint)position * 1000);
+            if (!DanmakuViewModel.IsHide) m_renderer?.UpdateTime((uint)(position * 1000));
         }
 
         public override List<DanmakuSimpleItem> FindDanmakus(int? progress = null)
@@ -333,7 +341,7 @@ namespace BiliLite.Services
                 IsTextBold = m_bold,
                 TextOpacity = m_opacity,
                 RollingAreaRatio = (float)m_area,
-                RollingSpeedBase = m_speed / 2.0,
+                RollingSpeedBase = m_speed / 2.0 * PlaybackRate,
                 OutlineSize = m_outlineSize,
             });
         }

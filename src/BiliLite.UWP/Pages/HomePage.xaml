@@ -1,4 +1,4 @@
-﻿<local:BasePage
+<local:BasePage
     x:Class="BiliLite.Pages.HomePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -75,7 +75,7 @@
                                         </Ellipse.Fill>
                                     </Ellipse>-->
                                     <TextBlock
-                                        FontWeight="Medium"
+                                        FontWeight="{ThemeResource UiFontWeightMedium}"
                                         Foreground="{ThemeResource SystemAccentColor}"
                                         Text="{x:Bind Path=m_viewModel.Profile.name, Mode=OneWay}"
                                         TextAlignment="Center" />

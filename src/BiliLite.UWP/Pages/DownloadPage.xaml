@@ -22,7 +22,7 @@
             <RowDefinition />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Pivot x:Name="pivot">
+        <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivot">
             <Pivot.RightHeader>
                 <Grid Background="{StaticResource PivotHeaderBackground}">
                     <StackPanel
@@ -400,6 +400,7 @@
                     </SplitView.Pane>
                     <SplitView.Content>
                         <Grid>
+                            <muxc:RefreshContainer controls:PullToRefresh.Command="{x:Bind Path=m_viewModel.RefreshDownloadedCommand}" controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.LoadingDownloaded, Mode=OneWay}">
                             <controls:MyAdaptiveGridView
                                 x:Name="listDowned"
                                 Padding="8"
@@ -498,6 +499,7 @@
                                     </DataTemplate>
                                 </controls:MyAdaptiveGridView.ItemTemplate>
                             </controls:MyAdaptiveGridView>
+                            </muxc:RefreshContainer>
                             <Button
                                 Command="{x:Bind Path=m_viewModel.RefreshDownloadedCommand}"
                                 Style="{StaticResource RoundAccentButtonStyle}"

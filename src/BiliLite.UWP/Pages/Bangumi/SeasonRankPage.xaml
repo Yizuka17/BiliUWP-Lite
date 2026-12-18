@@ -1,4 +1,4 @@
-﻿<pages:BasePage
+<pages:BasePage
     x:Class="BiliLite.Pages.Bangumi.SeasonRankPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -18,7 +18,7 @@
         <SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="White" />
     </Page.Resources>
     <Grid>
-        <Pivot
+        <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True"
             x:Name="pivot"
             ItemsSource="{x:Bind Path=m_viewModel.RegionItems, Mode=OneWay}"
             SelectedItem="{x:Bind Path=m_viewModel.Current, Mode=TwoWay}"
@@ -36,6 +36,7 @@
             </Pivot.ItemContainerStyle>
             <Pivot.ItemTemplate>
                 <DataTemplate x:DataType="viewModel:SeasonRankDataViewModel">
+                    <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                     <controls:MyAdaptiveGridView
                         Padding="12,0"
                         DesiredWidth="550"
@@ -69,7 +70,7 @@
                                             Opacity="0.8">
                                             <StackPanel>
                                                 <TextBlock
-                                                    FontWeight="Bold"
+                                                    FontWeight="{ThemeResource UiFontWeightBold}"
                                                     Foreground="White"
                                                     Text="{x:Bind Path=Rank}" />
                                                 <TextBlock x:Name="CornerRadiusValue" Visibility="Collapsed">3</TextBlock>
@@ -120,6 +121,7 @@
                             </DataTemplate>
                         </controls:MyAdaptiveGridView.ItemTemplate>
                     </controls:MyAdaptiveGridView>
+                    </muxc:RefreshContainer>
                 </DataTemplate>
             </Pivot.ItemTemplate>
         </Pivot>

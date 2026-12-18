@@ -14,6 +14,8 @@ namespace BiliLite.ViewModels.Home
         public string Title { get; set; }
 
         public bool ShowMore { get; set; } = true;
+        public bool LoadingMore { get; set; }
+        public bool LoadMoreFailed { get; set; }
 
         [DoNotNotify]
         public ObservableCollection<CinemaHomeFallItemModel> Items { get; set; }

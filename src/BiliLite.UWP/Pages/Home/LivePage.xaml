@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="BiliLite.Pages.Home.LivePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -76,7 +76,7 @@
                     </GridView>
                     <StackPanel Margin="0,8,0,0" Visibility="{x:Bind Path=m_viewModel.ShowLocalFollows, Mode=OneWay}">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">本地关注的直播</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">本地关注的直播</TextBlock>
                         </Grid>
                         <controls:HorizontalGridView
                             Margin="-4,0,0,0"
@@ -160,7 +160,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,8,0,0" Visibility="{x:Bind Path=m_viewModel.ShowFollows, Mode=OneWay}">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">关注的直播</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">关注的直播</TextBlock>
                             <HyperlinkButton
                                 Margin="8,-4,0,0"
                                 HorizontalAlignment="Right"
@@ -273,7 +273,7 @@
                                     <Grid>
                                         <TextBlock
                                             FontSize="18"
-                                            FontWeight="Bold"
+                                            FontWeight="{ThemeResource UiFontWeightBold}"
                                             Text="{x:Bind Path=ModuleInfo.Title}" />
                                         <HyperlinkButton
                                             Margin="8,-4,0,0"

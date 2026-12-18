@@ -230,7 +230,10 @@ namespace BiliLite.ViewModels.User
 
             m_historyCursor = null;
             Videos = null;
-            await LoadHistory();
+            if (m_mode == nameof(SearchHistory))
+                await SearchHistory(m_searchKeyword, 1);
+            else
+                await LoadHistory();
         }
 
         public async void LoadMore()

@@ -1,4 +1,4 @@
-﻿<local:BasePage
+<local:BasePage
     x:Class="BiliLite.Pages.RankPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -21,7 +21,7 @@
         </Style>
     </Page.Resources>
     <Grid>
-        <Pivot
+        <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True"
             x:Name="pivot"
             ItemsSource="{x:Bind Path=m_viewModel.RegionItems, Mode=OneWay}"
             SelectedItem="{x:Bind Path=m_viewModel.Current, Mode=TwoWay}"
@@ -44,6 +44,7 @@
             </Pivot.HeaderTemplate>
             <Pivot.ItemTemplate>
                 <DataTemplate x:DataType="rank1:RankRegionViewModel">
+                    <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                     <controls:MyAdaptiveGridView
                         Padding="10,0"
                         DesiredWidth="550"
@@ -116,7 +117,7 @@
                                             Opacity="0.8">
                                             <StackPanel>
                                                 <TextBlock
-                                                    FontWeight="Bold"
+                                                    FontWeight="{ThemeResource UiFontWeightBold}"
                                                     Foreground="White"
                                                     Text="{x:Bind Path=Rank}" />
                                                 <TextBlock x:Name="CornerRadiusValue" Visibility="Collapsed">3</TextBlock>
@@ -147,6 +148,7 @@
                             </DataTemplate>
                         </controls:MyAdaptiveGridView.ItemTemplate>
                     </controls:MyAdaptiveGridView>
+                    </muxc:RefreshContainer>
                 </DataTemplate>
             </Pivot.ItemTemplate>
         </Pivot>

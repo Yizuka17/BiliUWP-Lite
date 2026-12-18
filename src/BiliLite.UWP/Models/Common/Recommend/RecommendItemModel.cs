@@ -6,6 +6,9 @@ namespace BiliLite.Models.Common.Recommend
 {
     public class RecommendItemModel
     {
+        [JsonIgnore] public bool IsRefreshMarker { get; set; }
+        [JsonIgnore] public bool IsVideoCard => !IsRefreshMarker;
+
         //public ObservableCollection<RecommendBannerItemModel> banner_item { get; set; }
         [JsonProperty("banner_item")]
         public JArray BannerItem { get; set; }
@@ -108,7 +111,7 @@ namespace BiliLite.Models.Common.Recommend
 
         public bool ShowAd => AdInfo is { CreativeContent: { } };
 
-        public string BottomText => DescButton != null ? DescButton.Text : Args.UpName;
+        public string BottomText => DescButton != null ? DescButton.Text : Args?.UpName;
 
         public string IconToText(int icon)
         {

@@ -3,6 +3,7 @@ syntax = "proto3";
 package bilibili.main.community.reply.v1;
 
 import "google/protobuf/any.proto";
+import "bilibili/pagination/pagination.proto";
 
 // 评论区
 service Reply {
@@ -168,6 +169,9 @@ message DetailListReply {
     Activity activity = 4;
     //
     LikeInfo likes = 5;
+    Mode mode = 6;
+    string mode_text = 7;
+    bilibili.pagination.FeedPaginationReply pagination_reply = 8;
 }
 
 // 二级评论明细-请求
@@ -184,6 +188,8 @@ message DetailListReq {
     CursorReq cursor = 5;
     // 来源标识
     DetailListScene scene = 6;
+    Mode mode = 7;
+    bilibili.pagination.FeedPagination pagination = 8;
 }
 
 // 来源标识

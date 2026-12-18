@@ -167,7 +167,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,8,0,0" Visibility="{x:Bind Path=m_viewModel.ShowFollows, Mode=OneWay}">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">我的追番</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">我的追番</TextBlock>
                             <HyperlinkButton
                                 x:Name="btnOpenMyFollow"
                                 Margin="8,-4,0,0"
@@ -262,7 +262,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,8,0,0">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">今日更新</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">今日更新</TextBlock>
                             <HyperlinkButton
                                 x:Name="btnTimeline"
                                 Margin="8,-4,0,0"
@@ -348,7 +348,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,8,0,0">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">番剧推荐</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">番剧推荐</TextBlock>
                             <HyperlinkButton
                                 x:Name="btnOpenIndex"
                                 Margin="8,-4,0,0"
@@ -377,7 +377,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,8,0,0">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">热门番剧</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">热门番剧</TextBlock>
                             <HyperlinkButton HorizontalAlignment="Right" Click="btnOpenIndex_Click">
                                 <TextBlock>查看更多</TextBlock>
                             </HyperlinkButton>
@@ -413,7 +413,7 @@
                                     <Grid Margin="4,0,0,0">
                                         <TextBlock
                                             FontSize="18"
-                                            FontWeight="Bold"
+                                            FontWeight="{ThemeResource UiFontWeightBold}"
                                             Text="{x:Bind Title}" />
                                     </Grid>
                                     <controls:HorizontalGridView

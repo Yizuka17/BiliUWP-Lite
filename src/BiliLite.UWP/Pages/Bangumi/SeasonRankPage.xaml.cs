@@ -51,6 +51,14 @@ namespace BiliLite.Pages.Bangumi
             }
         }
 
+        private async void PullRefreshRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+        {
+            await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, async () => {
+                if (!m_viewModel.Loading && sender.DataContext is SeasonRankDataViewModel region)
+                    await m_viewModel.LoadRankDetail(region);
+            });
+        }
+
         private void SeasonRankItemOpen(object sender, SeasonRankItemModel item, bool dontGoTo = false)
         {
             if (item == null) return;

@@ -165,6 +165,8 @@ namespace BiliLite.Pages
                 localPlayInfo.PlayInfos.Add(new PlayInfo()
                 {
                     avid = item.AVID,
+                    MediaTitle = data.Title,
+                    CoverUrl = data.Cover?.UriSource?.AbsoluteUri,
                     cid = item.CID,
                     ep_id = item.EpisodeID,
                     play_mode = VideoPlayType.Download,

@@ -51,8 +51,9 @@ namespace BiliLite.Controls
 
         protected override void OnApplyTemplate()
         {
+            if (scrollViewer != null) scrollViewer.ViewChanged -= ScrollViewer_ViewChanged;
             scrollViewer = GetTemplateChild("ScrollViewer") as ScrollViewer;
-            scrollViewer.ViewChanged += ScrollViewer_ViewChanged;
+            if (scrollViewer != null) scrollViewer.ViewChanged += ScrollViewer_ViewChanged;
             RegisterPropertyChangedCallback(LoadingProperty, new DependencyPropertyChangedCallback((obj, e) =>
             {
                 if (!Loading)
@@ -79,7 +80,7 @@ namespace BiliLite.Controls
 
         private void ScrollViewer_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
         {
-            if (scrollViewer.VerticalOffset >= scrollViewer.ScrollableHeight - LoadMoreBottomOffset && CanLoadMore)
+            if (!e.IsIntermediate && scrollViewer.VerticalOffset >= scrollViewer.ScrollableHeight - LoadMoreBottomOffset && CanLoadMore)
             {
                 LoadMoreCommand?.Execute(null);
             }

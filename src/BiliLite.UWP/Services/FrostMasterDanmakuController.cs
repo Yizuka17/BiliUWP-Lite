@@ -1,10 +1,12 @@
+using System;
 using System.Collections;
+using Windows.System.Power;
 using System.Collections.Generic;
 using System.Linq;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Atelier39;
+using BiliLite.DanmakuFrost;
 using AutoMapper;
 using BiliLite.Models.Common;
 using BiliLite.Models.Common.Danmaku;
@@ -19,7 +21,7 @@ namespace BiliLite.Services
         private readonly IMapper m_mapper;
         private CanvasAnimatedControl m_danmakuCanvas;
         private DanmakuFrostMaster m_danmakuMaster;
-        private List<DanmakuItem> m_danmakuItems;
+        private List<DanmakuItem> m_danmakuItems = new List<DanmakuItem>();
 
         public FrostMasterDanmakuController(IMapper mapper)
         {
@@ -51,21 +53,29 @@ namespace BiliLite.Services
 
         public override void Clear()
         {
+            m_danmakuItems.Clear();
             m_danmakuMaster.Clear();
+            m_danmakuMaster.ClearScreen();
         }
 
         public override void Hide()
         {
             base.Hide();
+            m_danmakuMaster.Pause();
+            m_danmakuMaster.ClearScreen();
             m_danmakuCanvas.Visibility = Visibility.Collapsed;
-            DanmakuViewModel.IsHide = true;
         }
 
         public override void Show()
         {
             base.Show();
             m_danmakuCanvas.Visibility = Visibility.Visible;
-            DanmakuViewModel.IsHide = false;
+        }
+
+        public override void Dispose()
+        {
+            m_danmakuMaster?.Close();
+            m_danmakuItems.Clear();
         }
 
         public override void HideTop()
@@ -98,16 +108,17 @@ namespace BiliLite.Services
             m_danmakuMaster.SetLayerRenderState(DanmakuDefaultLayerDef.RollingLayerId, true);
         }
 
+        public override void SetFontWeight(int weight) => m_danmakuMaster?.SetFontWeight(weight);
+
         public override void SetFont(string fontName)
         {
-            m_danmakuMaster.SetFontFamilyName(fontName);
+            m_danmakuMaster?.SetFontFamilyName(FontCatalog.ResolveDanmaku(fontName));
         }
 
         public override void SetFontZoom(double fontZoom)
         {
             base.SetFontZoom(fontZoom);
-            var fontLevel = fontZoom * 3;
-            m_danmakuMaster.SetDanmakuFontSizeOffset((int)fontLevel);
+            m_danmakuMaster.SetFontScale(fontZoom);
         }
 
         public override void SetSpeed(int speed)
@@ -156,6 +167,7 @@ namespace BiliLite.Services
 
         public override void Add(BiliDanmakuItem danmakuItem, bool owner)
         {
+            if (DanmakuViewModel.IsHide) return;
             var realDanmakuItem = m_mapper.Map<DanmakuItem>(danmakuItem);
             if (owner) realDanmakuItem.HasBorder = true;
             m_danmakuMaster.AddRealtimeDanmaku(realDanmakuItem, false);
@@ -178,13 +190,23 @@ namespace BiliLite.Services
 
         public override void Resume()
         {
+            if (DanmakuViewModel.IsHide) return;
+            var onBattery = PowerManager.PowerSupplyStatus == PowerSupplyStatus.NotPresent || PowerManager.EnergySaverStatus == EnergySaverStatus.On;
+            m_danmakuCanvas.TargetElapsedTime = TimeSpan.FromSeconds(1d / (onBattery ? 30 : 60));
+            m_danmakuCanvas.IsFixedTimeStep = true;
             m_danmakuMaster.Resume();
         }
 
-        public override void UpdateTime(long position)
+        public override void SetPlaybackRate(double rate)
+        {
+            base.SetPlaybackRate(rate);
+            m_danmakuMaster?.SetPlaybackRate(PlaybackRate);
+        }
+
+        public override void UpdateTime(double position)
         {
             base.UpdateTime(position);
-            m_danmakuMaster.UpdateTime((uint)position * 1000);
+            m_danmakuMaster.UpdateTime((uint)(position * 1000));
         }
 
         public override void UpdateSize(double width, double height)

@@ -10,7 +10,13 @@ namespace BiliLite.Models.Common.Comment
     {
         private static readonly ILogger _logger = GlobalLogger.FromCurrentType();
 
+        public long RpId { get; set; }
+        public long Root { get; set; }
+        public int Floor { get; set; }
+
         public string UserName { get; set; }
+        public string Avatar { get; set; }
+        public string Mid { get; set; }
 
         public string Message { get; set; }
 

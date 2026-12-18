@@ -1,7 +1,8 @@
-﻿<local:BasePage
+<local:BasePage
     x:Class="BiliLite.Pages.SearchPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:incremental="using:BiliLite.Controls"
     xmlns:control="using:BiliLite.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dataTemplateSelectors="using:BiliLite.Controls.DataTemplateSelectors"
@@ -63,9 +64,8 @@
                         SelectedValuePath="value"
                         SelectionChanged="ComboBox_SelectionChanged" />
                 </Grid>
+                <muxc:RefreshContainer Grid.Row="1" Grid.ColumnSpan="2" incremental:PullToRefresh.Command="{x:Bind Path=RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind Loading, Mode=OneWay}">
                 <control:MyAdaptiveGridView
-                    Grid.Row="1"
-                    Grid.ColumnSpan="2"
                     Padding="8"
                     DesiredWidth="550"
                     IsItemClickEnabled="True"
@@ -123,14 +123,14 @@
                     </control:MyAdaptiveGridView.ItemTemplate>
                     <control:MyAdaptiveGridView.Footer>
                         <StackPanel>
-                            <HyperlinkButton
+                            <incremental:AutoLoadMoreButton
                                 x:Name="btnLoadMore"
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=ShowLoadMore, Mode=OneWay}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </incremental:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"
@@ -140,6 +140,7 @@
                         </StackPanel>
                     </control:MyAdaptiveGridView.Footer>
                 </control:MyAdaptiveGridView>
+                </muxc:RefreshContainer>
 
                 <TextBlock
                     Grid.Row="1"
@@ -160,8 +161,8 @@
         </DataTemplate>
         <DataTemplate x:Key="AnimeTpl" x:DataType="viewModel:SearchAnimeViewModel">
             <Grid>
+                <muxc:RefreshContainer Grid.Row="1" incremental:PullToRefresh.Command="{x:Bind Path=RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind Loading, Mode=OneWay}">
                 <control:MyAdaptiveGridView
-                    Grid.Row="1"
                     Padding="8"
                     DesiredWidth="550"
                     IsItemClickEnabled="True"
@@ -233,14 +234,14 @@
                     </control:MyAdaptiveGridView.ItemTemplate>
                     <control:MyAdaptiveGridView.Footer>
                         <StackPanel>
-                            <HyperlinkButton
+                            <incremental:AutoLoadMoreButton
                                 x:Name="btnLoadMore"
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=ShowLoadMore, Mode=OneWay}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </incremental:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"
@@ -250,6 +251,7 @@
                         </StackPanel>
                     </control:MyAdaptiveGridView.Footer>
                 </control:MyAdaptiveGridView>
+                </muxc:RefreshContainer>
                 <TextBlock
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
@@ -295,8 +297,8 @@
                         SelectionChanged="ComboBox_SelectionChanged" />
 
                 </Grid>
+                <muxc:RefreshContainer Grid.Row="1" incremental:PullToRefresh.Command="{x:Bind Path=RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind Loading, Mode=OneWay}">
                 <control:MyAdaptiveGridView
-                    Grid.Row="1"
                     Padding="8"
                     DesiredWidth="550"
                     IsItemClickEnabled="True"
@@ -367,14 +369,14 @@
                     </control:MyAdaptiveGridView.ItemTemplate>
                     <control:MyAdaptiveGridView.Footer>
                         <StackPanel>
-                            <HyperlinkButton
+                            <incremental:AutoLoadMoreButton
                                 x:Name="btnLoadMore"
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=ShowLoadMore, Mode=OneWay}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </incremental:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"
@@ -384,6 +386,7 @@
                         </StackPanel>
                     </control:MyAdaptiveGridView.Footer>
                 </control:MyAdaptiveGridView>
+                </muxc:RefreshContainer>
                 <TextBlock
                     Grid.Row="1"
                     HorizontalAlignment="Center"
@@ -408,8 +411,8 @@
                     <RowDefinition />
                 </Grid.RowDefinitions>
 
+                <muxc:RefreshContainer Grid.Row="1" incremental:PullToRefresh.Command="{x:Bind Path=RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind Loading, Mode=OneWay}">
                 <control:MyAdaptiveGridView
-                    Grid.Row="1"
                     Padding="8"
                     DesiredWidth="260"
                     IsItemClickEnabled="True"
@@ -483,14 +486,14 @@
                     </control:MyAdaptiveGridView.ItemTemplate>
                     <control:MyAdaptiveGridView.Footer>
                         <StackPanel>
-                            <HyperlinkButton
+                            <incremental:AutoLoadMoreButton
                                 x:Name="btnLoadMore"
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=ShowLoadMore, Mode=OneWay}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </incremental:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"
@@ -500,6 +503,7 @@
                         </StackPanel>
                     </control:MyAdaptiveGridView.Footer>
                 </control:MyAdaptiveGridView>
+                </muxc:RefreshContainer>
                 <TextBlock
                     Grid.Row="1"
                     HorizontalAlignment="Center"
@@ -546,9 +550,8 @@
                         SelectedValuePath="value"
                         SelectionChanged="ComboBox_SelectionChanged" />
                 </Grid>
+                <muxc:RefreshContainer Grid.Row="1" Grid.ColumnSpan="2" incremental:PullToRefresh.Command="{x:Bind Path=RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind Loading, Mode=OneWay}">
                 <control:MyAdaptiveGridView
-                    Grid.Row="1"
-                    Grid.ColumnSpan="2"
                     Padding="8"
                     DesiredWidth="550"
                     IsItemClickEnabled="True"
@@ -600,14 +603,14 @@
                     </control:MyAdaptiveGridView.ItemTemplate>
                     <control:MyAdaptiveGridView.Footer>
                         <StackPanel>
-                            <HyperlinkButton
+                            <incremental:AutoLoadMoreButton
                                 x:Name="btnLoadMore"
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=ShowLoadMore, Mode=OneWay}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </incremental:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"
@@ -617,6 +620,7 @@
                         </StackPanel>
                     </control:MyAdaptiveGridView.Footer>
                 </control:MyAdaptiveGridView>
+                </muxc:RefreshContainer>
 
                 <TextBlock
                     Grid.Row="1"
@@ -641,9 +645,8 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition />
                 </Grid.RowDefinitions>
+                <muxc:RefreshContainer Grid.Row="1" Grid.ColumnSpan="2" incremental:PullToRefresh.Command="{x:Bind Path=RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind Loading, Mode=OneWay}">
                 <control:MyAdaptiveGridView
-                    Grid.Row="1"
-                    Grid.ColumnSpan="2"
                     Padding="8"
                     DesiredWidth="550"
                     IsItemClickEnabled="True"
@@ -694,14 +697,14 @@
                     </control:MyAdaptiveGridView.ItemTemplate>
                     <control:MyAdaptiveGridView.Footer>
                         <StackPanel>
-                            <HyperlinkButton
+                            <incremental:AutoLoadMoreButton
                                 x:Name="btnLoadMore"
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=ShowLoadMore, Mode=OneWay}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </incremental:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"
@@ -711,6 +714,7 @@
                         </StackPanel>
                     </control:MyAdaptiveGridView.Footer>
                 </control:MyAdaptiveGridView>
+                </muxc:RefreshContainer>
 
                 <TextBlock
                     Grid.Row="1"
@@ -743,7 +747,7 @@
             VideoTemplate="{StaticResource VideoTpl}" />
     </Page.Resources>
     <Grid>
-        <Pivot
+        <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True"
             x:Name="pivot"
             AutomationProperties.AutomationId="Search.ResultPivot"
             Margin="{x:Bind m_viewModel.PivotMargin, Mode=OneWay}"

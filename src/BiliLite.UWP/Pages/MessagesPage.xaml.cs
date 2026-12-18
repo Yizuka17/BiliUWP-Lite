@@ -68,7 +68,13 @@ namespace BiliLite.Pages
 
         private async void RefreshContexts_OnClick(object sender, RoutedEventArgs e)
         {
-            var currentContextId = m_viewModel.SelectedChatContext.ChatContextId;
+            await RefreshContextsAsync();
+        }
+
+        private async System.Threading.Tasks.Task RefreshContextsAsync()
+        {
+            if (m_viewModel.ChatContextLoading) return;
+            var currentContextId = m_viewModel.SelectedChatContext?.ChatContextId;
             await m_messagesService.GetChatContexts(m_viewModel);
             var context = m_viewModel.ChatContexts.FirstOrDefault(x => x.ChatContextId == currentContextId);
             if (context != null)
@@ -84,6 +90,12 @@ namespace BiliLite.Pages
 
         private async void RefreshMessages_OnClick(object sender, RoutedEventArgs e)
         {
+            await RefreshMessagesAsync();
+        }
+
+        private async System.Threading.Tasks.Task RefreshMessagesAsync()
+        {
+            if (m_viewModel.ChatMessagesLoading || m_viewModel.SelectedChatContext == null) return;
             await m_messagesService.GetChatMessages(m_viewModel, m_viewModel.SelectedChatContext);
             ScrollToLatestMessage();
         }
@@ -175,8 +187,22 @@ namespace BiliLite.Pages
 
         private async void RefreshReplyMeMsgs_OnClick(object sender, RoutedEventArgs e)
         {
-            await m_messagesService.GetReplyMeMsgs(m_viewModel);
+            await RefreshRepliesAsync();
         }
+
+        private async System.Threading.Tasks.Task RefreshRepliesAsync()
+        {
+            if (!m_viewModel.ReplyMeLoading) await m_messagesService.GetReplyMeMsgs(m_viewModel);
+        }
+
+        private async void PullContextsRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+            => await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, RefreshContextsAsync);
+
+        private async void PullMessagesRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+            => await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, RefreshMessagesAsync);
+
+        private async void PullRepliesRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+            => await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, RefreshRepliesAsync);
 
         private async void BtnLoadMoreReplyMeMsg_OnClick(object sender, RoutedEventArgs e)
         {

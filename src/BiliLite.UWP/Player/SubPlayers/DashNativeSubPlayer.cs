@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -366,9 +366,11 @@ namespace BiliLite.Player.SubPlayers
                     {
                         m_timelineController.Resume();
                     }
-                    else
+                    else if (m_timelineController.State != MediaTimelineControllerState.Running)
                     {
+                        var position = m_timelineController.Position;
                         m_timelineController.Start();
+                        if (position > TimeSpan.Zero) m_timelineController.Position = position;
                     }
                 }
                 else
@@ -424,9 +426,11 @@ namespace BiliLite.Player.SubPlayers
                 {
                     m_timelineController.Resume();
                 }
-                else
+                else if (m_timelineController.State != MediaTimelineControllerState.Running)
                 {
+                    var position = m_timelineController.Position;
                     m_timelineController.Start();
+                    if (position > TimeSpan.Zero) m_timelineController.Position = position;
                 }
 
                 return;
@@ -726,6 +730,7 @@ namespace BiliLite.Player.SubPlayers
         private MediaPlayer CreateVideoPlayer(bool autoPlay, bool trackBuffering)
         {
             var mediaPlayer = new MediaPlayer();
+            mediaPlayer.CommandManager.IsEnabled = false;
             mediaPlayer.AutoPlay = autoPlay;
             mediaPlayer.MediaOpened += MediaPlayerOnMediaOpened;
             mediaPlayer.MediaEnded += MediaPlayerOnMediaEnded;
@@ -840,6 +845,7 @@ namespace BiliLite.Player.SubPlayers
 
             m_mediaPlayer = CreateVideoPlayer(autoPlay: false, trackBuffering: !isVideoLocal);
             m_audioPlayer = new MediaPlayer();
+            m_audioPlayer.CommandManager.IsEnabled = false;
             m_audioPlayer.AutoPlay = false;
             m_audioPlayer.MediaFailed += AudioPlayerOnMediaFailed;
             if (isVideoLocal)

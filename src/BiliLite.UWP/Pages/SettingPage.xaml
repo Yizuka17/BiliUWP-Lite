@@ -1,4 +1,4 @@
-﻿<local:BasePage
+<local:BasePage
     x:Class="BiliLite.Pages.SettingPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -19,133 +19,16 @@
         <SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="White" />
     </Page.Resources>
     <Grid>
-        <Pivot x:Name="pivot">
-            <PivotItem Margin="0" x:Name="UISettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">个性化</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto" x:Name="UISettingScrollViewer">
-                    <StackPanel>
-                        <settings:UISettingsControl />
-                    </StackPanel>
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0" x:Name="PlaySettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">播放</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <settings:PlaySettingsControl />
-                    </StackPanel>
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0" x:Name="PerformanceSettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">性能</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <settings:PerformanceSettingsControl />
-                    </StackPanel>
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0" x:Name="ProxySettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">代理</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <settings:ProxySettingsControl />
-                    </StackPanel>
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0" x:Name="VideoDanmakuSettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">视频弹幕</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <settings:VideoDanmakuSettingsControl />
-                    </StackPanel>
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0" x:Name="LiveSettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">直播弹幕</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <settings:LiveSettingsControl />
-                    </StackPanel>
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0" x:Name="DownloadSettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">下载</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <settings:DownloadSettingsControl />
-                    </StackPanel>
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0" x:Name="FilterSettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">过滤</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer
-                    Padding="12,0"
-                    VerticalAlignment="Top"
-                    VerticalScrollBarVisibility="Auto">
-                    <settings:FilterSettingsControl />
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0" x:Name="ShortcutKeySettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">快捷键</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer
-                    Padding="12,0"
-                    VerticalAlignment="Top"
-                    VerticalScrollBarVisibility="Auto">
-                    <settings:ShortcutKeySettingsControl />
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0" x:Name="DevSettings">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">开发者选项</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <settings:DevSettingsControl />
-                    </StackPanel>
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">帮助</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <controls1:MarkdownTextBlock
-                        x:Name="txtHelp"
-                        Padding="16"
-                        Background="Transparent"
-                        IsTextSelectionEnabled="True"
-                        LinkClicked="txtHelp_LinkClicked" />
-                </ScrollViewer>
-            </PivotItem>
-            <PivotItem Margin="0">
-                <PivotItem.Header>
-                    <TextBlock FontSize="15">关于</TextBlock>
-                </PivotItem.Header>
-                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <settings:AboutSettingsControl />
-                    </StackPanel>
-                </ScrollViewer>
-            </PivotItem>
-            <Pivot.RightHeader>
+        <muxc:NavigationView
+            x:Name="settingsNavigation"
+            PaneDisplayMode="Top"
+            IsBackButtonVisible="Collapsed"
+            IsPaneToggleButtonVisible="False"
+            IsSettingsVisible="False"
+            IsTitleBarAutoPaddingEnabled="False"
+            AlwaysShowHeader="False"
+            Background="Transparent">
+            <muxc:NavigationView.PaneFooter>
                 <StackPanel Orientation="Horizontal">
                     <Button
                         x:Name="RestartButton"
@@ -158,7 +41,7 @@
                         重启应用
                     </Button>
 
-                    <AutoSuggestBox 
+                    <AutoSuggestBox
                         x:Name="SearchBox"
                         Grid.Row="0"
                         GotFocus="SearchBox_OnGotFocus"
@@ -172,7 +55,135 @@
                         QueryIcon="Find">
                     </AutoSuggestBox>
                 </StackPanel>
-            </Pivot.RightHeader>
+            </muxc:NavigationView.PaneFooter>
+        <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivot">
+            <PivotItem Margin="0" x:Name="UISettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">个性化</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto" x:Name="UISettingScrollViewer">
+                    <StackPanel>
+                        <settings:UISettingsControl x:Name="UISettingsContent" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="PlaySettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">播放</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <settings:PlaySettingsControl x:Name="PlaySettingsContent" x:Load="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="PerformanceSettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">性能</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <settings:PerformanceSettingsControl x:Name="PerformanceSettingsContent" x:Load="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="ProxySettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">代理</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <settings:ProxySettingsControl x:Name="ProxySettingsContent" x:Load="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="VideoDanmakuSettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">视频弹幕</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <settings:VideoDanmakuSettingsControl x:Name="VideoDanmakuSettingsContent" x:Load="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="LiveSettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">直播弹幕</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <settings:LiveSettingsControl x:Name="LiveSettingsContent" x:Load="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="DownloadSettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">下载</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <settings:DownloadSettingsControl x:Name="DownloadSettingsContent" x:Load="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="FilterSettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">过滤</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer
+                    Padding="12,0"
+                    VerticalAlignment="Top"
+                    VerticalScrollBarVisibility="Auto">
+                    <settings:FilterSettingsControl x:Name="FilterSettingsContent" x:Load="False" />
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="ShortcutKeySettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">快捷键</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer
+                    Padding="12,0"
+                    VerticalAlignment="Top"
+                    VerticalScrollBarVisibility="Auto">
+                    <settings:ShortcutKeySettingsControl x:Name="ShortcutKeySettingsContent" x:Load="False" />
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="DevSettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">开发者选项</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <settings:DevSettingsControl x:Name="DevSettingsContent" x:Load="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="HelpSettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">帮助</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <controls1:MarkdownTextBlock
+                        x:Name="txtHelp" x:Load="False"
+                        Padding="16"
+                        Background="Transparent"
+                        IsTextSelectionEnabled="True"
+                        LinkClicked="txtHelp_LinkClicked" />
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Margin="0" x:Name="AboutSettings">
+                <PivotItem.Header>
+                    <TextBlock FontSize="15">关于</TextBlock>
+                </PivotItem.Header>
+                <ScrollViewer Padding="12,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <settings:AboutSettingsControl x:Name="AboutSettingsContent" x:Load="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+
         </Pivot>
+        </muxc:NavigationView>
     </Grid>
 </local:BasePage>

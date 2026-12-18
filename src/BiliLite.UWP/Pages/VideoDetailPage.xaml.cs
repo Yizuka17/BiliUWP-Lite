@@ -67,16 +67,19 @@ namespace BiliLite.Pages
         public VideoDetailPage()
         {
             this.InitializeComponent();
+            PivotIndicatorAnimation.SetNavigationHost(pivot, detailNavigation);
+            PivotIndicatorAnimation.SetEnabled(pivot, true);
             Title = "视频详情";
             this.Loaded += VideoDetailPage_Loaded;
             this.Player = this.player;
             this.player.PlayStateChangedV2 += PlayerControl_PlayStateChangedV2;
             NavigationCacheMode = NavigationCacheMode.Enabled;
             m_viewModel = new VideoDetailPageViewModel();
+            player.ChangeEpisodeEvent += (_, index) => {
+                if (player.CurrentPlayItem is PlayInfo item) m_viewModel.LoadSponsorBlock(item.bvid, item.cid);
+            };
             m_watchLaterViewModel = App.ServiceProvider.GetRequiredService<WatchLaterViewModel>();
             this.DataContext = m_viewModel;
-            DataTransferManager dataTransferManager = DataTransferManager.GetForCurrentView();
-            dataTransferManager.DataRequested += DataTransferManager_DataRequested;
             m_viewModel.DefaultRightInfoWidth = new GridLength(SettingService.GetValue<double>(SettingConstants.UI.RIGHT_DETAIL_WIDTH, 320), GridUnitType.Pixel);
             this.RightInfoGridSplitter.IsEnabled = SettingService.GetValue<bool>(SettingConstants.UI.RIGHT_WIDTH_CHANGEABLE, false);
             Unloaded += VideoDetailPage_Unloaded;
@@ -85,11 +88,16 @@ namespace BiliLite.Pages
         private void VideoDetailPage_Unloaded(object sender, RoutedEventArgs e)
         {
             ResetDeferredDetailLoad();
+            DataTransferManager.GetForCurrentView().DataRequested -= DataTransferManager_DataRequested;
             Bindings.StopTracking();
         }
 
         private void VideoDetailPage_Loaded(object sender, RoutedEventArgs e)
         {
+            PivotIndicatorAnimation.EnsureNavigation(pivot);
+            var dataTransferManager = DataTransferManager.GetForCurrentView();
+            dataTransferManager.DataRequested -= DataTransferManager_DataRequested;
+            dataTransferManager.DataRequested += DataTransferManager_DataRequested;
             if (!(this.Parent is MyFrame frame)) return;
             frame.ClosedPage -= VideoDetailPage_ClosedPage;
             frame.ClosedPage += VideoDetailPage_ClosedPage;
@@ -302,13 +310,13 @@ namespace BiliLite.Pages
                 }
             }
 
-            InitPlayInfo();
+            await InitPlayInfo();
             TryLoadCommentForCurrentVideo();
 
             flag = false;
         }
 
-        private void InitPlayInfo()
+        private async Task InitPlayInfo()
         {
             List<PlayInfo> playInfos = new List<PlayInfo>();
             int i = 0;
@@ -318,6 +326,9 @@ namespace BiliLite.Pages
                 playInfos.Add(new PlayInfo()
                 {
                     avid = m_viewModel.VideoInfo.Aid,
+                    MediaTitle = m_viewModel.VideoInfo.Title,
+                    CoverUrl = m_viewModel.VideoInfo.Pic,
+                    Artist = m_viewModel.VideoInfo.Owner?.Name,
                     bvid = m_viewModel.VideoInfo.Bvid,
                     cid = item.Cid,
                     duration = item.Duration,
@@ -333,15 +344,36 @@ namespace BiliLite.Pages
                 i++;
             }
             var index = 0;
-            if (m_viewModel.VideoInfo.History != null)
+            var cloudHistoryLoaded = false;
+            if (playInfos.Count > 0 && SettingService.Account.Logined && SettingService.GetValue(SettingConstants.Player.AUTO_TO_POSITION, true))
+            {
+                var first = playInfos[0];
+                var cloud = await player.GetCloudPlayerInfo(first.avid, first.cid);
+                if (cloud.LoadedFromCloud)
+                {
+                    cloudHistoryLoaded = true;
+                    first.InitialPlayerInfo = cloud;
+                    var cloudIndex = playInfos.FindIndex(x => x.cid == cloud.LastPlayCid);
+                    index = cloudIndex >= 0 ? cloudIndex : 0;
+                    SettingService.SetValue<double>(playInfos[index].cid, cloudIndex >= 0 ? Math.Max(0, cloud.LastPlayTime / 1000d) : 0);
+                }
+            }
+            if (!cloudHistoryLoaded && m_viewModel.VideoInfo.History != null)
             {
                 var history = m_viewModel.VideoInfo.Pages.FirstOrDefault(x => x.Cid.Equals(m_viewModel.VideoInfo.History.Cid));
                 if (history != null)
                 {
-                    SettingService.SetValue<double>(history.Cid, Convert.ToDouble(m_viewModel.VideoInfo.History.Progress));
+                    // A successful cloud response is authoritative, including rewatches at a lower position.
+                    SettingService.SetValue<double>(history.Cid, Math.Max(0, Convert.ToDouble(m_viewModel.VideoInfo.History.Progress)));
                     index = m_viewModel.VideoInfo.Pages.IndexOf(history);
                     //player.InitializePlayInfo(playInfos, );
                 }
+            }
+            if (!cloudHistoryLoaded && m_viewModel.VideoInfo.History == null && SettingService.GetValue(SettingConstants.Player.AUTO_TO_POSITION, true))
+            {
+                var lastCid = SettingService.GetValue("VideoLastPart." + playInfos.FirstOrDefault()?.avid, "");
+                var localIndex = playInfos.FindIndex(x => x.cid == lastCid);
+                if (localIndex >= 0) index = localIndex;
             }
             player.InitializePlayInfo(playInfos, index);
         }
@@ -661,7 +693,8 @@ namespace BiliLite.Pages
             }
 
             m_hasLoadedCommentForCurrentVideo = true;
-            comment.LoadComment(new LoadCommentInfo()
+            var commentControl = (CommentControl)FindName(nameof(comment));
+            commentControl.LoadComment(new LoadCommentInfo()
             {
                 CommentMode = (int)CommentApi.CommentType.Video,
                 CommentSort = CommentApi.CommentSort.Hot,
@@ -776,6 +809,7 @@ namespace BiliLite.Pages
 
         private void player_AllMediaEndEvent(object sender, EventArgs e)
         {
+            if (!SettingService.GetValue(SettingConstants.Player.AUTO_NEXT_VIDEO, true)) return;
             if (m_viewModel.VideoInfo == null) return;
             if (m_videoListView == null || m_videoListView.IsLast(m_viewModel.VideoInfo.Aid)) return;
 

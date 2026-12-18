@@ -468,7 +468,8 @@ namespace BiliLite.Models.Common
         All = 0,
         Video = 1,
         Season = 2,
-        Article = 3
+        Article = 3,
+        Up = 4
     }
 
     /// <summary>

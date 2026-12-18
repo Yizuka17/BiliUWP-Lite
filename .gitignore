@@ -221,6 +221,7 @@ ClientBin/
 *.dbproj.schemaview
 *.jfm
 *.pfx
+.signing/
 *.publishsettings
 orleans.codegen.cs
 
@@ -341,3 +342,5 @@ healthchecksdb
 /src/BiliLite.UWP/Assets/ShakaPlayer
 .nuget/nuget.exe
 .github/instructions/
+
+/artifacts/Release/

@@ -18,6 +18,7 @@
     </UserControl.Resources>
 
     <Grid>
+        <muxc:RefreshContainer local:PullToRefresh.Command="{x:Bind UserDynamicRepostViewModel.RefreshCommand}" local:PullToRefresh.IsBusy="{x:Bind UserDynamicRepostViewModel.Loading, Mode=OneWay}">
         <local:MyListView
             CanLoadMore="{x:Bind Path=UserDynamicRepostViewModel.CanLoadMore, Mode=OneWay}"
             IsItemClickEnabled="False"
@@ -34,13 +35,13 @@
             </ListView.ItemContainerStyle>
             <ListView.Footer>
                 <Grid>
-                    <HyperlinkButton
+                    <local:AutoLoadMoreButton
                         HorizontalAlignment="Center"
                         Command="{x:Bind Path=UserDynamicRepostViewModel.LoadMoreCommand}"
                         Foreground="Gray"
                         Visibility="{x:Bind Path=UserDynamicRepostViewModel.Loading, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
                         <TextBlock>加载更多</TextBlock>
-                    </HyperlinkButton>
+                    </local:AutoLoadMoreButton>
                     <muxc:ProgressRing
                         Width="50"
                         Height="50"
@@ -50,5 +51,6 @@
                 </Grid>
             </ListView.Footer>
         </local:MyListView>
+        </muxc:RefreshContainer>
     </Grid>
 </UserControl>

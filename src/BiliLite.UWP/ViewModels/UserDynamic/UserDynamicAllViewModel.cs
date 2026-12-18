@@ -21,6 +21,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using Newtonsoft.Json.Linq;
 using Windows.UI.Xaml.Controls;
 using DynamicType = Bilibili.App.Dynamic.V2.DynamicType;
 
@@ -40,6 +41,9 @@ namespace BiliLite.ViewModels.UserDynamic
         private string m_offset = null;
         private string m_baseline = null;
         private UserDynamicShowType m_showType;
+        private int m_feedGeneration;
+        private string m_authorOffset;
+        private bool m_authorsLoaded;
 
         #endregion
 
@@ -97,6 +101,60 @@ namespace BiliLite.ViewModels.UserDynamic
         public bool Loading { get; set; }
 
         public bool CanLoadMore { get; set; }
+
+        public sealed class DynamicAuthor : BaseViewModel
+        {
+            public long Mid { get; set; }
+            public string Name { get; set; }
+            public string Face { get; set; }
+            public bool HasUpdate { get; set; }
+        }
+
+        public ObservableCollection<DynamicAuthor> Authors { get; } = new ObservableCollection<DynamicAuthor>();
+        public long SelectedAuthorMid { get; private set; } = -1;
+        public bool AuthorsLoading { get; set; }
+        public bool AuthorsHaveMore { get; set; }
+
+        public async Task LoadAuthors(bool refresh = false)
+        {
+            if (AuthorsLoading || (!refresh && m_authorsLoaded && !AuthorsHaveMore)) return;
+            AuthorsLoading = true;
+            try
+            {
+                if (refresh || !m_authorsLoaded) m_authorOffset = null;
+                var result = await m_dynamicApi.FollowUpList(m_authorOffset).Request();
+                if (!result.status) throw new Exception(result.message);
+                var json = JObject.Parse(result.results);
+                if (json.Value<int>("code") != 0) throw new Exception(json.Value<string>("message"));
+                var data = m_authorOffset == null ? json["data"]?["up_list"] : json["data"];
+                if (m_authorOffset == null)
+                {
+                    Authors.Clear();
+                    Authors.Add(new DynamicAuthor { Mid = -1, Name = "全部动态", Face = "ms-appx:///Assets/Square150x150Logo.png" });
+                    if (SettingService.Account.Logined)
+                        Authors.Add(new DynamicAuthor { Mid = SettingService.Account.UserID, Name = "我", Face = SettingService.Account.Profile?.face });
+                }
+                foreach (var item in data?["items"] as JArray ?? new JArray())
+                {
+                    var mid = item.Value<long>("mid");
+                    if (!Authors.Any(x => x.Mid == mid)) Authors.Add(new DynamicAuthor {
+                        Mid = mid, Name = item.Value<string>("uname"), Face = item.Value<string>("face"), HasUpdate = item.Value<bool?>("has_update") == true
+                    });
+                }
+                var next = data?.Value<string>("offset");
+                AuthorsHaveMore = data?.Value<bool?>("has_more") == true && !string.IsNullOrEmpty(next) && next != m_authorOffset;
+                m_authorOffset = next;
+                m_authorsLoaded = true;
+            }
+            catch (Exception ex) { _logger.Error("关注 UP 列表加载失败", ex); }
+            finally { AuthorsLoading = false; }
+        }
+
+        public void SelectAuthor(DynamicAuthor author)
+        {
+            SelectedAuthorMid = author.Mid;
+            author.HasUpdate = false;
+        }
 
         public ObservableCollection<DynamicV2ItemViewModel> DynamicItems { get; set; }
 
@@ -321,7 +379,7 @@ namespace BiliLite.ViewModels.UserDynamic
 
         public async void LoadMore()
         {
-            if (Loading)
+            if (Loading || !CanLoadMore)
             {
                 return;
             }
@@ -335,6 +393,7 @@ namespace BiliLite.ViewModels.UserDynamic
 
         public async Task GetDynamicItems(int page = 1, UserDynamicShowType showType = UserDynamicShowType.All)
         {
+            var generation = page == 1 ? ++m_feedGeneration : m_feedGeneration;
             try
             {
                 CanLoadMore = false;
@@ -352,25 +411,41 @@ namespace BiliLite.ViewModels.UserDynamic
                     case UserDynamicShowType.All:
                         {
                             var results = await m_grpcService.GetDynAll(page: page, offset: m_offset);
+                            if (generation != m_feedGeneration) return;
                             HandleDynamicResults(results);
                             break;
                         }
                     case UserDynamicShowType.Video:
                         {
                             var results = await m_grpcService.GetDynVideo(page, m_offset, m_baseline);
+                            if (generation != m_feedGeneration) return;
                             HandleDynamicVideoResults(results);
                             break;
                         }
                     case UserDynamicShowType.Season:
                         {
                             var results = await m_grpcService.GetDynVideo(page, m_offset, m_baseline);
+                            if (generation != m_feedGeneration) return;
                             HandleDynamicSeasonResults(results);
                             break;
                         }
                     case UserDynamicShowType.Article:
                         {
                             var results = await GetDynArticle();
+                            if (generation != m_feedGeneration) return;
                             HandleDynamicArticleResults(results);
+                            break;
+                        }
+                    case UserDynamicShowType.Up:
+                        {
+                            var results = await m_grpcService.GetDynPersonal(SelectedAuthorMid, page, m_offset);
+                            if (generation != m_feedGeneration) return;
+                            CanLoadMore = results.HasMore;
+                            m_offset = results.Offset;
+                            var items = m_contentFilterService.FilterDynamicItems(m_mapper.Map<List<DynamicV2ItemViewModel>>(results.List.ToList()));
+                            foreach (var item in items) item.Parent = this;
+                            if (page == 1) DynamicItems = new ObservableCollection<DynamicV2ItemViewModel>(items);
+                            else DynamicItems.AddRange(items);
                             break;
                         }
                 }
@@ -387,7 +462,7 @@ namespace BiliLite.ViewModels.UserDynamic
             }
             finally
             {
-                Loading = false;
+                if (generation == m_feedGeneration) Loading = false;
             }
         }
 

@@ -25,6 +25,7 @@ namespace BiliLite.Controls.Settings
 
         private void LoadDanmu()
         {
+            DanmakuFontPicker.Initialize(SettingConstants.VideoDanmaku.DANMAKU_FONT_FAMILY, FontCatalog.VideoWeightKey);
             // 弹幕引擎
             cbDanmakuEngine.SelectedValue = SettingService.GetValue(SettingConstants.VideoDanmaku.DANMAKU_ENGINE, (int)SettingConstants.VideoDanmaku.DEFAULT_DANMAKU_ENGINE);
             cbDanmakuEngine.Loaded += (sender, e) =>
@@ -41,6 +42,10 @@ namespace BiliLite.Controls.Settings
             {
                 SettingService.SetValue(SettingConstants.VideoDanmaku.SHOW, DanmuSettingState.IsOn ? Visibility.Visible : Visibility.Collapsed);
             });
+            VoteCapsuleSetting.IsOn = SettingService.GetValue(SettingConstants.VideoDanmaku.SHOW_VOTE_CAPSULE, true);
+            VoteCapsuleSetting.Toggled += (_, _) =>
+                SettingService.SetValue(SettingConstants.VideoDanmaku.SHOW_VOTE_CAPSULE, VoteCapsuleSetting.IsOn);
+
             //弹幕关键词
             DanmuSettingListWords.ItemsSource = m_viewModel.ShieldWords;
 

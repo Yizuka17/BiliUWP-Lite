@@ -1,0 +1,153 @@
+using BiliLite.Models.Common;
+using BiliLite.Models.Common.Player;
+using BiliLite.Models.Common.Video;
+using BiliLite.Models.Common.Video.PlayUrlInfos;
+using BiliLite.Modules;
+using BiliLite.Services;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+var checks = 0;
+void Check(bool condition, string message)
+{
+    if (!condition) throw new Exception(message);
+    checks++;
+}
+
+foreach (var length in new[] { 0, 1, 255, 256, 1024, 65536 })
+{
+    var payload = Enumerable.Range(0, length).Select(x => (byte)x).ToArray();
+    var frame = BiliLite.gRPC.Api.GrpcMessageFrame.Encode(payload);
+    Check(BiliLite.gRPC.Api.GrpcMessageFrame.Decode(frame).SequenceEqual(payload), $"gRPC frame round trip for {length} bytes");
+}
+Check(PlayerSwipeRules.IsCenter(100, 300), "Center zone includes left third boundary");
+Check(PlayerSwipeRules.IsCenter(199, 300), "Center zone includes interior");
+Check(!PlayerSwipeRules.IsCenter(99, 300) && !PlayerSwipeRules.IsCenter(200, 300), "Side gestures stay outside center zone");
+Check(!PlayerSwipeRules.IsCenter(0, 0) && !PlayerSwipeRules.IsCenter(double.NaN, 300), "Invalid player dimensions cannot enter fullscreen");
+Check(PlayerSwipeRules.Direction(0.1, 0.1) == PlayerSwipeDirection.Undecided, "Gesture ignores initial jitter");
+Check(PlayerSwipeRules.Direction(4, 1) == PlayerSwipeDirection.Horizontal, "Horizontal seek uses 3 to 1 direction lock");
+Check(PlayerSwipeRules.Direction(1, -4) == PlayerSwipeDirection.Vertical, "Vertical fullscreen uses 3 to 1 direction lock");
+Check(PlayerSwipeRules.Direction(3, 1) == PlayerSwipeDirection.Undecided, "Ambiguous diagonal does not change volume or seek");
+Check(PlayerSwipeRules.FullScreenTarget(-3, false, false, true) == true, "Center upward swipe enters fullscreen");
+Check(PlayerSwipeRules.FullScreenTarget(3, true, false, true) == false, "Center downward swipe leaves fullscreen");
+Check(PlayerSwipeRules.FullScreenTarget(-3, true, false, true) == null, "Upward swipe never toggles out of fullscreen");
+Check(PlayerSwipeRules.FullScreenTarget(3, false, false, true) == null, "Downward swipe never toggles into fullscreen by default");
+Check(PlayerSwipeRules.FullScreenTarget(3, false, true, true) == true, "Reverse setting enters fullscreen on downward swipe");
+Check(PlayerSwipeRules.FullScreenTarget(-3, true, true, true) == false, "Reverse setting exits fullscreen on upward swipe");
+Check(PlayerSwipeRules.FullScreenTarget(-30, false, false, false) == null, "Disabled fullscreen gesture has no effect");
+Check(PlayerSwipeRules.FullScreenTarget(-2.5, false, false, true) == null, "Fullscreen threshold matches PiliPili");
+Check(PlayerSwipeRules.FullScreenTarget(double.NaN, false, false, true) == null, "Invalid movement cannot toggle fullscreen");
+try
+{
+    BiliLite.gRPC.Api.GrpcMessageFrame.Decode(new byte[] { 0, 0, 0, 1, 0, 1 });
+    Check(false, "Truncated gRPC frame rejected");
+}
+catch (FormatException) { Check(true, "Truncated gRPC frame rejected"); }
+using (var compressed = new MemoryStream())
+{
+    var payload = new byte[] { 8, 132, 1, 18, 1, 42 };
+    using (var gzip = new System.IO.Compression.GZipStream(compressed, System.IO.Compression.CompressionMode.Compress, true)) gzip.Write(payload);
+    var frame = BiliLite.gRPC.Api.GrpcMessageFrame.Encode(compressed.ToArray());
+    frame[0] = 1;
+    Check(BiliLite.gRPC.Api.GrpcMessageFrame.Decode(frame.Concat(new byte[] { 128, 0, 0, 0, 0 }).ToArray()).SequenceEqual(payload), "Compressed gRPC payload excludes trailing frames");
+}
+SettingService.Reset();
+Check(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_AV1).SequenceEqual(new[] { 13, 12, 7 }), "Preserve legacy AV1 fallback order");
+Check(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_H265).SequenceEqual(new[] { 12, 7, 13 }), "HEVC preference retains AVC fallback");
+foreach (var order in DefaultVideoTypeOptions.FallbackOrders)
+{
+    SettingService.SetValue(SettingConstants.Player.CODEC_PRIORITY, order);
+    var result = DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_H264).ToArray();
+    Check(result.Length == 3 && result.Distinct().Count() == 3, "Each codec attempted once");
+    Check(result[0] == (order.StartsWith("AV1") ? 13 : order.StartsWith("HEVC") ? 12 : 7), "Custom priority must override the previous preferred codec");
+}
+SettingService.SetValue(SettingConstants.Player.CODEC_PRIORITY, "AV1 → HEVC → AVC");
+Check(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_H264, false).First() == 7, "Playback preferences must not change download codec selection");
+SettingService.SetValue(SettingConstants.Player.CODEC_PRIORITY, "corrupt setting");
+Check(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_H264).First() == 7, "Invalid saved priority uses safe default");
+
+var tracks = new[] { 30216, 30232, 30280, 30250, 30251 }.Select(x => new BiliDashAudioPlayUrlInfo { QualityID = x }).ToList();
+Check(SoundQualityConstants.GetDefaultAudio(tracks).QualityID == 30280, "Automatic ordinary audio preference");
+Check(SoundQualityConstants.GetDefaultAudio(tracks, -1).QualityID == 30251, "Maximum audio preference selects lossless");
+Check(SoundQualityConstants.GetDefaultAudio(tracks, 30216).QualityID == 30216, "Explicit low bitrate preference is respected");
+Check(SoundQualityConstants.GetDefaultAudio(tracks.Where(x => x.QualityID != 30251).ToList(), 30251).QualityID == 30280, "Unavailable explicit audio falls back");
+Check(SoundQualityConstants.GetDefaultAudio(new List<BiliDashAudioPlayUrlInfo>()) == null, "Empty audio list");
+Check(SoundQualityConstants.GetDefaultAudio(null) == null, "Missing audio list");
+SettingService.SetValue(SettingConstants.Player.ENABLE_DEFAULT_MAX_SOUND_QUALITY, true);
+Check(SoundQualityConstants.GetDefaultAudio(tracks, 30216).QualityID == 30216, "Explicit audio preference overrides automatic maximum preference");
+
+Check(new HasSubtitleItemModel { lan = "ai-zh", lan_doc = "中文" }.IsAiGenerated, "Language marks AI subtitles");
+Check(new HasSubtitleItemModel { ai_type = 1, lan_doc = "中文" }.IsAiGenerated, "API metadata marks AI subtitles");
+Check(new HasSubtitleItemModel { type = 1, lan_doc = "中文" }.IsAiGenerated, "Subtitle type marks AI subtitles");
+Check(!new HasSubtitleItemModel { lan = "zh-CN", lan_doc = "简体中文" }.IsAiGenerated, "Human Chinese subtitles");
+Check(!new HasSubtitleItemModel().IsAiGenerated, "Missing optional subtitle metadata");
+
+Check(!new HasSubtitleItemModel { lan_doc = "Thai" }.IsAiGenerated, "Human Thai subtitles must not be mistaken for AI");
+Check(new HasSubtitleItemModel { lan_doc = "中文（AI生成）" }.IsAiGenerated, "Chinese AI label");
+foreach (var mode in Enum.GetValues<SubtitlePreference>())
+{
+    Check(SubtitlePreferences.Select(Array.Empty<bool>(), mode, false) == -1, "No subtitle sources");
+    Check(SubtitlePreferences.Select(new[] { true, false, false }, mode, false) == (mode == SubtitlePreference.Off ? -1 : 1), "Human subtitle order and off mode");
+    Check(SubtitlePreferences.Select(new[] { true, true }, mode, false) == (mode == SubtitlePreference.PreferHuman ? 0 : -1), "AI-only sources while audible");
+    Check(SubtitlePreferences.Select(new[] { true, true }, mode, true) == (mode == SubtitlePreference.PreferHuman || mode == SubtitlePreference.Auto ? 0 : -1), "Muted automatic preference");
+}
+Check(SubtitlePreferences.Select(new[] { false, true }, SubtitlePreference.PreferHuman, false) == 0, "Human first remains first");
+Check(PlaybackResumePosition.Resolve(180, 600, 5) == 180, "Resume at exact last watched position");
+Check(PlaybackResumePosition.Resolve(598, 600, 5) == 0, "Replay completed video from beginning");
+Check(PlaybackResumePosition.Resolve(1, 600, 5) == 1, "Resume cannot become negative");
+Check(PlaybackResumePosition.Resolve(double.NaN, 600, 5) == 0, "Invalid saved progress");
+Check(PlaybackResumePosition.Resolve(double.PositiveInfinity, 600, 5) == 0, "Infinite saved progress");
+Check(PlaybackResumePosition.Resolve(-1, 600, 5) == 0, "Server completed sentinel");
+Check(PlaybackResumePosition.Resolve(700, 600, 5) == 0, "Progress beyond duration");
+Check(PlaybackResumePosition.Resolve(12, 20, 30) == 12, "Short videos retain resume despite replay window");
+Check(PlaybackResumePosition.Resolve(180, 0, 5) == 180, "Unknown duration preserves resume");
+Check(PlaybackResumePosition.Resolve(178.12345, 600, 5) == 178.12345, "Resume retains fractional seconds without a fixed offset");
+var recommendations = new List<string> { "old1", "old2" };
+void MergeRecommendations(string[] items, bool prepend = true) => RecommendationRefresh.Merge(recommendations, items, x => x, x => x == "marker", () => "marker", prepend);
+MergeRecommendations(new[] { "new1", "old2", "new2", "new1" });
+Check(recommendations.SequenceEqual(new[] { "new1", "new2", "marker", "old1", "old2" }), "Prepend unique new cards, mark boundary, preserve old order");
+MergeRecommendations(new[] { "new3", "old1" });
+Check(recommendations.SequenceEqual(new[] { "new3", "marker", "new1", "new2", "old1", "old2" }), "Repeated refresh moves one marker without losing old cards");
+var unchanged = recommendations.ToArray();
+MergeRecommendations(new[] { "new1" });
+Check(recommendations.SequenceEqual(unchanged), "Empty refresh preserves boundary");
+MergeRecommendations(new[] { "bottom", "new1" }, false);
+Check(recommendations.Last() == "bottom" && recommendations.Count(x => x == "marker") == 1, "Load more appends without moving marker");
+recommendations.Clear();
+MergeRecommendations(new[] { "initial" });
+Check(recommendations.SequenceEqual(new[] { "initial" }), "Initial list has no spurious marker");
+SettingService.SetValue(SettingConstants.Player.CODEC_PRIORITY, "HEVC → AV1 → AVC");
+Check(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_H264).SequenceEqual(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_AV1)), "Saved explicit codec order survives preferred-codec changes");
+
+foreach (var policy in Enum.GetValues<SponsorSkipPolicy>())
+{
+    Check(SponsorBlockPreferences.ShouldAutoSkip(policy, false) == (policy == SponsorSkipPolicy.Always || policy == SponsorSkipPolicy.Once), "Only automatic policies skip initially");
+    Check(SponsorBlockPreferences.ShouldAutoSkip(policy, true) == (policy == SponsorSkipPolicy.Always), "Skip once permits replay, always skips again");
+}
+foreach (var category in SponsorBlockPreferences.Categories)
+{
+    SettingService.SetValue("SponsorPolicy." + category.Key, (int)SponsorSkipPolicy.Manual);
+    Check(SponsorBlockPreferences.GetPolicy(category.Key) == SponsorSkipPolicy.Manual, "Each category persists independent policy");
+    var color = Windows.UI.Color.FromArgb(255, 18, 52, 86);
+    SponsorBlockPreferences.SaveColor(category.Key, color);
+    var savedColor = SponsorBlockPreferences.GetColor(category);
+    Check(savedColor.A == 255 && savedColor.R == 18 && savedColor.G == 52 && savedColor.B == 86, "Custom timeline color persists without channel loss");
+}
+SettingService.SetValue("SponsorPolicy.sponsor", 99);
+Check(SponsorBlockPreferences.GetPolicy("sponsor") == SponsorSkipPolicy.Once, "Invalid category policy uses safe default");
+Check(!PlaybackTiming.IsInsideSegment(9.999, 10, 20), "Sponsor skip must not trigger before the boundary");
+Check(PlaybackTiming.IsInsideSegment(10, 10, 20), "Skip begins at exact segment start");
+Check(PlaybackTiming.IsInsideSegment(19.999, 10, 20), "Skip includes the segment interior");
+Check(!PlaybackTiming.IsInsideSegment(20, 10, 20), "Skip ends at segment end without repeated seeks");
+Check(!PlaybackTiming.IsInsideSegment(double.NaN, 10, 20), "Invalid player position cannot skip");
+Check(!PlaybackTiming.IsInsideSegment(0, 0, 0), "Full-video labels cannot become skip ranges");
+var behaviorChecks = checks;
+var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+var sources = Path.Combine(root, "src/BiliLite.UWP");
+foreach (var path in Directory.EnumerateFiles(sources, "*.cs", SearchOption.AllDirectories).Where(x => !x.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !x.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)))
+{
+    var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(path), new CSharpParseOptions(LanguageVersion.Preview), path);
+    var errors = tree.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error).ToArray();
+    Check(errors.Length == 0, string.Join(Environment.NewLine, errors.Select(x => x.ToString())));
+}
+Console.WriteLine($"Passed {behaviorChecks} behavior checks and {checks - behaviorChecks} C# syntax checks.");

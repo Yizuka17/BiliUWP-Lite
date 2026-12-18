@@ -43,7 +43,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </Grid>
-        <muxc:RefreshContainer Grid.Row="1" RefreshRequested="RefreshContainer_RefreshRequested">
+        <muxc:RefreshContainer Grid.Row="1" controls:PullToRefresh.Command="{x:Bind Path=liveAreaDetailVM.RefreshCommand}" controls:PullToRefresh.IsBusy="{x:Bind liveAreaDetailVM.Loading, Mode=OneWay}">
             <Grid>
                 <controls:MyAdaptiveGridView
                     Padding="12,0"
@@ -135,12 +135,12 @@
                     </controls:MyAdaptiveGridView.ItemTemplate>
                     <controls:MyAdaptiveGridView.Footer>
                         <Grid>
-                            <HyperlinkButton
+                            <controls:AutoLoadMoreButton
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=liveAreaDetailVM.LoadMoreCommand}"
                                 Visibility="{x:Bind Path=liveAreaDetailVM.CanLoadMore, Mode=OneWay}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </controls:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"

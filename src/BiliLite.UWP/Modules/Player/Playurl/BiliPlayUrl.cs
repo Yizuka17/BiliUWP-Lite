@@ -13,7 +13,7 @@ namespace BiliLite.Modules.Player.Playurl
             IsDownload = isDownload;
         }
 
-        public async Task<BiliPlayUrlQualitesInfo> GetPlayUrl(PlayInfo playInfo, int qualityID, int soundQualityId = 0)
+        public async Task<BiliPlayUrlQualitesInfo> GetPlayUrl(PlayInfo playInfo, int qualityID, int soundQualityId = 0, System.Collections.Generic.ISet<int> excludedCodecs = null)
         {
             BiliPlayUrlRequest request;
             if (playInfo.play_mode == VideoPlayType.Season)
@@ -24,6 +24,7 @@ namespace BiliLite.Modules.Player.Playurl
             {
                 request = new BiliVideoPlayUrlRequest(IsDownload);
             }
+            if (excludedCodecs != null) request.ExcludedCodecs = excludedCodecs;
             return await request.GetPlayUrlInfo(playInfo, qualityID, soundQualityId);
         }
 

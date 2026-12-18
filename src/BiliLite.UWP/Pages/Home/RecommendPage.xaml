@@ -62,7 +62,8 @@
             </ListView>
         </Flyout>
         <DataTemplate x:Key="Grid" x:DataType="recommend:RecommendItemModel">
-            <Grid
+            <Grid>
+                <Grid Visibility="{x:Bind IsVideoCard}"
                 x:Name="RecommendItemGrid"
                 Background="{ThemeResource CardBackground}"
                 ContextFlyout="{StaticResource Menu}"
@@ -164,9 +165,15 @@
                 </Grid>
 
             </Grid>
+                <StackPanel MinHeight="180" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{x:Bind IsRefreshMarker}" Padding="16">
+                    <FontIcon Glyph="&#xE74A;" FontSize="26" Foreground="Gray" />
+                    <TextBlock Text="上次刷新位置" Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="Gray" />
+                </StackPanel>
+            </Grid>
         </DataTemplate>
         <DataTemplate x:Key="List" x:DataType="recommend:RecommendItemModel">
-            <Grid ContextFlyout="{StaticResource Menu}" CornerRadius="{ThemeResource OverlayCornerRadius}">
+            <Grid>
+                <Grid Visibility="{x:Bind IsVideoCard}" ContextFlyout="{StaticResource Menu}" CornerRadius="{ThemeResource OverlayCornerRadius}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="200" />
                     <ColumnDefinition />
@@ -262,6 +269,11 @@
                     </StackPanel>
                 </Grid>
             </Grid>
+                <StackPanel MinHeight="120" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{x:Bind IsRefreshMarker}" Padding="16">
+                    <FontIcon Glyph="&#xE74A;" FontSize="26" Foreground="Gray" />
+                    <TextBlock Text="上次刷新位置" Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="Gray" />
+                </StackPanel>
+            </Grid>
         </DataTemplate>
         <!--  ItemHeight="240" DesiredWidth="260"  -->
     </Page.Resources>
@@ -310,13 +322,13 @@
                     </controls:MyAdaptiveGridView.Header>
                     <controls:MyAdaptiveGridView.Footer>
                         <Grid>
-                            <HyperlinkButton
+                            <controls:AutoLoadMoreButton
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=m_viewModel.LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=m_viewModel.Loading, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </controls:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"

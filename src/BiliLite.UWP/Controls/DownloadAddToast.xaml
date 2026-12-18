@@ -39,7 +39,7 @@
                             Glyph="&#xE896;" />
                         <TextBlock
                             VerticalAlignment="Center"
-                            FontWeight="SemiBold"
+                            FontWeight="{ThemeResource UiFontWeightSemiBold}"
                             Text="添加下载" />
                     </StackPanel>
                     <Button
@@ -71,7 +71,7 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock
                                             FontSize="12"
-                                            FontWeight="SemiBold"
+                                            FontWeight="{ThemeResource UiFontWeightSemiBold}"
                                             Text="{x:Bind Path=Title}"
                                             TextTrimming="CharacterEllipsis"
                                             ToolTipService.ToolTip="{x:Bind Path=Title}" />

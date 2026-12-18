@@ -208,7 +208,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,5,0,0" Visibility="{x:Bind Path=m_viewModel.ShowFollows, Mode=OneWay}">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">我的追剧</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">我的追剧</TextBlock>
                             <HyperlinkButton
                                 x:Name="btnOpenMyFollow"
                                 Margin="8,-4,0,0"
@@ -302,7 +302,7 @@
                     </StackPanel>
                     <StackPanel>
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">即将开播</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">即将开播</TextBlock>
                         </Grid>
                         <controls:HorizontalGridView
                             Margin="-5,0,0,0"
@@ -389,7 +389,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,5,0,0">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">纪录片推荐</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">纪录片推荐</TextBlock>
                             <HyperlinkButton
                                 x:Name="OpenDocumentaryIndex"
                                 Margin="8,-4,0,0"
@@ -417,7 +417,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,5,0,0">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">电影推荐</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">电影推荐</TextBlock>
                             <HyperlinkButton
                                 x:Name="OpenMovieIndex"
                                 Margin="8,-4,0,0"
@@ -445,7 +445,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,5,0,0">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">电视剧推荐</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">电视剧推荐</TextBlock>
                             <HyperlinkButton
                                 x:Name="OpenTVIndex"
                                 Margin="8,-4,0,0"
@@ -473,7 +473,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,5,0,0">
                         <Grid>
-                            <TextBlock FontSize="18" FontWeight="Bold">综艺推荐</TextBlock>
+                            <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">综艺推荐</TextBlock>
                             <HyperlinkButton
                                 x:Name="OpenVarietyIndex"
                                 Margin="8,-4,0,0"

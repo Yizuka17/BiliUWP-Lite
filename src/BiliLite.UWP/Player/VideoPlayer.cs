@@ -119,6 +119,8 @@ namespace BiliLite.Player
 
         public double BufferCache => m_bufferCache;
 
+        public double? PendingStartPosition { get; set; }
+
         public double Position => m_subPlayer?.Position ?? 0;
 
         public double Duration => m_subPlayer?.Duration ?? m_realPlayInfo?.TotalDuration ?? 0;
@@ -279,7 +281,7 @@ namespace BiliLite.Player
         public async Task SetRate(double value)
         {
             m_rate = value;
-            await m_subPlayer.SetRate(value);
+            if (m_subPlayer != null) await m_subPlayer.SetRate(value);
         }
 
         public async Task SetMuted(bool muted)
@@ -893,6 +895,7 @@ namespace BiliLite.Player
                 _logger.Info(
                     $"VideoPlayer.SubPlayer_MediaOpened: subPlayer={m_subPlayer?.GetType().Name}, type={m_subPlayer?.Type}, duration={m_subPlayer?.Duration}, position={m_subPlayer?.Position}, isLocal={m_realPlayInfo?.IsLocal}");
 
+                if (sender != m_subPlayer || m_subPlayer == null) return;
                 var nativePlayerView = m_subPlayer?.PlayerView as MediaPlayerElement;
                 if (m_subPlayer is not ISubWebPlayer && nativePlayerView?.MediaPlayer == null && m_realPlayInfo?.IsAutoPlay == true)
                 {
@@ -908,6 +911,12 @@ namespace BiliLite.Player
                     }
                 }
 
+                if (sender != m_subPlayer || m_subPlayer == null) return;
+                if (PendingStartPosition is double initialPosition)
+                {
+                    await m_subPlayer.SetPosition(Math.Max(0, initialPosition));
+                    PendingStartPosition = null;
+                }
                 await m_playerController.PlayState.Buff();
                 if (m_realPlayInfo?.IsAutoPlay == true && m_playerController.PauseState.IsPaused)
                 {

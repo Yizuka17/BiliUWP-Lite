@@ -119,13 +119,13 @@
                                         </DataTemplate>
                                     </ListView.ItemTemplate>
                                     <ListView.Footer>
-                                        <HyperlinkButton
+                                        <local:AutoLoadMoreButton
                                             x:Name="BtnLoadMore"
                                             HorizontalAlignment="Center"
-                                            Tapped="BtnLoadMore_OnTapped"
+                                            Click="BtnLoadMore_OnClick" AutomaticLoad="BtnLoadMore_OnClick"
                                             Visibility="{x:Bind IsLazyOnlineList, Mode=OneWay}">
                                             加载更多
-                                        </HyperlinkButton>
+                                        </local:AutoLoadMoreButton>
                                     </ListView.Footer>
                                 </ListView>
                             </muxc:Expander.Content>

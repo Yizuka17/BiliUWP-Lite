@@ -1,4 +1,4 @@
-﻿<pages:BasePage
+<pages:BasePage
     x:Class="BiliLite.Pages.User.HistoryPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -37,7 +37,7 @@
                 <Grid Grid.Column="1" Margin="10,5">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <TextBlock
@@ -55,12 +55,6 @@
                             FontSize="13"
                             Foreground="Gray"
                             Text="{x:Bind Path=AuthorName}" />
-                        <TextBlock
-                            Margin="0,3,0,0"
-                            VerticalAlignment="Bottom"
-                            FontSize="13"
-                            Foreground="Gray"
-                            Visibility="{x:Bind ShowTag}"><Run Text="{x:Bind Path=TagName}" /></TextBlock>
                     </StackPanel>
                     <StackPanel
                         Grid.Row="2"
@@ -80,7 +74,7 @@
         </DataTemplate>
     </Page.Resources>
     <Grid>
-        <Pivot x:Name="pivot">
+        <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivot">
             <!--<Pivot.RightHeader>
                 <Grid Background="Transparent">
                     <Button Margin="8 0">清空记录</Button>
@@ -132,14 +126,14 @@
                     <TextBlock FontSize="15">视频</TextBlock>
                 </PivotItem.Header>
                 <Grid>
+                    <muxc:RefreshContainer Grid.ColumnSpan="2" controls:PullToRefresh.Command="{x:Bind Path=m_viewModel.RefreshCommand}" controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}">
                     <controls:MyAdaptiveGridView
                         x:Name="listView"
-                        Grid.ColumnSpan="2"
                         Padding="15,0"
                         DesiredWidth="550"
                         IsItemClickEnabled="{x:Bind Path=m_viewModel.IsItemClickEnabled, Mode=OneWay}"
                         ItemClick="Video_ItemClick"
-                        ItemHeight="120"
+                        ItemHeight="140"
                         ItemTemplate="{StaticResource VideoDataTemplate}"
                         ItemsSource="{x:Bind Path=m_viewModel.Videos, Mode=OneWay}"
                         PointerPressed="VideoItem_OnPointerPressed"
@@ -148,14 +142,14 @@
 
                         <controls:MyAdaptiveGridView.Footer>
                             <StackPanel>
-                                <HyperlinkButton
+                                <controls:AutoLoadMoreButton
                                     x:Name="btnLoadMore"
                                     HorizontalAlignment="Center"
                                     Command="{x:Bind Path=m_viewModel.LoadMoreCommand}"
                                     Foreground="Gray"
                                     Visibility="{x:Bind Path=m_viewModel.ShowLoadMore, Mode=OneWay}">
                                     <TextBlock>加载更多</TextBlock>
-                                </HyperlinkButton>
+                                </controls:AutoLoadMoreButton>
                                 <muxc:ProgressRing
                                     Width="50"
                                     Height="50"
@@ -165,6 +159,7 @@
                             </StackPanel>
                         </controls:MyAdaptiveGridView.Footer>
                     </controls:MyAdaptiveGridView>
+                    </muxc:RefreshContainer>
                     <TextBlock
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"

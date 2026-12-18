@@ -57,7 +57,7 @@
             SizeChanged="Player_SizeChanged">
             <SplitView.Pane>
                 <Grid x:Name="Setting">
-                    <Pivot x:Name="SettingPivot" RequestedTheme="Dark">
+                    <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="SettingPivot" RequestedTheme="Dark">
                         <Pivot.Resources>
                             <Style TargetType="PivotItem">
                                 <Setter Property="Margin" Value="0" />
@@ -170,6 +170,8 @@
                                             </ToggleSwitch.Header>
                                         </ToggleSwitch>-->
                                     </Grid>
+                                    <ToggleSwitch x:Name="VoteCapsuleSetting" Header="投票弹幕胶囊"
+                                                  AutomationProperties.AutomationId="Player.VoteCapsuleSetting" />
                                     <TextBlock Margin="0,4,0,0" Visibility="{x:Bind m_danmakuController.DanmakuViewModel.ShowAreaControl}">
                                         弹幕显示区域<Run Text="{x:Bind Path=m_danmakuController.DanmakuViewModel.Area, Mode=OneWay, Converter={StaticResource NumberToStringConvert}}" /></TextBlock>
                                     <Slider
@@ -222,7 +224,7 @@
                                     <TextBlock Margin="0,4,0,0">
                                         弹幕字体
                                     </TextBlock>
-                                    <AutoSuggestBox x:Name="DanmuSettingFont" QueryIcon="Accept" />
+                                    <local:FontPicker x:Name="DanmuSettingFont" />
 
                                     <TextBlock Margin="0,4,0,0">
                                         弹幕偏移
@@ -349,6 +351,7 @@
                             </PivotItem.Header>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel Margin="15,0">
+                                    <TextBlock x:Name="PlayerSettingCurrentCodec" Margin="0,8" Text="当前编码：等待加载" TextWrapping="Wrap" />
                                     <TextBlock Margin="0,8">优先选择视频编码</TextBlock>
                                     <ComboBox
                                         x:Name="PlayerSettingMode"
@@ -372,6 +375,9 @@
                                             <TextBlock Foreground="White">自动跳转至上次观看进度</TextBlock>
                                         </ToggleSwitch.Header>
                                     </ToggleSwitch>
+                                    <ToggleSwitch x:Name="PlayerSettingCenterSwipeFullScreen" Margin="0,8" Foreground="White" Header="中间上滑全屏、下滑退出" />
+                                    <ToggleSwitch x:Name="PlayerSettingFullScreenGestureReverse" Margin="0,8" Foreground="White" Header="全屏手势反向" />
+                                    <ToggleSwitch x:Name="PlayerSettingAutoNextVideo" Margin="0,8" Foreground="White" Header="自动播放下一条视频" />
                                     <ToggleSwitch
                                         x:Name="PlayerSettingAutoNext"
                                         Margin="0,8"
@@ -446,6 +452,8 @@
                             </PivotItem.Header>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel Margin="15,0">
+                                    <TextBlock Margin="0,8">字幕源（仅当前视频）</TextBlock>
+                                    <ComboBox x:Name="SubtitleSourceSelector" SelectionChanged="SubtitleSourceSelector_SelectionChanged" PlaceholderText="暂无可用字幕" />
                                     <TextBlock Margin="0,8">字幕加粗</TextBlock>
                                     <ToggleSwitch
                                         x:Name="SubtitleSettingBold"
@@ -551,10 +559,10 @@
                         Visibility="Collapsed" />
                     <!--  弹幕  -->
                     <Grid>
-                        <danmaku:Danmaku x:Name="DanmuControl" />
+                        <danmaku:Danmaku x:Name="DanmuControl" x:Load="False" IsHitTestVisible="False" />
                     </Grid>
                     <Grid>
-                        <canvas:CanvasAnimatedControl x:Name="DanmakuCanvas" />
+                        <canvas:CanvasAnimatedControl x:Name="DanmakuCanvas" x:Load="False" Paused="True" IsHitTestVisible="False" />
                     </Grid>
                     <Grid>
                         <!--  DirectX 引擎的宿主：引擎自己会往里放一个铺满的 SwapChainPanel  -->
@@ -650,16 +658,15 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <Grid x:Name="VirtualProgressBar" Visibility="{x:Bind m_viewModel.ShowVideoBottomVirtualProgressBar}">
+                    <Grid x:Name="VirtualProgressBar" Visibility="Collapsed" IsHitTestVisible="False">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <muxc:ProgressBar
-                            Grid.Row="1"
-                            Maximum="{x:Bind m_viewModel.Duration, Mode=OneWay}"
-                            Value="{x:Bind m_viewModel.Position, Mode=OneWay}" />
+                        <local:PlayerProgressBar x:Name="CompactProgress" Grid.Row="1" Height="5" IsInteractive="False"
+                            Duration="{x:Bind m_viewModel.Duration, Mode=OneWay}"
+                            Position="{x:Bind m_viewModel.Position, Mode=OneWay}" />
                     </Grid>
 
                     <Grid x:Name="control">
@@ -703,7 +710,9 @@
                                         FontSize="16"
                                         Foreground="White" />
 
-                                    <StackPanel x:Name="ExtraToolsPanel" Orientation="Horizontal" />
+                                    <StackPanel x:Name="ExtraToolsPanel" Orientation="Horizontal">
+                                        <Button Content="空降助手" Click="SponsorBlockButton_Click" ToolTipService.ToolTip="标记、预览、评价和提交片段" />
+                                    </StackPanel>
 
                                     <Button
                                         x:Name="BtnOpenWebPlayerToolbar"
@@ -1187,7 +1196,7 @@
                                     Background="Transparent"
                                     Click="TopBtnOpenDanmaku_Click"
                                     ToolTipService.ToolTip="打开弹幕"
-                                    Visibility="{x:Bind Path=DanmuControl.Visibility, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
+                                    Visibility="{x:Bind Path=m_danmakuController.DanmakuViewModel.IsHide, Mode=OneWay}">
                                     <Image
                                         Width="28"
                                         Height="28"
@@ -1200,7 +1209,7 @@
                                     Background="Transparent"
                                     Click="TopBtnCloseDanmaku_Click"
                                     ToolTipService.ToolTip="关闭弹幕"
-                                    Visibility="{x:Bind Path=DanmuControl.Visibility, Mode=OneWay}">
+                                    Visibility="{x:Bind Path=m_danmakuController.DanmakuViewModel.IsHide, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
                                     <Image
                                         Width="28"
                                         Height="28"
@@ -1345,6 +1354,36 @@
                         </Grid>
                     </Grid>
 
+                    <StackPanel x:Name="InteractiveDanmakuCapsule" MaxWidth="260" Margin="0,48,16,0"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed"
+                                PointerPressed="InteractiveDanmakuCard_PointerPressed" Tapped="InteractiveDanmakuCard_Tapped">
+                        <Button x:Name="InteractiveDanmakuExpandButton" AutomationProperties.AutomationId="Player.VoteCapsule"
+                                HorizontalAlignment="Right" Padding="12,6" CornerRadius="16"
+                                Foreground="White" Background="#E6222222" Click="InteractiveDanmakuExpand_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE9D9;" FontSize="14" />
+                                <TextBlock x:Name="InteractiveDanmakuCapsuleText" MaxWidth="204" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Button>
+                        <ProgressBar x:Name="InteractiveDanmakuVoteTime" Height="2" Margin="12,1,12,0" Maximum="100" />
+                    </StackPanel>
+                    <Border x:Name="InteractiveDanmakuCard" Width="300" MaxHeight="260" Margin="16,48,16,80" Padding="12"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" Background="#E6222222" CornerRadius="8" Visibility="Collapsed" PointerPressed="InteractiveDanmakuCard_PointerPressed" Tapped="InteractiveDanmakuCard_Tapped">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="InteractiveDanmakuQuestion" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="收起" Click="InteractiveDanmakuCollapse_Click"
+                                            AutomationProperties.AutomationId="Player.CollapseVoteCard" />
+                                </Grid>
+                                <StackPanel x:Name="InteractiveDanmakuOptions" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
                     <Button
                         x:Name="BtnFoucs"
                         Width="0"

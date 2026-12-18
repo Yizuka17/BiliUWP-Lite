@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Windows.System.Power;
+using Windows.UI.Core;
+using System.Runtime.CompilerServices;
+using Windows.UI.Text;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Documents;
+using Windows.UI.Xaml.Media;
+using BiliLite.Models.Common;
+using CommunityToolkit.WinUI.Controls;
+
+namespace BiliLite.Services
+{
+    public partial class ThemeService
+    {
+        private sealed class TypographyState
+        {
+            public bool Captured;
+            public int Version;
+            public object Family, Weight;
+        }
+        private readonly ConditionalWeakTable<DependencyObject, TypographyState> m_typography = new ConditionalWeakTable<DependencyObject, TypographyState>();
+        private FrameworkElement m_typographyRoot;
+        private Window m_typographyWindow;
+        private int m_typographyVersion;
+        private readonly Queue<DependencyObject> m_typographyPending = new Queue<DependencyObject>();
+        private readonly ConditionalWeakTable<ListViewBase, TypographyState> m_typographyLists = new ConditionalWeakTable<ListViewBase, TypographyState>();
+        private readonly ConditionalWeakTable<FrameworkElement, TypographyBranchState> m_typographyBranches = new ConditionalWeakTable<FrameworkElement, TypographyBranchState>();
+
+        private sealed class TypographyBranchState
+        {
+            public bool VisibilityObserved;
+            public bool ExpansionObserved;
+            public bool LayoutPending;
+        }
+        private bool m_typographyWorkQueued;
+        private bool m_hasTypographyOverrides;
+        private long m_lastTypographyScan;
+        private FontFamily m_appliedFamily;
+        private string m_customFamily;
+        private int m_customWeight;
+        private FontFamily m_defaultTextFamily;
+
+        private void InitializeTypography()
+        {
+            if (m_typographyRoot == null)
+            {
+                m_typographyWindow = Window.Current;
+                m_typographyRoot = m_typographyWindow.Content as FrameworkElement;
+                App.Current.Resources.TryGetValue("ContentControlThemeFontFamily", out var originalFamily);
+                m_defaultTextFamily = originalFamily as FontFamily ?? new FontFamily("Segoe UI");
+                if (m_typographyRoot == null) return;
+                m_typographyRoot.LayoutUpdated += TypographyLayoutUpdated;
+                SettingService.ValueChanged += TypographyPreferenceChanged;
+                m_typographyWindow.Closed += (_, _) => SettingService.ValueChanged -= TypographyPreferenceChanged;
+            }
+            ApplyTypography();
+        }
+        private void TypographyPreferenceChanged(object sender, string key)
+        {
+            if (key != SettingConstants.UI.FONT_FAMILY && key != FontCatalog.UiWeightKey) return;
+            if (m_typographyRoot.Dispatcher.HasThreadAccess) ApplyTypography();
+            else _ = m_typographyRoot.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, ApplyTypography);
+        }
+        public void ApplyTypography()
+        {
+            m_customFamily = SettingService.GetValue(SettingConstants.UI.FONT_FAMILY, "");
+            m_customWeight = SettingService.GetValue(FontCatalog.UiWeightKey, 0);
+            if (m_customWeight < 1 || m_customWeight > 999) m_customWeight = 0;
+            var family = string.IsNullOrWhiteSpace(m_customFamily) ? m_defaultTextFamily : new FontFamily(m_customFamily);
+            foreach (var key in new[] { "ContentControlThemeFontFamily", "ControlContentThemeFontFamily", "TextControlThemeFontFamily" }) App.Current.Resources[key] = family;
+            m_appliedFamily = family;
+            ApplyTypographyResources(family);
+            m_hasTypographyOverrides |= !string.IsNullOrWhiteSpace(m_customFamily) || m_customWeight > 0;
+            m_typographyVersion++;
+            m_typographyPending.Clear();
+            QueueTypographyScan();
+        }
+        private void ApplyTypographyResources(FontFamily family)
+        {
+            var resources = App.Current.Resources;
+            var customWeight = new FontWeight { Weight = (ushort)m_customWeight };
+            resources["UiFontWeightNormal"] = m_customWeight > 0 ? customWeight : FontWeights.Normal;
+            resources["UiFontWeightMedium"] = m_customWeight > 0 ? customWeight : FontWeights.Medium;
+            resources["UiFontWeightSemiBold"] = m_customWeight > 0 ? customWeight : FontWeights.SemiBold;
+            resources["UiFontWeightBold"] = m_customWeight > 0 ? customWeight : FontWeights.Bold;
+
+            // Implicit styles give newly realized text the chosen defaults on its first layout.
+            var textStyle = new Style(typeof(TextBlock));
+            var richStyle = new Style(typeof(RichTextBlock));
+            if (!string.IsNullOrWhiteSpace(m_customFamily))
+            {
+                textStyle.Setters.Add(new Setter(TextBlock.FontFamilyProperty, family));
+                richStyle.Setters.Add(new Setter(RichTextBlock.FontFamilyProperty, family));
+            }
+            if (m_customWeight > 0)
+            {
+                textStyle.Setters.Add(new Setter(TextBlock.FontWeightProperty, customWeight));
+                richStyle.Setters.Add(new Setter(RichTextBlock.FontWeightProperty, customWeight));
+            }
+            resources[typeof(TextBlock)] = textStyle;
+            resources[typeof(RichTextBlock)] = richStyle;
+        }
+
+        private void TypographyLayoutUpdated(object sender, object e)
+        {
+            if (!m_hasTypographyOverrides || m_typographyWorkQueued || m_typographyPending.Count != 0) return;
+            var elapsed = (Stopwatch.GetTimestamp() - m_lastTypographyScan) / (double)Stopwatch.Frequency;
+            if (elapsed < 1 || elapsed < 2 && PowerManager.PowerSupplyStatus == PowerSupplyStatus.NotPresent) return;
+            QueueTypographyScan();
+        }
+
+        private void QueueTypographyScan()
+        {
+            if (!m_hasTypographyOverrides || m_typographyRoot == null) return;
+            m_lastTypographyScan = Stopwatch.GetTimestamp();
+            m_typographyPending.Enqueue(m_typographyRoot);
+            foreach (var popup in VisualTreeHelper.GetOpenPopups(m_typographyWindow))
+                if (popup.Child != null) m_typographyPending.Enqueue(popup.Child);
+            QueueTypographyWork();
+        }
+
+        private void QueueTypographyWork()
+        {
+            if (m_typographyWorkQueued || m_typographyPending.Count == 0) return;
+            m_typographyWorkQueued = true;
+            _ = m_typographyRoot.Dispatcher.RunAsync(CoreDispatcherPriority.Low, ProcessTypographyWork);
+        }
+
+        private void ProcessTypographyWork()
+        {
+            m_typographyWorkQueued = false;
+            // Keep each dispatch short so scrolling and input can run between slices.
+            var budget = Stopwatch.StartNew();
+            while (m_typographyPending.Count > 0 && budget.ElapsedMilliseconds < 3)
+            {
+                var node = m_typographyPending.Dequeue();
+                ApplyTypographyElement(node, m_typographyPending);
+            }
+            QueueTypographyWork();
+        }
+
+        // Apply font settings only to the content being revealed or realized.
+        public void ApplyTypographySubtree(DependencyObject root)
+        {
+            if (!m_hasTypographyOverrides || root == null) return;
+            var pending = new Queue<DependencyObject>();
+            pending.Enqueue(root);
+            while (pending.Count > 0)
+                ApplyTypographyElement(pending.Dequeue(), pending);
+        }
+
+        public void PrepareTypographyBranch(FrameworkElement root)
+        {
+            if (!m_hasTypographyOverrides || root == null) return;
+            ApplyTypographySubtree(root);
+
+            // Some templates create their children during the next measure pass.
+            // Check this branch once after layout, before relying on the periodic fallback.
+            var state = m_typographyBranches.GetValue(root, _ => new TypographyBranchState());
+            if (state.LayoutPending) return;
+            state.LayoutPending = true;
+            EventHandler<object> onLayout = null;
+            onLayout = (_, _) =>
+            {
+                root.LayoutUpdated -= onLayout;
+                state.LayoutPending = false;
+                ApplyTypographySubtree(root);
+            };
+            root.LayoutUpdated += onLayout;
+        }
+
+        private void ObserveCollapsedBranch(FrameworkElement element)
+        {
+            var state = m_typographyBranches.GetValue(element, _ => new TypographyBranchState());
+            if (state.VisibilityObserved) return;
+            state.VisibilityObserved = true;
+            element.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (sender, _) =>
+            {
+                if (sender is FrameworkElement branch && branch.Visibility == Visibility.Visible)
+                    PrepareTypographyBranch(branch);
+            });
+        }
+
+        private void ObserveSettingsExpander(SettingsExpander expander)
+        {
+            var state = m_typographyBranches.GetValue(expander, _ => new TypographyBranchState());
+            if (state.ExpansionObserved) return;
+            state.ExpansionObserved = true;
+            expander.RegisterPropertyChangedCallback(SettingsExpander.IsExpandedProperty, (sender, _) =>
+            {
+                if (sender is SettingsExpander branch && branch.IsExpanded)
+                    PrepareTypographyBranch(branch);
+            });
+        }
+
+        private void TypographyContainerChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+        {
+            if (args.InRecycleQueue || !m_hasTypographyOverrides || args.ItemContainer == null) return;
+            PrepareTypographyBranch(args.ItemContainer);
+        }
+
+        private static bool IsIconFamily(string family) => !string.IsNullOrEmpty(family) &&
+            (family.IndexOf("icon", StringComparison.OrdinalIgnoreCase) >= 0 || family.IndexOf("MDL2", StringComparison.OrdinalIgnoreCase) >= 0 ||
+             family.IndexOf("Font Awesome", StringComparison.OrdinalIgnoreCase) >= 0 || family.IndexOf("vanfont", StringComparison.OrdinalIgnoreCase) >= 0 ||
+             family.IndexOf("FansNum", StringComparison.OrdinalIgnoreCase) >= 0);
+        private void ApplyTypographyElement(DependencyObject node, Queue<DependencyObject> pending)
+        {
+            if (node == null || node is IconElement || node.GetType().Namespace == "FontAwesome5" ||
+                node.GetType().Namespace?.StartsWith("NSDanmaku", StringComparison.Ordinal) == true) return;
+            if (node is FrameworkElement element && element.Visibility == Visibility.Collapsed)
+            {
+                ObserveCollapsedBranch(element);
+                return;
+            }
+            if (node is SettingsExpander expander) ObserveSettingsExpander(expander);
+            if (node is ListViewBase list && !m_typographyLists.TryGetValue(list, out _))
+            {
+                m_typographyLists.Add(list, new TypographyState());
+                list.ContainerContentChanging += TypographyContainerChanging;
+            }
+            if (node is TextBlock) ApplyTypographyNode(node, TextBlock.FontFamilyProperty, TextBlock.FontWeightProperty);
+            else if (node is RichTextBlock) ApplyTypographyNode(node, RichTextBlock.FontFamilyProperty, RichTextBlock.FontWeightProperty);
+            else if (node is Control) ApplyTypographyNode(node, Control.FontFamilyProperty, Control.FontWeightProperty);
+            if (node is TextBlock text) foreach (var inline in text.Inlines) ApplyInline(inline);
+            if (node is RichTextBlock rich) foreach (var block in rich.Blocks) if (block is Paragraph paragraph) foreach (var inline in paragraph.Inlines) ApplyInline(inline);
+            var count = VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++) pending.Enqueue(VisualTreeHelper.GetChild(node, i));
+        }
+        private void ApplyInline(Inline inline)
+        {
+            ApplyTypographyNode(inline, TextElement.FontFamilyProperty, TextElement.FontWeightProperty);
+            if (inline is Span span) foreach (var child in span.Inlines) ApplyInline(child);
+        }
+        private void ApplyTypographyNode(DependencyObject node, DependencyProperty fontProperty, DependencyProperty weightProperty)
+        {
+            var state = m_typography.GetValue(node, _ => new TypographyState());
+            var current = node.GetValue(fontProperty) as FontFamily;
+            if (IsIconFamily(current?.Source)) return;
+            if (state.Captured && state.Version == m_typographyVersion &&
+                (string.IsNullOrWhiteSpace(m_customFamily) || current?.Source == m_customFamily) &&
+                (m_customWeight == 0 || ((FontWeight)node.GetValue(weightProperty)).Weight == m_customWeight)) return;
+            if (!state.Captured) { state.Family = node.ReadLocalValue(fontProperty); state.Weight = node.ReadLocalValue(weightProperty); state.Captured = true; }
+            if (!string.IsNullOrWhiteSpace(m_customFamily))
+            {
+                if (current?.Source != m_customFamily) node.SetValue(fontProperty, m_appliedFamily);
+            }
+            else if (state.Version != m_typographyVersion)
+            {
+                if (state.Family is FontFamily original) node.SetValue(fontProperty, original); else node.ClearValue(fontProperty);
+            }
+            if (m_customWeight > 0)
+            {
+                if (((FontWeight)node.GetValue(weightProperty)).Weight != m_customWeight) node.SetValue(weightProperty, new FontWeight { Weight = (ushort)m_customWeight });
+            }
+            else if (state.Version != m_typographyVersion)
+            {
+                if (state.Weight is FontWeight weight) node.SetValue(weightProperty, weight); else node.ClearValue(weightProperty);
+            }
+            state.Version = m_typographyVersion;
+        }
+    }
+}

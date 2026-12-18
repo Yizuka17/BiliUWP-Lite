@@ -45,9 +45,12 @@ namespace BiliLite.Services
             }
         }
 
+        public static event EventHandler<string> ValueChanged;
+
         public static void SetValue<T>(string key, T value)
         {
             storageHelper.Save<T>(key, value);
+            ValueChanged?.Invoke(null, key);
         }
 
         public static bool HasValue(string key)

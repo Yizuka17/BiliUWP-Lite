@@ -50,6 +50,16 @@ namespace BiliLite.Pages.Bangumi
             await m_viewModel.GetTimeline();
         }
 
+        private async void PullRefreshRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+        {
+            await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, async () => {
+                if (m_viewModel == null || m_viewModel.Loading) return;
+                var index = pivot.SelectedIndex;
+                await m_viewModel.GetTimeline();
+                if (index >= 0 && index < pivot.Items.Count) pivot.SelectedIndex = index;
+            });
+        }
+
         private void AdaptiveGridView_ItemClick(object sender, ItemClickEventArgs e)
         {
             var item = e.ClickedItem as AnimeTimelineItemModel;

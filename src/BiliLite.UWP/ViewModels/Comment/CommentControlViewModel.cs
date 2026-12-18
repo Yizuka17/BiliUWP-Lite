@@ -21,7 +21,11 @@ namespace BiliLite.ViewModels.Comment
 
         public bool CloseRepostVisibility { get; set; } = false;
 
-        public bool BtnLoadMoreVisibility { get; set; } = true;
+        public bool BtnLoadMoreVisibility { get; set; }
+
+        public CommentViewModel DetailRoot { get; set; }
+
+        public string DetailReplyCount { get; set; }
 
         public bool HotCommentsVisibility { get; set; } = true;
 
@@ -31,11 +35,22 @@ namespace BiliLite.ViewModels.Comment
 
         public double Width { get; set; } = 320;
 
-        [DependsOn(nameof(Width))] public bool IsNarrowMode => Width < 360;
+        public bool IsNarrowMode { get; set; } = true;
 
-        [DependsOn(nameof(Width))] public bool IsWideMode => Width >= 360;
+        [DependsOn(nameof(IsNarrowMode))] public bool IsWideMode => !IsNarrowMode;
 
-        [DependsOn(nameof(Width))] public bool IsNarrow2Mode => Width < 200;
+        [DependsOn(nameof(IsNarrowMode))] public int BodyColumn => IsNarrowMode ? 0 : 1;
+        [DependsOn(nameof(IsNarrowMode))] public int BodyColumnSpan => IsNarrowMode ? 3 : 2;
+        [DependsOn(nameof(IsNarrowMode))] public Thickness BodyMargin => IsNarrowMode ? new Thickness(8, 0, 0, 0) : new Thickness(0);
+
+        public bool IsNarrow2Mode { get; set; }
+
+        public void UpdateLayoutWidth(double width)
+        {
+            Width = width;
+            IsNarrowMode = width < 360;
+            IsNarrow2Mode = width < 200;
+        }
 
         [DependsOn(nameof(IsNarrow2Mode))]
         public Orientation CommentActionOrientation => IsNarrow2Mode ? Orientation.Vertical : Orientation.Horizontal;

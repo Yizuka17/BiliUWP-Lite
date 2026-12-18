@@ -43,6 +43,15 @@ namespace BiliLite.Modules.Player.Playurl
         /// 选择的编码模式
         /// </summary>
         protected PlayUrlCodecMode CodecMode { get; set; }
+        public ISet<int> ExcludedCodecs { get; set; } = new HashSet<int>();
+
+        private DashItemModel SelectVideo(List<DashItemModel> videos, int qualityId)
+        {
+            return DefaultVideoTypeOptions.GetCodecPriority(CodecMode, !IsDownload)
+                .Where(codec => !ExcludedCodecs.Contains(codec))
+                .Select(codec => videos.FirstOrDefault(x => x.Id == qualityId && x.Codecid == codec))
+                .FirstOrDefault(x => x != null);
+        }
 
         /// <summary>
         /// 错误信息
@@ -243,10 +252,10 @@ namespace BiliLite.Modules.Player.Playurl
             BiliDashItem currentAudio = null;
 
             //部分视频没有音频文件
-            if (audios.Any())
+            if (info.AudioQualites.Any())
             {
                 var audioQuality = info.AudioQualites.FirstOrDefault(x => x.QualityID == soundQualityId);
-                var defaultAudio = SoundQualityConstants.GetDefaultAudio(info.AudioQualites);
+                var defaultAudio = SoundQualityConstants.GetDefaultAudio(info.AudioQualites, soundQualityId);
                 info.CurrentAudioQuality = audioQuality ?? defaultAudio;
                 currentAudio = info.CurrentAudioQuality.Audio;
             }
@@ -259,9 +268,6 @@ namespace BiliLite.Modules.Player.Playurl
             var videos = JsonConvert.DeserializeObject<List<DashItemModel>>(playUrlInfoResult["dash"]["video"].ToString());
             var currentAudio = await ParseBiliPlayUrlInfoAudioDash(info, playUrlInfoResult, quality, qualites, userAgent, referer, isProxy, soundQualityId);
             var qn = quality;
-            var h264Videos = videos.Where(x => x.Codecid == (int)BiliPlayUrlVideoCodec.AVC);
-            var h265Videos = videos.Where(x => x.Codecid == (int)BiliPlayUrlVideoCodec.HEVC);
-            var av01Videos = videos.Where(x => x.Codecid == (int)BiliPlayUrlVideoCodec.AV1);
 
             var duration = playUrlInfoResult["dash"]["duration"].ToInt32();
             var minBufferTime = playUrlInfoResult["dash"]["minBufferTime"].ToString();
@@ -270,20 +276,7 @@ namespace BiliLite.Modules.Player.Playurl
             foreach (var item in info.Qualites)
             {
                 item.PlayUrlType = BiliPlayUrlType.DASH;
-                var video = h264Videos.FirstOrDefault(x => x.Id == item.QualityID);
-                var h265_video = h265Videos.FirstOrDefault(x => x.Id == item.QualityID);
-                var av1_video = av01Videos.FirstOrDefault(x => x.Id == item.QualityID);
-                //h265处理
-                switch (CodecMode)
-                {
-                    case PlayUrlCodecMode.DASH_H265 when h265_video != null:
-                        video = h265_video;
-                        break;
-                    case PlayUrlCodecMode.DASH_AV1:
-                        //部分清晰度可能没有av1编码，切换至hevc
-                        video = av1_video ?? h265_video ?? video;
-                        break;
-                }
+                var video = SelectVideo(videos, item.QualityID);
                 //没有视频，跳过此清晰度
                 if (video == null)
                 {
@@ -378,7 +371,7 @@ namespace BiliLite.Modules.Player.Playurl
 
         }
 
-        protected async Task<BiliPlayUrlQualitesInfo> ParseGrpc(int quality, PlayViewReply obj, string userAgent, string referer)
+        protected async Task<BiliPlayUrlQualitesInfo> ParseGrpc(int quality, PlayViewReply obj, string userAgent, string referer, int soundQualityId = 0)
         {
             try
             {
@@ -468,9 +461,20 @@ namespace BiliLite.Modules.Player.Playurl
                     }
 
 
-                    var h264Videos = videos.Where(x => x.Codecid == (int)BiliPlayUrlVideoCodec.AVC);
-                    var h265Videos = videos.Where(x => x.Codecid == (int)BiliPlayUrlVideoCodec.HEVC);
-                    var av01Videos = videos.Where(x => x.Codecid == (int)BiliPlayUrlVideoCodec.AV1);
+
+                    info.AudioQualites = new List<BiliDashAudioPlayUrlInfo>();
+                    foreach (var audio in audios)
+                    {
+                        audio.BaseUrl = await HandleUrl(audio.BaseUrl, audio.BackupUrl, userAgent, referer, false);
+                        info.AudioQualites.Add(new BiliDashAudioPlayUrlInfo
+                        {
+                            HasPlayUrl = true, QualityID = audio.Id,
+                            QualityName = SoundQualityConstants.Dictionary.TryGetValue(audio.Id, out var name) ? name : audio.Id.ToString(),
+                            Audio = audio.ToBiliDashItem(), UserAgent = userAgent, Referer = referer, Timelength = timeLength
+                        });
+                    }
+                    info.CurrentAudioQuality = SoundQualityConstants.GetDefaultAudio(info.AudioQualites, soundQualityId);
+                    var currentAudio = info.CurrentAudioQuality?.Audio;
 
                     var duration = (timeLength / 1000).ToInt32();
 
@@ -481,28 +485,7 @@ namespace BiliLite.Modules.Player.Playurl
                     {
                         var item = info.Qualites[i];
                         item.PlayUrlType = BiliPlayUrlType.DASH;
-                        var video = h264Videos.FirstOrDefault(x => x.Id == item.QualityID);
-                        var h265_video = h265Videos.FirstOrDefault(x => x.Id == item.QualityID);
-                        var av1_video = av01Videos.FirstOrDefault(x => x.Id == item.QualityID);
-                        //h265处理
-                        if (CodecMode == PlayUrlCodecMode.DASH_H265 && h265_video != null)
-                        {
-                            video = h265_video;
-                        }
-                        //av1处理
-                        if (CodecMode == PlayUrlCodecMode.DASH_AV1)
-                        {
-                            //部分清晰度可能没有av1编码，切换至hevc
-                            if (av1_video != null)
-                            {
-
-                                video = av1_video;
-                            }
-                            else if (h265_video != null)
-                            {
-                                video = h265_video;
-                            }
-                        }
+                        var video = SelectVideo(videos, item.QualityID);
                         //没有视频，跳过此清晰度
                         if (video == null)
                         {
@@ -510,31 +493,13 @@ namespace BiliLite.Modules.Player.Playurl
                             //info.Qualites.Remove(item);
                             continue;
                         }
-                        DashItemModel audio = null;
-                        //部分视频没有音频文件
-                        if (audios != null && audios.Count > 0)
-                        {
-                            if (qn > 64)
-                            {
-                                audio = audios.LastOrDefault();
-                            }
-                            else
-                            {
-                                audio = audios.FirstOrDefault();
-                            }
-                        }
-                        //替换链接
                         video.BaseUrl = await HandleUrl(video.BaseUrl, video.BackupUrl, userAgent, referer, false);
-                        if (audio != null)
-                        {
-                            audio.BaseUrl = await HandleUrl(audio.BaseUrl, audio.BackupUrl, userAgent, referer, false);
-                        }
 
                         item.Codec = (BiliPlayUrlVideoCodec)video.Codecid;
                         item.HasPlayUrl = true;
                         item.DashInfo = new BiliDashPlayUrlInfo()
                         {
-                            Audio = audio?.ToBiliDashItem(),
+                            Audio = currentAudio,
                             Video = video.ToBiliDashItem(),
                         };
                     }
@@ -675,7 +640,7 @@ namespace BiliLite.Modules.Player.Playurl
             }
             AddMessage("[/x/player/playurl]", webResult.Message);
             //尝试GRPC API读取地址
-            var grpcResult = await GetPlayUrlUseGrpc(playInfo, qualityID);
+            var grpcResult = await GetPlayUrlUseGrpc(playInfo, qualityID, soundQualityId);
             if (grpcResult.Success)
             {
                 return grpcResult;
@@ -707,7 +672,7 @@ namespace BiliLite.Modules.Player.Playurl
             }
 
         }
-        private async Task<BiliPlayUrlQualitesInfo> GetPlayUrlUseGrpc(PlayInfo playInfo, int qualityID)
+        private async Task<BiliPlayUrlQualitesInfo> GetPlayUrlUseGrpc(PlayInfo playInfo, int qualityID, int soundQualityId = 0)
         {
             try
             {
@@ -719,7 +684,7 @@ namespace BiliLite.Modules.Player.Playurl
                     SettingService.Account.GetLoginAppKeySecret().Appkey);
                 var playViewReply = await playUrlApi.VideoPlayView(Convert.ToInt64(playInfo.avid), Convert.ToInt64(playInfo.cid), qualityID, 16, codec, requestUserInfo);
 
-                var grpcResult = await ParseGrpc(qualityID, playViewReply, AndroidUserAgent, "");
+                var grpcResult = await ParseGrpc(qualityID, playViewReply, AndroidUserAgent, "", soundQualityId);
                 return grpcResult;
             }
             catch (Exception ex)
@@ -775,7 +740,7 @@ namespace BiliLite.Modules.Player.Playurl
 
 
             //尝试GRPC API读取地址
-            var grpcResult = await GetPlayUrlUseGrpc(playInfo, qualityID);
+            var grpcResult = await GetPlayUrlUseGrpc(playInfo, qualityID, soundQualityId);
             if (grpcResult.Success)
             {
                 return grpcResult;
@@ -808,7 +773,7 @@ namespace BiliLite.Modules.Player.Playurl
             }
 
         }
-        private async Task<BiliPlayUrlQualitesInfo> GetPlayUrlUseGrpc(PlayInfo playInfo, int qualityID)
+        private async Task<BiliPlayUrlQualitesInfo> GetPlayUrlUseGrpc(PlayInfo playInfo, int qualityID, int soundQualityId = 0)
         {
             try
             {
@@ -821,7 +786,7 @@ namespace BiliLite.Modules.Player.Playurl
                     SettingService.Account.GetLoginAppKeySecret().Appkey);
                 var playViewReply = await playUrlApi.BangumiPlayView(Convert.ToInt64(playInfo.ep_id), Convert.ToInt64(playInfo.cid), qualityID, 0, codec, requestUserInfo);
 
-                var grpcResult = await ParseGrpc(qualityID, playViewReply, AndroidUserAgent, "");
+                var grpcResult = await ParseGrpc(qualityID, playViewReply, AndroidUserAgent, "", soundQualityId);
                 return grpcResult;
             }
             catch (Exception ex)

@@ -77,6 +77,8 @@ namespace BiliLite.Pages
             m_viewModel = new LiveDetailPageViewModel();
             DataContext = m_viewModel;
             this.InitializeComponent();
+            Loaded += (_, _) => { SettingService.ValueChanged -= TypographySettingChanged; SettingService.ValueChanged += TypographySettingChanged; ApplyDanmakuTypography(); };
+            Unloaded += (_, _) => SettingService.ValueChanged -= TypographySettingChanged;
 
             m_playerConfig = new PlayerConfig();
             m_realPlayInfo = new RealPlayInfo();
@@ -156,7 +158,7 @@ namespace BiliLite.Pages
             else
             {
                 m_danmakuController = App.ServiceProvider.GetRequiredService<FrostMasterDanmakuController>();
-                m_danmakuController.Init(DanmakuCanvas);
+                m_danmakuController.Init((FrameworkElement)FindName(nameof(DanmakuCanvas)));
             }
         }
 
@@ -756,6 +758,7 @@ namespace BiliLite.Pages
             if (SettingService.GetValue<Visibility>(SettingConstants.Live.SHOW, Visibility.Visible) == Visibility.Visible)
             {
                 m_danmakuController.Show();
+                m_danmakuController.Resume();
             }
             else
             {
@@ -771,15 +774,8 @@ namespace BiliLite.Pages
             //});
 
             //弹幕字体
-            var fontFamily =
-                SettingService.GetValue<string>(SettingConstants.Live.DANMAKU_FONT_FAMILY, string.Empty);
-            m_danmakuController.SetFont(fontFamily);
-            DanmuSettingFont.Text = fontFamily;
-            DanmuSettingFont.QuerySubmitted += (e, args) =>
-            {
-                m_danmakuController.SetFont(DanmuSettingFont.Text);
-                SettingService.SetValue(SettingConstants.Live.DANMAKU_FONT_FAMILY, DanmuSettingFont.Text);
-            };
+            DanmuSettingFont.Initialize(SettingConstants.Live.DANMAKU_FONT_FAMILY, FontCatalog.LiveWeightKey);
+            ApplyDanmakuTypography();
 
             //互动清理数量
             LiveSettingCount.Value = SettingService.GetValue<int>(SettingConstants.Live.DANMU_CLEAN_COUNT, 200);
@@ -1042,6 +1038,7 @@ namespace BiliLite.Pages
             else
             {
                 m_danmakuController.Show();
+                m_danmakuController.Resume();
             }
         }
 
@@ -1114,6 +1111,7 @@ namespace BiliLite.Pages
         private void TopBtnOpenDanmaku_Click(object sender, RoutedEventArgs e)
         {
             m_danmakuController.Show();
+            m_danmakuController.Resume();
             SettingService.SetValue<Visibility>(SettingConstants.Live.SHOW, Visibility.Visible);
         }
 
@@ -1318,6 +1316,7 @@ namespace BiliLite.Pages
                 if (SettingService.GetValue<Visibility>(SettingConstants.VideoDanmaku.SHOW, Visibility.Visible) == Visibility.Visible)
                 {
                     m_danmakuController.Show();
+                m_danmakuController.Resume();
                 }
                 else
                 {
@@ -1690,6 +1689,21 @@ namespace BiliLite.Pages
         private void HyperlinkButtonOpenFlyout_OnClick(object sender, RoutedEventArgs e)
         {
             FlyoutBase.ShowAttachedFlyout((FrameworkElement)sender);
+        }
+        private void ApplyDanmakuTypography()
+        {
+            if (m_danmakuController == null) return;
+            m_danmakuController.SetFont(FontCatalog.ResolveDanmaku(SettingService.GetValue(SettingConstants.Live.DANMAKU_FONT_FAMILY, "")));
+            var weight = SettingService.GetValue(FontCatalog.LiveWeightKey, 0);
+            if (weight == 0) weight = SettingService.GetValue(FontCatalog.UiWeightKey, 0);
+            if (weight == 0) weight = SettingService.GetValue(SettingConstants.Live.BOLD, false) ? 700 : 400;
+            m_danmakuController.SetFontWeight(weight);
+        }
+        private void TypographySettingChanged(object sender, string key)
+        {
+            if (key != SettingConstants.UI.FONT_FAMILY && key != FontCatalog.UiWeightKey &&
+                key != SettingConstants.Live.DANMAKU_FONT_FAMILY && key != FontCatalog.LiveWeightKey && key != SettingConstants.Live.BOLD) return;
+            _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, ApplyDanmakuTypography);
         }
     }
 }

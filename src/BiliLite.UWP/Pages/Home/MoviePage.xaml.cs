@@ -78,7 +78,7 @@ namespace BiliLite.Pages.Home
 
         private async void RefreshContainer_RefreshRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
         {
-            await Refresh();
+            await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, Refresh);
         }
 
         private async void BannerItem_Click(object sender, RoutedEventArgs e)

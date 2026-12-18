@@ -1,7 +1,9 @@
-﻿<local:BasePage
+<local:BasePage
     x:Class="BiliLite.Pages.LiveDetailPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:incremental="using:BiliLite.Controls"
+    xmlns:shared="using:BiliLite.Controls"
     xmlns:Player="using:BiliLite.Models.Common.Player"
     xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -178,7 +180,7 @@
         </DataTemplate>
         <Flyout x:Name="EmojiFlyout">
             <Grid Width="360">
-                <Pivot ItemsSource="{x:Bind Path=m_liveRoomViewModel.EmoticonsPackages, Mode=OneWay}">
+                <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" ItemsSource="{x:Bind Path=m_liveRoomViewModel.EmoticonsPackages, Mode=OneWay}">
                     <Pivot.Resources>
                         <Style TargetType="PivotItem">
                             <Setter Property="Margin" Value="0" />
@@ -303,7 +305,7 @@
                         <danmaku:Danmaku x:Name="DanmuControl" />
                     </Grid>
                     <Grid Visibility="{x:Bind m_viewModel.ShowCanvas2D}" >
-                        <canvas:CanvasAnimatedControl x:Name="DanmakuCanvas" />
+                        <canvas:CanvasAnimatedControl x:Name="DanmakuCanvas" x:Load="False" Paused="True" IsHitTestVisible="False" />
                     </Grid>
                     <!--  亮度  -->
                     <Grid
@@ -372,7 +374,7 @@
                                     Margin="20,0"
                                     VerticalAlignment="Center"
                                     FontSize="18"
-                                    FontWeight="Medium"
+                                    FontWeight="{ThemeResource UiFontWeightMedium}"
                                     Foreground="White"
                                     Text="{x:Bind Path=m_liveRoomViewModel.RoomTitle, Mode=OneWay}"
                                     TextTrimming="CharacterEllipsis" />
@@ -450,7 +452,7 @@
                                         <fa:FontAwesome FontSize="22" Icon="Solid_Cog" />
                                         <FlyoutBase.AttachedFlyout>
                                             <Flyout>
-                                                <Pivot Width="325">
+                                                <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" Width="325">
                                                     <PivotItem>
                                                         <PivotItem.Header>
                                                             <TextBlock FontSize="18">设置</TextBlock>
@@ -815,7 +817,7 @@
                                                         <TextBlock Margin="0,4,0,0">
                                                             弹幕字体
                                                         </TextBlock>
-                                                        <AutoSuggestBox x:Name="DanmuSettingFont" QueryIcon="Accept" />
+                                                        <shared:FontPicker x:Name="DanmuSettingFont" />
 
                                                         <StackPanel Visibility="{x:Bind m_danmakuController.DanmakuViewModel.ShowBoldStyleControl}">
                                                             <TextBlock Margin="0,4">弹幕样式</TextBlock>
@@ -937,7 +939,7 @@
                                             BorderThickness="0"
                                             Click="HyperlinkButtonOpenFlyout_OnClick"
                                             FontSize="18"
-                                            FontWeight="Medium"
+                                            FontWeight="{ThemeResource UiFontWeightMedium}"
                                             Foreground="White"
                                             ToolTipService.ToolTip="清晰度"
                                             Visibility="{x:Bind Path=m_viewModel.Living, Mode=OneWay}">
@@ -977,7 +979,7 @@
                                             BorderThickness="0"
                                             Click="HyperlinkButtonOpenFlyout_OnClick"
                                             FontSize="18"
-                                            FontWeight="Medium"
+                                            FontWeight="{ThemeResource UiFontWeightMedium}"
                                             Foreground="White"
                                             ToolTipService.ToolTip="线路"
                                             Visibility="{x:Bind Path=m_viewModel.Living, Mode=OneWay}">
@@ -1841,7 +1843,7 @@
                         已关注
                     </Button>
                 </Grid>
-                <Pivot
+                <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True"
                     x:Name="pivot"
                     Grid.Row="1"
                     SelectionChanged="pivot_SelectionChanged">
@@ -2170,7 +2172,7 @@
                                                             <TextBlock
                                                                 MinWidth="20"
                                                                 VerticalAlignment="Center"
-                                                                FontWeight="Bold"
+                                                                FontWeight="{ThemeResource UiFontWeightBold}"
                                                                 Text="{x:Bind Rank}"
                                                                 TextAlignment="Center" />
                                                             <Border
@@ -2229,13 +2231,13 @@
                                                 </DataTemplate>
                                             </ListView.ItemTemplate>
                                         </ListView>
-                                        <HyperlinkButton
+                                        <incremental:AutoLoadMoreButton
                                             HorizontalAlignment="Center"
                                             Command="{x:Bind Path=m_liveRoomViewModel.SelectRank.LoadMoreCommand, Mode=OneWay}"
                                             Foreground="Gray"
                                             Visibility="{x:Bind Path=m_liveRoomViewModel.SelectRank.CanLoadMore, Mode=OneWay}">
                                             <TextBlock>加载更多</TextBlock>
-                                        </HyperlinkButton>
+                                        </incremental:AutoLoadMoreButton>
                                         <muxc:ProgressRing
                                             Width="50"
                                             Height="50"
@@ -2299,13 +2301,13 @@
                                             </DataTemplate>
                                         </ListView.ItemTemplate>
                                     </ListView>
-                                    <HyperlinkButton
+                                    <incremental:AutoLoadMoreButton
                                         HorizontalAlignment="Center"
                                         Command="{x:Bind Path=m_liveRoomViewModel.LoadMoreGuardCommand}"
                                         Foreground="Gray"
                                         Visibility="{x:Bind Path=m_liveRoomViewModel.LoadingGuard, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
                                         <TextBlock>加载更多</TextBlock>
-                                    </HyperlinkButton>
+                                    </incremental:AutoLoadMoreButton>
                                     <muxc:ProgressRing
                                         Width="50"
                                         Height="50"

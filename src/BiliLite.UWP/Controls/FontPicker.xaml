@@ -1,0 +1,11 @@
+﻿<UserControl x:Class="BiliLite.Controls.FontPicker"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <StackPanel Spacing="8" HorizontalAlignment="Stretch">
+  <ComboBox x:Name="Families" Header="字体" HorizontalAlignment="Stretch" MaxDropDownHeight="360" DisplayMemberPath="Name" SelectedValuePath="Source" SelectionChanged="FamilyChanged" />
+  <Grid ColumnSpacing="8">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+   <ComboBox x:Name="Weights" Header="字重" HorizontalAlignment="Stretch" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="WeightChanged" />
+   <Button Grid.Column="1" Content="选择字体文件" VerticalAlignment="Bottom" Click="ChooseFile" />
+  </Grid>
+ </StackPanel>
+</UserControl>

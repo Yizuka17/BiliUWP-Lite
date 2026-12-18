@@ -15,6 +15,7 @@ namespace BiliLite.Controls
     {
         private readonly PlayerToastViewModel m_viewModel;
         public event EventHandler SkipButtonClick;
+        public Action SkipAction { get; set; }
         public event EventHandler HideToast;
 
         public PlayerToast(PlayerToastViewModel viewModel)
@@ -42,6 +43,8 @@ namespace BiliLite.Controls
         public SolidColorBrush IconBrush { get; set; }
 
         public bool ShowIcon => IconBrush != null && IconBrush != new SolidColorBrush(Colors.Transparent);
+
+        public void RefreshBindings() => Bindings.Update();
 
         public void Show()
         {

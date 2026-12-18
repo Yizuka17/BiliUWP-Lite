@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="BiliLite.Pages.Home.UserDynamicPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -131,8 +131,26 @@
             Stretch="UniformToFill"
             Visibility="Collapsed" />
         <Grid>
-            <Grid x:Name="GridTopBar" MaxWidth="800">
-                <Pivot x:Name="pivot" SelectionChanged="Pivot_OnSelectionChanged">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <ListView x:Name="AuthorList" Padding="0,4" SelectionMode="Single" SelectionChanged="AuthorList_SelectionChanged"
+                ItemsSource="{x:Bind m_viewModel.Authors}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="4,8"/></Style></ListView.ItemContainerStyle>
+                <ListView.ItemTemplate><DataTemplate>
+                    <StackPanel HorizontalAlignment="Stretch" ToolTipService.ToolTip="{Binding Name}">
+                        <Grid HorizontalAlignment="Center">
+                            <Ellipse Width="40" Height="40"><Ellipse.Fill><ImageBrush ImageSource="{Binding Face}" Stretch="UniformToFill"/></Ellipse.Fill></Ellipse>
+                            <Ellipse Width="8" Height="8" Fill="{ThemeResource SystemAccentColor}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="{Binding HasUpdate}"/>
+                        </Grid>
+                        <TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" FontSize="12" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </DataTemplate></ListView.ItemTemplate>
+                <ListView.Footer><StackPanel>
+                    <muxc:ProgressRing IsActive="{x:Bind m_viewModel.AuthorsLoading, Mode=OneWay}" Width="24" Height="24"/>
+                    <controls:AutoLoadMoreButton Content="加载更多" Click="LoadMoreAuthors_Click" AutomaticLoad="LoadMoreAuthors_Click" Loading="{x:Bind m_viewModel.AuthorsLoading, Mode=OneWay}" Visibility="{x:Bind m_viewModel.AuthorsHaveMore, Mode=OneWay}"/>
+                </StackPanel></ListView.Footer>
+            </ListView>
+            <Grid x:Name="GridTopBar" Grid.Column="1" MaxWidth="800">
+                <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivot" SelectionChanged="Pivot_OnSelectionChanged">
                     <Pivot.RightHeader>
                         <Button Margin="15,0" Command="{x:Bind Path=m_viewModel.RepostCommand, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal">
@@ -148,6 +166,7 @@
                         <PivotItem.Header>
                             <TextBlock FontSize="15">全部</TextBlock>
                         </PivotItem.Header>
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                         <controls:MyListView
                             x:Name="ListDyn0"
                             HorizontalContentAlignment="Center"
@@ -168,11 +187,13 @@
                             </controls:MyListView.ItemContainerStyle>
 
                         </controls:MyListView>
+                        </muxc:RefreshContainer>
                     </PivotItem>
                     <PivotItem>
                         <PivotItem.Header>
                             <TextBlock FontSize="15">投稿视频</TextBlock>
                         </PivotItem.Header>
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                         <controls:MyListView
                             x:Name="ListDyn1"
                             HorizontalContentAlignment="Center"
@@ -193,11 +214,13 @@
                             </controls:MyListView.ItemContainerStyle>
 
                         </controls:MyListView>
+                        </muxc:RefreshContainer>
                     </PivotItem>
                     <PivotItem>
                         <PivotItem.Header>
                             <TextBlock FontSize="15">追番追剧</TextBlock>
                         </PivotItem.Header>
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                         <controls:MyListView
                             x:Name="ListDyn2"
                             HorizontalContentAlignment="Center"
@@ -218,11 +241,13 @@
                             </controls:MyListView.ItemContainerStyle>
 
                         </controls:MyListView>
+                        </muxc:RefreshContainer>
                     </PivotItem>
                     <PivotItem>
                         <PivotItem.Header>
                             <TextBlock FontSize="15">专栏</TextBlock>
                         </PivotItem.Header>
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                         <controls:MyListView
                             x:Name="ListDyn3"
                             HorizontalContentAlignment="Center"
@@ -242,11 +267,38 @@
                                 </Style>
                             </controls:MyListView.ItemContainerStyle>
                         </controls:MyListView>
+                        </muxc:RefreshContainer>
+                    </PivotItem>
+                    <PivotItem>
+                        <PivotItem.Header>
+                            <TextBlock FontSize="15">UP</TextBlock>
+                        </PivotItem.Header>
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
+                        <controls:MyListView
+                            x:Name="ListDyn4"
+                            HorizontalContentAlignment="Center"
+                            CanLoadMore="{x:Bind Path=m_viewModel.CanLoadMore, Mode=OneWay}"
+                            IsItemClickEnabled="false"
+                            ItemTemplateSelector="{StaticResource DynamicTemplateSelector}"
+                            ItemsPanel="{StaticResource GridPanel}"
+                            ItemsSource="{x:Bind Path=m_viewModel.DynamicItems, Mode=OneWay}"
+                            LoadMoreBottomOffset="0"
+                            LoadMoreCommand="{x:Bind Path=m_viewModel.LoadMoreCommand}"
+                            SelectionMode="None">
+                            <controls:MyListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="MaxWidth" Value="800" />
+                                    <Setter Property="Margin" Value="4" />
+                                </Style>
+                            </controls:MyListView.ItemContainerStyle>
+                        </controls:MyListView>
+                        </muxc:RefreshContainer>
                     </PivotItem>
                 </Pivot>
             </Grid>
 
-            <muxc:ProgressRing
+            <muxc:ProgressRing Grid.Column="1"
                 Width="50"
                 Height="50"
                 Margin="8"
@@ -255,7 +307,7 @@
                 IsActive="True"
                 Visibility="{x:Bind Path=m_viewModel.Loading, Mode=OneWay}" />
 
-            <StackPanel
+            <StackPanel Grid.Column="1"
                 Margin="20,12"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"

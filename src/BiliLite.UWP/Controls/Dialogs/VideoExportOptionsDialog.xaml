@@ -17,7 +17,7 @@
 
     <ScrollViewer MaxHeight="520">
         <StackPanel MinWidth="380" Spacing="6">
-            <TextBlock FontWeight="SemiBold" Text="导出格式" />
+            <TextBlock FontWeight="{ThemeResource UiFontWeightSemiBold}" Text="导出格式" />
             <RadioButton
                 Checked="Mp4_Checked"
                 Content="MP4"
@@ -32,7 +32,7 @@
             <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.Mp4PanelVisibility, Mode=OneWay}">
                 <TextBlock
                     Margin="0,8,0,0"
-                    FontWeight="SemiBold"
+                    FontWeight="{ThemeResource UiFontWeightSemiBold}"
                     Text="编码方式" />
                 <RadioButton
                     Checked="CopyMode_Checked"
@@ -65,7 +65,7 @@
                     Margin="0,8,0,0"
                     Spacing="4"
                     Visibility="{x:Bind ViewModel.VideoTrackPanelVisibility, Mode=OneWay}">
-                    <TextBlock FontWeight="SemiBold" Text="视频轨" />
+                    <TextBlock FontWeight="{ThemeResource UiFontWeightSemiBold}" Text="视频轨" />
                     <ComboBox
                         HorizontalAlignment="Stretch"
                         DisplayMemberPath="Label"
@@ -77,7 +77,7 @@
                     Margin="0,4,0,0"
                     Spacing="4"
                     Visibility="{x:Bind ViewModel.AudioTrackPanelVisibility, Mode=OneWay}">
-                    <TextBlock FontWeight="SemiBold" Text="音频轨" />
+                    <TextBlock FontWeight="{ThemeResource UiFontWeightSemiBold}" Text="音频轨" />
                     <ComboBox
                         HorizontalAlignment="Stretch"
                         DisplayMemberPath="Label"
@@ -89,7 +89,7 @@
                     Margin="0,4,0,0"
                     Spacing="4"
                     Visibility="{x:Bind ViewModel.SubtitlePanelVisibility, Mode=OneWay}">
-                    <TextBlock FontWeight="SemiBold" Text="字幕轨" />
+                    <TextBlock FontWeight="{ThemeResource UiFontWeightSemiBold}" Text="字幕轨" />
                     <ComboBox
                         HorizontalAlignment="Stretch"
                         DisplayMemberPath="Name"

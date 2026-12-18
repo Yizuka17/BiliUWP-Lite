@@ -102,9 +102,9 @@
         </ResourceDictionary>
     </Page.Resources>
     <Grid>
+        <muxc:RefreshContainer Grid.Row="1" RefreshRequested="PullRefreshRequested">
         <controls:MyListView
             x:Name="ListDyn"
-            Grid.Row="1"
             Padding="4"
             HorizontalContentAlignment="Center"
             CanLoadMore="{x:Bind Path=m_viewModel.CanLoadMore, Mode=OneWay}"
@@ -122,6 +122,7 @@
                 </Style>
             </controls:MyListView.ItemContainerStyle>
         </controls:MyListView>
+        </muxc:RefreshContainer>
         <muxc:ProgressRing
             Width="50"
             Height="50"

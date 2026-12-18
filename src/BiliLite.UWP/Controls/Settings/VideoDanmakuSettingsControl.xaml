@@ -7,6 +7,7 @@
     xmlns:controls1="using:Microsoft.UI.Xaml.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:font="using:FontAwesome5"
+    xmlns:shared="using:BiliLite.Controls"
     xmlns:local="using:BiliLite.Controls.Settings"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     d:DesignHeight="300"
@@ -20,6 +21,9 @@
             </TransitionCollection>
         </StackPanel.ChildrenTransitions>
 
+        <controls:SettingsCard Header="弹幕字体和字重" Description="与播放器内设置同步，立即生效；默认跟随页面字体" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+            <shared:FontPicker x:Name="DanmakuFontPicker" />
+        </controls:SettingsCard>
         <controls:SettingsCard Description="不同弹幕引擎支持的设置项不同，支持的相同设置项表现也不同，详细设置项请在播放视频时调整(如弹幕字体、密度等)" Header="弹幕引擎">
             <controls:SettingsCard.HeaderIcon>
                 <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE8FD;" />
@@ -50,6 +54,11 @@
                 x:Name="DanmuSettingState"
                 Margin="0,0,-68,0"
                 Style="{StaticResource DefaultToggleSwitchStyle}" />
+        </controls:SettingsCard>
+
+        <controls:SettingsCard Header="投票弹幕胶囊" Description="在对应播放时间显示胶囊，点击后展开投票">
+            <ToggleSwitch x:Name="VoteCapsuleSetting" AutomationProperties.AutomationId="Settings.VoteCapsule"
+                          Margin="0,0,-68,0" Style="{StaticResource DefaultToggleSwitchStyle}" />
         </controls:SettingsCard>
 
         <controls:SettingsCard Description="弹幕和画面顶部的距离" Header="弹幕顶部距离">

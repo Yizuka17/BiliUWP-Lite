@@ -28,9 +28,12 @@ namespace BiliLite.Models.Common.Video
             }
         }
 
-        public static BiliDashAudioPlayUrlInfo GetDefaultAudio(List<BiliDashAudioPlayUrlInfo> audios)
+        public static BiliDashAudioPlayUrlInfo GetDefaultAudio(List<BiliDashAudioPlayUrlInfo> audios, int preferredQuality = 0)
         {
-            var enableMaxQuality = SettingService.GetValue(
+            if (audios == null || audios.Count == 0) return null;
+            var preferred = audios.FirstOrDefault(x => x.QualityID == preferredQuality);
+            if (preferred != null) return preferred;
+            var enableMaxQuality = preferredQuality == -1 || SettingService.GetValue(
                 SettingConstants.Player.ENABLE_DEFAULT_MAX_SOUND_QUALITY,
                 SettingConstants.Player.DEFAULT_ENABLE_DEFAULT_MAX_SOUND_QUALITY
             );

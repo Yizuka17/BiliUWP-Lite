@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using BiliLite.Models.Common.Player;
@@ -155,6 +155,8 @@ namespace BiliLite.Player.SubPlayers
             }
 
             m_videoPlayer = new MediaPlayer();
+
+            m_videoPlayer.CommandManager.IsEnabled = false;
             m_videoPlayer.AutoPlay = false;
             m_videoPlayer.MediaOpened += MediaPlayerOnMediaOpened;
             m_videoPlayer.MediaEnded += MediaPlayerOnMediaEnded;
@@ -163,6 +165,7 @@ namespace BiliLite.Player.SubPlayers
             if (m_audioMediaSource != null)
             {
                 m_audioPlayer = new MediaPlayer();
+                m_audioPlayer.CommandManager.IsEnabled = false;
                 m_audioPlayer.AutoPlay = false;
                 m_audioPlayer.MediaFailed += AudioPlayerOnMediaFailed;
 
@@ -220,9 +223,11 @@ namespace BiliLite.Player.SubPlayers
                     {
                         m_timelineController.Resume();
                     }
-                    else
+                    else if (m_timelineController.State != MediaTimelineControllerState.Running)
                     {
+                        var position = m_timelineController.Position;
                         m_timelineController.Start();
+                        if (position > TimeSpan.Zero) m_timelineController.Position = position;
                     }
 
                     return;
@@ -276,9 +281,11 @@ namespace BiliLite.Player.SubPlayers
                 {
                     m_timelineController.Resume();
                 }
-                else
+                else if (m_timelineController.State != MediaTimelineControllerState.Running)
                 {
+                    var position = m_timelineController.Position;
                     m_timelineController.Start();
+                    if (position > TimeSpan.Zero) m_timelineController.Position = position;
                 }
 
                 return;
@@ -464,7 +471,7 @@ namespace BiliLite.Player.SubPlayers
 
         private MediaSourceConfig CreateMediaSourceConfig()
         {
-            var config = new MediaSourceConfig();
+            var config = new MediaSourceConfig { FastSeek = false };
             if (!string.IsNullOrWhiteSpace(m_realPlayInfo.UserAgent))
             {
                 config.FFmpegOptions.Add("user_agent", m_realPlayInfo.UserAgent);

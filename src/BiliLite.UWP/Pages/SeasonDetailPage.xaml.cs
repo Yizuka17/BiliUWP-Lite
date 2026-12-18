@@ -175,6 +175,8 @@ namespace BiliLite.Pages
                 playInfos.Add(new PlayInfo()
                 {
                     avid = item.Aid,
+                    MediaTitle = m_viewModel.Detail.Title,
+                    CoverUrl = m_viewModel.Detail.Cover,
                     cid = item.Cid,
                     duration = 0,
                     season_id = m_viewModel.Detail.SeasonId,
@@ -208,6 +210,8 @@ namespace BiliLite.Pages
                 playInfos.Add(new PlayInfo()
                 {
                     avid = item.Aid,
+                    MediaTitle = m_viewModel.Detail.Title,
+                    CoverUrl = m_viewModel.Detail.Cover,
                     cid = item.Cid,
                     duration = 0,
                     season_id = m_viewModel.Detail.SeasonId,

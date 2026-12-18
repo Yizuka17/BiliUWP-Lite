@@ -163,7 +163,7 @@ namespace BiliLite.Controls
             }
         }
 
-        private async void BtnLoadMore_OnTapped(object sender, TappedRoutedEventArgs e)
+        private async void BtnLoadMore_OnClick(object sender, RoutedEventArgs e)
         {
             if (!(sender is HyperlinkButton btnLoadMore))
             {

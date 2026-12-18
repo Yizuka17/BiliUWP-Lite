@@ -1,4 +1,4 @@
-﻿using BiliLite.Controls;
+using BiliLite.Controls;
 using BiliLite.Models.Common;
 using BiliLite.Services;
 using CommunityToolkit.WinUI;
@@ -7,6 +7,7 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Navigation;
 using BiliLite.Controls.Common;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BiliLite.Pages
 {
@@ -16,6 +17,7 @@ namespace BiliLite.Pages
         public BasePage()
         {
             this.NavigationCacheMode = (SettingService.GetValue<int>(SettingConstants.UI.DISPLAY_MODE, 0) == 1) ? Windows.UI.Xaml.Navigation.NavigationCacheMode.Enabled : Windows.UI.Xaml.Navigation.NavigationCacheMode.Disabled;
+            Loading += (_, _) => App.ServiceProvider.GetRequiredService<ThemeService>().PrepareTypographyBranch(this);
         }
         protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)
         {

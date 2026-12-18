@@ -3,6 +3,7 @@ using BiliLite.Extensions.Notifications;
 using BiliLite.Models;
 using BiliLite.Models.Common;
 using BiliLite.Models.Common.Recommend;
+using BiliLite.Models.Common.Player;
 using BiliLite.Models.Common.Settings;
 using BiliLite.Models.Exceptions;
 using BiliLite.Models.Requests;
@@ -153,7 +154,7 @@ namespace BiliLite.ViewModels.Home
 
         #region Public Methods
 
-        public async Task GetRecommend(string idx = "0")
+        public async Task GetRecommend(string idx = "0", bool replace = false, bool prepend = false)
         {
             try
             {
@@ -271,17 +272,15 @@ namespace BiliLite.ViewModels.Home
                 recommendItems = m_contentFilterService.FilterRecommendItems(recommendItems);
                 var items = new ObservableCollection<RecommendItemModel>(recommendItems);
 
-                if (Items == null)
+                if (Items == null || replace)
                 {
                     Items = items;
                     //await GetRecommend(items.LastOrDefault().idx);
                 }
                 else
                 {
-                    foreach (var item in items)
-                    {
-                        Items.Add(item);
-                    }
+                    RecommendationRefresh.Merge(Items, items, x => $"{x.CardGoto}:{x.Param ?? x.Idx}",
+                        x => x.IsRefreshMarker, () => new RecommendItemModel { IsRefreshMarker = true, Title = "上次刷新位置" }, prepend);
                 }
             }
             catch (Exception ex)
@@ -301,7 +300,9 @@ namespace BiliLite.ViewModels.Home
             }
         }
 
-        public async void Refresh()
+        public async void Refresh() => await RefreshAsync();
+
+        public async Task RefreshAsync()
         {
             if (Loading)
             {
@@ -309,8 +310,7 @@ namespace BiliLite.ViewModels.Home
                 return;
             }
             // Banner = null;
-            Items = null;
-            await GetRecommend();
+            await GetRecommend(replace: !SettingService.GetValue(SettingConstants.UI.KEEP_RECOMMEND_ON_REFRESH, true), prepend: true);
         }
 
         /// <summary>
@@ -397,7 +397,7 @@ namespace BiliLite.ViewModels.Home
                 Enable = true,
                 Rule = name,
             });
-            var filterItems = Items.Where(x => x.Args.UpName == name).ToList();
+            var filterItems = Items.Where(x => !x.IsRefreshMarker && x.Args?.UpName == name).ToList();
             foreach (var filterItem in filterItems)
             {
                 Items.Remove(filterItem);

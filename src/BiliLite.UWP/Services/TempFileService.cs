@@ -18,7 +18,7 @@ namespace BiliLite.Services
             }
 
             // 在临时文件夹中创建文件并返回
-            return await ApplicationData.Current.TemporaryFolder.CreateFileAsync(
+            return await (await CacheFolderService.GetTemporaryFolderAsync()).CreateFileAsync(
                 fileName,
                 CreationCollisionOption.GenerateUniqueName);
         }
@@ -28,7 +28,7 @@ namespace BiliLite.Services
             try
             {
                 // 获取临时文件夹中的所有文件
-                var files = await ApplicationData.Current.TemporaryFolder.GetFilesAsync();
+                var files = await (await CacheFolderService.GetTemporaryFolderAsync()).GetFilesAsync();
 
                 // 删除每个文件
                 foreach (var file in files)

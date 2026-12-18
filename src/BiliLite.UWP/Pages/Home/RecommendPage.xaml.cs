@@ -45,7 +45,8 @@ namespace BiliLite.Pages.Home
 
         public async Task Refresh()
         {
-            m_viewModel.Refresh();
+            await m_viewModel.RefreshAsync();
+            if (m_viewModel.Items?.Count > 0) RecommendGridView.ScrollIntoView(m_viewModel.Items[0]);
         }
 
         public async void ScrollRecover()
@@ -91,9 +92,9 @@ namespace BiliLite.Pages.Home
             await VideoItemClicked(data);
         }
 
-        private void RefreshContainer_RefreshRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+        private async void RefreshContainer_RefreshRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
         {
-            Refresh();
+            using (args.GetDeferral()) await Refresh();
         }
 
         private async void BannerItem_Click(object sender, RoutedEventArgs e)
@@ -153,8 +154,8 @@ namespace BiliLite.Pages.Home
 
         private async Task VideoItemClicked(RecommendItemModel data, bool dontGoTo = false)
         {
-            if (data == null)
-                if (data.Uri == null && data.AdInfo != null)
+            if (data == null || data.IsRefreshMarker) return;
+            if (data.Uri == null && data.AdInfo != null)
                 {
                     var url = data.AdInfo.CreativeContent.Url;
                     if (!url.Contains("http://") && !url.Contains("https://"))

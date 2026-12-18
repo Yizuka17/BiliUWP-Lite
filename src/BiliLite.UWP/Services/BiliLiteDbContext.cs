@@ -11,8 +11,11 @@ namespace BiliLite.Services
         private static readonly ILogger _logger = GlobalLogger.FromCurrentType();
         private static readonly string _dbPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "bililite.db3");
 
-        public BiliLiteDbContext()
+        public BiliLiteDbContext() : this(true) { }
+
+        internal BiliLiteDbContext(bool initialize)
         {
+            if (!initialize) return;
             try
             {
                 SQLitePCL.Batteries.Init();

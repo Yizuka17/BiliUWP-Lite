@@ -1,4 +1,4 @@
-﻿using Atelier39;
+﻿using BiliLite.DanmakuFrost;
 using Bilibili.Tv.Interfaces.Dm.V1;
 using BiliLite.Extensions;
 using BiliLite.Extensions.Notifications;
@@ -56,9 +56,9 @@ namespace BiliLite.Modules
         private readonly bool IsDownload;
         public List<string> DefaultDanmakuColors { get; set; }
 
-        public async Task<BiliPlayUrlQualitesInfo> GetPlayUrls(PlayInfo playInfo, int qn, int soundQualityId = 0)
+        public async Task<BiliPlayUrlQualitesInfo> GetPlayUrls(PlayInfo playInfo, int qn, int soundQualityId = 0, System.Collections.Generic.ISet<int> excludedCodecs = null)
         {
-            var result = await biliPlayUrl.GetPlayUrl(playInfo, qn, soundQualityId);
+            var result = await biliPlayUrl.GetPlayUrl(playInfo, qn, soundQualityId, excludedCodecs);
             return result;
         }
 
@@ -89,6 +89,7 @@ namespace BiliLite.Modules
                     if (data.code == 0)
                     {
                         playerInfo = data.data;
+                        playerInfo.LoadedFromCloud = true;
                     }
                     return playerInfo;
 
@@ -278,6 +279,9 @@ namespace BiliLite.Modules
 
     public class PlayerInfo
     {
+        [JsonIgnore] public bool LoadedFromCloud { get; set; }
+        [JsonProperty("last_play_cid")] public string LastPlayCid { get; set; }
+        [JsonProperty("last_play_time")] public double LastPlayTime { get; set; }
         /// <summary>
         /// 字幕信息
         /// </summary>
@@ -340,13 +344,6 @@ namespace BiliLite.Modules
         public List<HasSubtitleItemModel> subtitles { get; set; }
     }
 
-    public class HasSubtitleItemModel
-    {
-        public long id { get; set; }
-        public string lan { get; set; }
-        public string lan_doc { get; set; }
-        public string subtitle_url { get; set; }
-    }
     public class SubtitleModel
     {
         public double font_size { get; set; }

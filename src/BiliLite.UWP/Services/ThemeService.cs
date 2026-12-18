@@ -18,7 +18,7 @@ using Windows.UI.Xaml.Media;
 namespace BiliLite.Services
 {
 	[RegisterSingletonUIServiceAttribute]
-	public class ThemeService
+	public partial class ThemeService
 	{
 		private ResourceDictionary m_defaultColorsResource = App.Current.Resources.MergedDictionaries.FirstOrDefault(x => x.Source.AbsoluteUri.Contains("Colors.xaml"));
 		private XamlControlsResources m_accentColorsResource = GetXamlControlsResources();
@@ -87,33 +87,7 @@ namespace BiliLite.Services
 			SetMicaBrushBackgroundSource(backgroundSource, !enableBackgroundSource);
 		}
 
-		public void InitStyle()
-		{
-
-		}
-
-		/// <summary>
-		/// 应用自定义界面字体
-		/// 必须在页面加载前调用，已加载的控件不会重新解析字体资源，修改后需重启生效
-		/// </summary>
-		public void InitFontFamily()
-		{
-			var fontFamilyName = SettingService.GetValue<string>(SettingConstants.UI.FONT_FAMILY, "");
-			if (rootFrame == null || string.IsNullOrWhiteSpace(fontFamilyName)) return;
-
-			try
-			{
-				var fontFamily = new FontFamily(fontFamilyName.Trim());
-				rootFrame.FontFamily = fontFamily;
-				// WinUI 控件样式里写死了 {ThemeResource ContentControlThemeFontFamily}，
-				// 只设置 Frame 字体覆盖不到按钮、列表项、导航等控件，这里在应用资源里覆盖同名资源
-				App.Current.Resources["ContentControlThemeFontFamily"] = fontFamily;
-			}
-			catch (Exception)
-			{
-				// 字体无效时保持默认字体
-			}
-		}
+        public void InitStyle() => InitializeTypography();
 
 		/// <summary>
 		/// 应用自定义页面背景颜色，未设置时保持默认（跟随系统材质）

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Windows.UI.Xaml.Controls;
@@ -17,6 +17,8 @@ namespace BiliLite.Services
         private static readonly ILogger _logger = GlobalLogger.FromCurrentType();
         private readonly BiliLiteDbContext m_biliLiteDbContext;
         private readonly IMainPage m_mainPage;
+        private readonly object m_queueLock = new object();
+        private Task m_pendingWrite = Task.CompletedTask;
 
         public PageSaveService(BiliLiteDbContext biliLiteDbContext, IMainPage mainPage)
         {
@@ -41,6 +43,7 @@ namespace BiliLite.Services
                 }
 
                 var pages = await m_biliLiteDbContext.PageSavedItems.ToListAsync();
+                var savedIds = pages.Select(page => page.Id).ToList();
 
                 var limitCount = SettingService.GetValue(SettingConstants.UI.OPEN_LAST_PAGE_LIMIT_COUNT,
                     SettingConstants.UI.DEFAULT_OPEN_LAST_PAGE_LIMIT_COUNT);
@@ -56,29 +59,20 @@ namespace BiliLite.Services
                 {
                     // 等待部分资源加载，否则会白屏
                     await Task.Delay(500);
-                    await using var transaction = await m_biliLiteDbContext.Database.BeginTransactionAsync();
-                    try
+                    // Remove the startup snapshot before queuing the restored tabs.
+                    await EnqueueWrite(db =>
                     {
-                        foreach (var page in pages)
+                        db.PageSavedItems.RemoveRange(db.PageSavedItems.Where(page => savedIds.Contains(page.Id)));
+                    });
+                    foreach (var page in pages)
+                    {
+                        MessageCenter.NavigateToPage(null, new NavigationInfo()
                         {
-                            MessageCenter.NavigateToPage(null, new NavigationInfo()
-                            {
-                                icon = JsonConvert.DeserializeObject<Symbol>(page.Icon),
-                                page = JsonConvert.DeserializeObject<Type>(page.Type),
-                                parameters = JsonConvert.DeserializeObject<object>(page.Parameters),
-                                title = page.Title,
-                            });
-                        }
-
-                        m_biliLiteDbContext.PageSavedItems.RemoveRange(m_biliLiteDbContext.PageSavedItems);
-
-                        await m_biliLiteDbContext.SaveChangesAsync();
-                        await transaction.CommitAsync();
-                    }
-                    catch
-                    {
-                        await transaction.RollbackAsync();
-                        throw;
+                            icon = JsonConvert.DeserializeObject<Symbol>(page.Icon),
+                            page = JsonConvert.DeserializeObject<Type>(page.Type),
+                            parameters = JsonConvert.DeserializeObject<object>(page.Parameters),
+                            title = page.Title,
+                        });
                     }
                 };
             }
@@ -88,100 +82,77 @@ namespace BiliLite.Services
             }
         }
 
-        public async Task<string> AddPage(string title, Type type, object parameters, Symbol icon)
+        // SQLite's async methods still execute database I/O synchronously. Serialize writes
+        // on a worker using a separate context so tab navigation never waits for disk.
+        private Task EnqueueWrite(Action<BiliLiteDbContext> write)
         {
-            try
+            lock (m_queueLock)
             {
-                // 检查是否已有事务，如果已有事务则等待事务结束
+                var previous = m_pendingWrite;
+                m_pendingWrite = Task.Run(async () =>
                 {
-                    var retryTimes = 0;
-                    while (m_biliLiteDbContext.Database.CurrentTransaction != null && retryTimes < 10)
+                    await previous;
+                    try
                     {
-                        await Task.Delay(100); // 等待100ms再检查
-                        retryTimes++;
+                        using var db = new BiliLiteDbContext(false);
+                        write(db);
+                        db.SaveChanges();
                     }
-                }
-
-                await using var transaction = await m_biliLiteDbContext.Database.BeginTransactionAsync();
-                try
-                {
-                    var page = new PageSavedDTO()
+                    catch (Exception ex)
                     {
-                        Parameters = JsonConvert.SerializeObject(parameters),
-                        Type = JsonConvert.SerializeObject(type),
-                        Title = title,
-                        Icon = JsonConvert.SerializeObject(icon),
-                    };
-                    m_biliLiteDbContext.PageSavedItems.Add(page);
-                    await m_biliLiteDbContext.SaveChangesAsync();
-                    await transaction.CommitAsync();
-                    return page.Id;
-                }
-                catch
-                {
-                    await transaction.RollbackAsync();
-                    throw;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex.Message, ex);
-            }
-
-            return "";
-        }
-
-        public async Task UpdatePage(string id, string title, Type type, object parameters, Symbol icon)
-        {
-            try
-            {
-                await using var transaction = await m_biliLiteDbContext.Database.BeginTransactionAsync();
-                try
-                {
-                    var page = await m_biliLiteDbContext.PageSavedItems.FindAsync(id);
-                    if (page == null) return;
-                    page.Title = title;
-                    page.Type = JsonConvert.SerializeObject(type);
-                    page.Parameters = JsonConvert.SerializeObject(parameters);
-                    page.Icon = JsonConvert.SerializeObject(icon);
-                    await m_biliLiteDbContext.SaveChangesAsync();
-                    await transaction.CommitAsync();
-                }
-                catch
-                {
-                    await transaction.RollbackAsync();
-                    throw;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex.Message, ex);
+                        _logger.Error(ex.Message, ex);
+                    }
+                });
+                return m_pendingWrite;
             }
         }
 
-        public async Task RemovePage(string id)
+        public string AddPage(string title, Type type, object parameters, Symbol icon)
         {
             try
             {
-                await using var transaction = await m_biliLiteDbContext.Database.BeginTransactionAsync();
-                try
+                var page = new PageSavedDTO
                 {
-                    var page = await m_biliLiteDbContext.PageSavedItems.FindAsync(id);
-                    if (page == null) return;
-                    m_biliLiteDbContext.PageSavedItems.Remove(page);
-                    await m_biliLiteDbContext.SaveChangesAsync();
-                    await transaction.CommitAsync();
-                }
-                catch
-                {
-                    await transaction.RollbackAsync();
-                    throw;
-                }
+                    Parameters = JsonConvert.SerializeObject(parameters),
+                    Type = JsonConvert.SerializeObject(type),
+                    Title = title,
+                    Icon = JsonConvert.SerializeObject(icon),
+                };
+                _ = EnqueueWrite(db => db.PageSavedItems.Add(page));
+                return page.Id;
             }
             catch (Exception ex)
             {
                 _logger.Error(ex.Message, ex);
+                return string.Empty;
             }
+        }
+
+        public Task UpdatePage(string id, string title, Type type, object parameters, Symbol icon)
+        {
+            if (string.IsNullOrEmpty(id)) return Task.CompletedTask;
+            var serializedParameters = JsonConvert.SerializeObject(parameters);
+            var serializedType = JsonConvert.SerializeObject(type);
+            var serializedIcon = JsonConvert.SerializeObject(icon);
+            return EnqueueWrite(db =>
+            {
+                var page = db.PageSavedItems.Find(id);
+                if (page == null) return;
+                page.Title = title;
+                page.Type = serializedType;
+                page.Parameters = serializedParameters;
+                page.Icon = serializedIcon;
+            });
+        }
+
+        public Task RemovePage(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return Task.CompletedTask;
+            return EnqueueWrite(db =>
+            {
+                var page = db.PageSavedItems.Find(id);
+                if (page != null) db.PageSavedItems.Remove(page);
+            });
         }
 
         public void SaveMainPageTabIndex(int index)

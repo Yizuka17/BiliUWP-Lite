@@ -1,7 +1,8 @@
-﻿<local:PlayPage
+<local:PlayPage
     x:Class="BiliLite.Pages.SeasonDetailPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:incremental="using:BiliLite.Controls"
     xmlns:control="using:BiliLite.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:fa="using:FontAwesome5"
@@ -259,7 +260,7 @@
                 VerticalAlignment="Top"
                 Background="{x:Bind m_viewModel.RightInfoBackground, Mode=OneWay}">
 
-                <Pivot x:Name="pivot" SelectionChanged="pivot_SelectionChanged">
+                <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivot" SelectionChanged="pivot_SelectionChanged">
                     <PivotItem Margin="0">
                         <PivotItem.Header>
                             <TextBlock FontSize="18" Text="选集" />
@@ -311,10 +312,10 @@
                                             <TextBlock
                                                 Margin="0,2,0,0"
                                                 FontSize="18"
-                                                FontWeight="Bold"
+                                                FontWeight="{ThemeResource UiFontWeightBold}"
                                                 Foreground="Orange"
                                                 Text="{x:Bind Path=m_viewModel.Detail.Rating.Score, Mode=OneWay}"
-                                                Visibility="{x:Bind Path=m_viewModel.Detail.ShowRating, Mode=OneWay}"><Run FontSize="12" FontWeight="Normal">分</Run></TextBlock>
+                                                Visibility="{x:Bind Path=m_viewModel.Detail.ShowRating, Mode=OneWay}"><Run FontSize="12" FontWeight="{ThemeResource UiFontWeightNormal}">分</Run></TextBlock>
                                             <TextBlock
                                                 Margin="5,0,0,2"
                                                 VerticalAlignment="Bottom"
@@ -348,7 +349,7 @@
                                         <TextBlock
                                             Margin="0,8"
                                             FontSize="18"
-                                            FontWeight="Bold">
+                                            FontWeight="{ThemeResource UiFontWeightBold}">
                                             正片
                                         </TextBlock>
                                     </GridView.Header>
@@ -391,7 +392,7 @@
                                         <TextBlock
                                             Margin="0,8"
                                             FontSize="18"
-                                            FontWeight="Bold">
+                                            FontWeight="{ThemeResource UiFontWeightBold}">
                                             预告/花絮
                                         </TextBlock>
                                     </GridView.Header>
@@ -436,7 +437,7 @@
                                         <TextBlock
                                             Margin="0,8"
                                             FontSize="18"
-                                            FontWeight="Bold">
+                                            FontWeight="{ThemeResource UiFontWeightBold}">
                                             系列
                                         </TextBlock>
                                     </GridView.Header>
@@ -476,7 +477,7 @@
                                 <TextBlock
                                     Margin="0,8"
                                     FontSize="18"
-                                    FontWeight="Bold">
+                                    FontWeight="{ThemeResource UiFontWeightBold}">
                                     标题
                                 </TextBlock>
                                 <TextBlock
@@ -495,7 +496,7 @@
                                 <TextBlock
                                     Margin="0,8"
                                     FontSize="18"
-                                    FontWeight="Bold"
+                                    FontWeight="{ThemeResource UiFontWeightBold}"
                                     Text="简介" />
                                 <TextBlock
                                     Foreground="Gray"
@@ -505,7 +506,7 @@
                                 <TextBlock
                                     Margin="0,8"
                                     FontSize="18"
-                                    FontWeight="Bold">
+                                    FontWeight="{ThemeResource UiFontWeightBold}">
                                     地区
                                 </TextBlock>
                                 <ItemsControl ItemsSource="{x:Bind Path=m_viewModel.Detail.Areas, Mode=OneWay}">
@@ -533,7 +534,7 @@
                                 <TextBlock
                                     Margin="0,8"
                                     FontSize="18"
-                                    FontWeight="Bold">
+                                    FontWeight="{ThemeResource UiFontWeightBold}">
                                     标签
                                 </TextBlock>
                                 <ItemsControl ItemsSource="{x:Bind Path=m_viewModel.Detail.Styles, Mode=OneWay}">
@@ -561,7 +562,7 @@
                                 <TextBlock
                                     Margin="0,8"
                                     FontSize="18"
-                                    FontWeight="Bold"
+                                    FontWeight="{ThemeResource UiFontWeightBold}"
                                     Text="{x:Bind Path=m_viewModel.Detail.Actor.Title, Mode=OneWay}" />
                                 <TextBlock
                                     Foreground="Gray"
@@ -571,7 +572,7 @@
                                 <TextBlock
                                     Margin="0,8"
                                     FontSize="18"
-                                    FontWeight="Bold"
+                                    FontWeight="{ThemeResource UiFontWeightBold}"
                                     Text="{x:Bind Path=m_viewModel.Detail.Staff.Title, Mode=OneWay}" />
                                 <TextBlock
                                     Foreground="Gray"
@@ -588,6 +589,7 @@
                             <TextBlock FontSize="18" Text="点评" />
                         </PivotItem.Header>
                         <Grid>
+                            <muxc:RefreshContainer incremental:PullToRefresh.Command="{x:Bind m_seasonReviewViewModel.RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind m_seasonReviewViewModel.Loading, Mode=OneWay}">
                             <ListView ItemsSource="{x:Bind Path=m_seasonReviewViewModel.Items, Mode=OneWay}" SelectionMode="None">
                                 <ListView.Header>
                                     <StackPanel Margin="0,8">
@@ -693,12 +695,12 @@
 
                                 <ListView.Footer>
                                     <Grid>
-                                        <HyperlinkButton
+                                        <incremental:AutoLoadMoreButton
                                             HorizontalAlignment="Center"
                                             Command="{x:Bind Path=m_seasonReviewViewModel.LoadMoreCommand}"
                                             Visibility="{x:Bind Path=m_seasonReviewViewModel.CanLoadMore, Mode=OneWay}">
                                             <TextBlock>加载更多</TextBlock>
-                                        </HyperlinkButton>
+                                        </incremental:AutoLoadMoreButton>
                                         <muxc:ProgressRing
                                             Width="50"
                                             Height="50"
@@ -708,6 +710,7 @@
                                     </Grid>
                                 </ListView.Footer>
                             </ListView>
+                            </muxc:RefreshContainer>
                         </Grid>
                     </PivotItem>
                 </Pivot>

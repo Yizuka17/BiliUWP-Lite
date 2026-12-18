@@ -107,9 +107,9 @@
             </StackPanel>
         </Grid>
         <Grid Grid.Row="1">
+            <muxc:RefreshContainer Grid.ColumnSpan="2" controls:PullToRefresh.Command="{x:Bind Path=watchLaterVM.RefreshCommand}" controls:PullToRefresh.IsBusy="{x:Bind watchLaterVM.Loading, Mode=OneWay}">
             <controls:MyAdaptiveGridView
                 x:Name="listView"
-                Grid.ColumnSpan="2"
                 Padding="10,0"
                 DesiredWidth="550"
                 IsItemClickEnabled="{x:Bind Path=watchLaterVM.IsItemClickEnabled, Mode=OneWay}"
@@ -119,6 +119,7 @@
                 ItemsSource="{x:Bind Path=watchLaterVM.Videos, Mode=OneWay}"
                 SelectionMode="{x:Bind Path=watchLaterVM.SelectionMode, Mode=OneWay}"
                 StretchContentForSingleRow="False" />
+            </muxc:RefreshContainer>
             <muxc:ProgressRing
                 Width="50"
                 Height="50"

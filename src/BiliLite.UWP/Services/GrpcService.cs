@@ -73,6 +73,16 @@ namespace BiliLite.Services
             }
         }
 
+        public async Task<DynAllPersonalReply> GetDynPersonal(long mid, int page = 1, string offset = null)
+        {
+            var request = new DynAllPersonalReq { HostUid = mid, Page = page, Offset = offset ?? "", LocalTime = 8, IsPreload = 1 };
+            var user = new GrpcBiliUserInfo(SettingService.Account.AccessKey, SettingService.Account.UserID,
+                SettingService.Account.GetLoginAppKeySecret().Appkey);
+            var result = await GrpcRequest.Instance.SendMessage("https://app.bilibili.com/bilibili.app.dynamic.v2.Dynamic/DynAllPersonal", request, user);
+            if (!result.status) throw new Exception(result.message);
+            return DynAllPersonalReply.Parser.ParseFrom(result.results);
+        }
+
         public async Task<DynSpaceRsp> GetDynSpace(long mid,string from = "space", int page = 1,string offset = null)
         {
             var message = new DynSpaceReq()

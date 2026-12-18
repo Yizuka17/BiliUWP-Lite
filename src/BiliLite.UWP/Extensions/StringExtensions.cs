@@ -1,8 +1,9 @@
-﻿using BiliLite.Models.Common;
+using BiliLite.Models.Common;
 using BiliLite.Models.Exceptions;
 using BiliLite.Services;
 using BiliLite.ViewModels.Comment;
 using Newtonsoft.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json.Linq;
 using OpenCCNET;
 using System;
@@ -126,6 +127,18 @@ namespace BiliLite.Extensions
 
                     var fontSize = CommentControlViewModel.CommentFontSize;
 
+                    // Most comments are plain text. Avoid invoking the XAML parser for each recycled list item.
+                    if (!isLive && fontColor == null && fontWeight == "Normal" && textAlignment == "Left" &&
+                        string.IsNullOrEmpty(lowProfilePrefix) && input.IndexOf('<') < 0)
+                    {
+                        var block = new RichTextBlock { FontSize = fontSize, LineHeight = 20,
+                            HorizontalAlignment = Windows.UI.Xaml.HorizontalAlignment.Stretch, IsTextSelectionEnabled = false };
+                        var paragraph = new Paragraph();
+                        paragraph.Inlines.Add(new Run { Text = System.Net.WebUtility.HtmlDecode(input) });
+                        block.Blocks.Add(paragraph);
+                        return ApplyRichTextTypography(block);
+                    }
+
                     //生成xaml
                     var xaml = string.Format(@"<RichTextBlock HorizontalAlignment=""Stretch"" xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation""
                                             xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml"" xmlns:d=""http://schemas.microsoft.com/expression/blend/2008""
@@ -143,7 +156,9 @@ namespace BiliLite.Extensions
                         throw new CustomizedErrorException("不是有效的xml字符串");
                     }
                     var p = (RichTextBlock)XamlReader.Load(xaml);
-                    return p;
+                    // Inline links must receive touch taps without the surrounding text selecting them.
+                    p.IsTextSelectionEnabled = false;
+                    return ApplyRichTextTypography(p);
                 }
                 else
                 {
@@ -152,7 +167,7 @@ namespace BiliLite.Extensions
                     Run run = new Run() { Text = txt };
                     paragraph.Inlines.Add(run);
                     tx.Blocks.Add(paragraph);
-                    return tx;
+                    return ApplyRichTextTypography(tx);
                 }
             }
             catch (Exception ex)
@@ -163,20 +178,28 @@ namespace BiliLite.Extensions
                 Run run = new Run() { Text = txt };
                 paragraph.Inlines.Add(run);
                 tx.Blocks.Add(paragraph);
-                return tx;
+                return ApplyRichTextTypography(tx);
             }
         }
 
+        private static RichTextBlock ApplyRichTextTypography(RichTextBlock block)
+        {
+            App.ServiceProvider.GetRequiredService<ThemeService>().ApplyTypographySubtree(block);
+            return block;
+        }
+
+        private static readonly Regex s_commentSpecialTextRegex = new Regex(Constants.COMMENT_SPECIAL_TEXT_REGULAR);
+
         public static int CalculateCommentTextLength(this string input)
         {
-            var regex = new Regex(Constants.COMMENT_SPECIAL_TEXT_REGULAR);
+            var regex = s_commentSpecialTextRegex;
             var newInput = regex.Replace(input, "");
             return newInput.Length;
         }
 
         public static string SubstringCommentText(this string input,int length)
         {
-            var regex = new Regex(Constants.COMMENT_SPECIAL_TEXT_REGULAR);
+            var regex = s_commentSpecialTextRegex;
             var matches = new Dictionary<int, string>();
             foreach (Match match in regex.Matches(input))
             {

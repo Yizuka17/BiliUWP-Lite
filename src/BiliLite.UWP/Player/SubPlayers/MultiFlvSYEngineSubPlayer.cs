@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading.Tasks;
 using BiliLite.Models.Common.Player;
@@ -108,6 +108,7 @@ namespace BiliLite.Player.SubPlayers
             m_url = urls.First().Url;
             await StopCore();
             m_mediaPlayer = new MediaPlayer();
+            m_mediaPlayer.CommandManager.IsEnabled = false;
             m_mediaPlayer.AutoPlay = true;
             m_mediaPlayer.MediaOpened += MediaPlayerOnMediaOpened;
             m_mediaPlayer.MediaEnded += MediaPlayerOnMediaEnded;

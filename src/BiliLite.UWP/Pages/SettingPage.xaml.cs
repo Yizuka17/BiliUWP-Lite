@@ -1,4 +1,4 @@
-﻿using BiliLite.Services.Interfaces;
+using BiliLite.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -33,26 +33,55 @@ namespace BiliLite.Pages
         private readonly SettingPageViewModel m_viewModel;
         private ThemeService m_themeService;
         private bool m_isSearching = false;
+        private readonly HashSet<PivotItem> m_initializedSettings = new HashSet<PivotItem>();
 
         public SettingPage()
         {
             m_viewModel = App.ServiceProvider.GetRequiredService<SettingPageViewModel>();
             m_themeService = App.ServiceProvider.GetRequiredService<ThemeService>();
             this.InitializeComponent();
+            BiliLite.Controls.PivotIndicatorAnimation.SetNavigationHost(pivot, settingsNavigation);
+            BiliLite.Controls.PivotIndicatorAnimation.SetEnabled(pivot, true);
             Title = "设置";
+            pivot.SelectionChanged += Pivot_SelectionChanged;
+            Loaded += (_, _) =>
+            {
+                BiliLite.Controls.PivotIndicatorAnimation.EnsureNavigation(pivot);
+                EnsureSelectedSettingsLoaded();
+            };
         }
 
-        protected async override void OnNavigatedTo(NavigationEventArgs e)
+        private void Pivot_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            base.OnNavigatedTo(e);
+            EnsureSelectedSettingsLoaded();
+        }
+
+        private void EnsureSelectedSettingsLoaded()
+        {
+            if (pivot.SelectedItem is not PivotItem item || item.Name == "UISettings" ||
+                !m_initializedSettings.Add(item)) return;
+            if (item.Name == "HelpSettings")
+            {
+                if (txtHelp == null) _ = LoadHelpAsync();
+                return;
+            }
+
+            if (FindName(item.Name + "Content") is FrameworkElement content)
+                m_themeService.PrepareTypographyBranch(content);
+            else
+                m_initializedSettings.Remove(item);
+        }
+
+        private async Task LoadHelpAsync()
+        {
+            var help = (Microsoft.Toolkit.Uwp.UI.Controls.MarkdownTextBlock)FindName(nameof(txtHelp));
             try
             {
-                txtHelp.Text = await FileIO.ReadTextAsync(await StorageFile.GetFileFromApplicationUriAsync(new Uri("ms-appx:///Assets/Text/help.md")));
+                help.Text = await FileIO.ReadTextAsync(await StorageFile.GetFileFromApplicationUriAsync(new Uri("ms-appx:///Assets/Text/help.md")));
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-
-                throw;
+                Debug.WriteLine(ex);
             }
         }
 
@@ -120,9 +149,7 @@ namespace BiliLite.Pages
 
             try
             {
-                await Task.Delay(50); // 等待Text实际变更
-
-                if (!SettingsSearchMap.Map.TryGetValue(sender.Text, out var settingFullName))
+                if (!SettingsSearchMap.Map.TryGetValue(args.QueryText, out var settingFullName))
                     return;
 
                 var settingParts = settingFullName.Split(':');
@@ -133,10 +160,12 @@ namespace BiliLite.Pages
                 var settingExpandName = settingParts.Length > 2 ? settingParts[2] : null;
 
                 // 导航到对应的PivotItem
-                if (this.FindChildByElementName(settings) is PivotItem pivotItem)
+                if (FindName(settings) is PivotItem pivotItem)
                     pivot.SelectedItem = pivotItem;
 
-                await Task.Delay(200); // 等待渲染
+                EnsureSelectedSettingsLoaded();
+                if (pivot.SelectedItem == UISettings) UISettingsContent.EnsureAdditionalSettingsLoaded();
+                await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => pivot.UpdateLayout());
 
                 // 处理扩展面板
                 if (settingExpandName != null &&
@@ -144,7 +173,7 @@ namespace BiliLite.Pages
                     !expandElement.IsExpanded)
                 {
                     expandElement.IsExpanded = true;
-                    await Task.Delay(200); // 等待渲染
+                    await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => expandElement.UpdateLayout());
                 }
 
                 // 滚动到目标元素

@@ -9,6 +9,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:font="using:FontAwesome5"
     xmlns:home="using:BiliLite.Models.Common.Home"
+    xmlns:shared="using:BiliLite.Controls"
     xmlns:local="using:BiliLite.Controls.Settings"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
@@ -52,6 +53,13 @@
                 <RepositionThemeTransition />
             </TransitionCollection>
         </StackPanel.ChildrenTransitions>
+
+        <controls:SettingsCard x:Name="SCFontFamily" Header="页面字体和字重" Description="应用于除图标外的界面文字，选择后立即生效" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+            <shared:FontPicker x:Name="PageFontPicker" />
+        </controls:SettingsCard>
+        <controls:SettingsCard x:Name="SCKeepRecommend" Header="下拉刷新时保留推荐列表" Description="开启后将新推荐插入列表前方，并用空位标出上次刷新位置；关闭时重新加载列表">
+            <ToggleSwitch x:Name="SwitchKeepRecommend" Style="{StaticResource DefaultToggleSwitchStyle}" />
+        </controls:SettingsCard>
 
         <controls:SettingsExpander Header="主题" IsExpanded="True">
             <controls:SettingsExpander.HeaderIcon>
@@ -124,21 +132,6 @@
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
-                    x:Name="SCFontFamily"
-                    Description="实验性功能，覆盖范围可能不完整；重启应用生效，留空为系统默认字体"
-                    Header="界面字体（实验性）">
-                    <controls:SettingsCard.HeaderIcon>
-                        <font:FontAwesome Icon="Solid_Font" />
-                    </controls:SettingsCard.HeaderIcon>
-                    <AutoSuggestBox
-                        x:Name="txtUIFontFamily"
-                        MinWidth="240"
-                        AutomationProperties.Name="界面字体"
-                        PlaceholderText="输入字体名，如 Microsoft YaHei"
-                        QueryIcon="Accept" />
-                </controls:SettingsCard>
-
-                <controls:SettingsCard
                     x:Name="SCPageBackgroundColor"
                     Description="实验性功能，自定义后不再跟随系统材质，可恢复默认"
                     Header="背景颜色（实验性）">
@@ -152,10 +145,10 @@
                             ToolTipService.ToolTip="选择自定义背景颜色">
                             <TextBlock Text="选择颜色" />
                             <Button.Flyout>
-                                <Flyout Placement="LeftEdgeAlignedBottom">
+                                <Flyout Placement="LeftEdgeAlignedBottom" Opening="PageBackgroundFlyout_Opening">
                                     <StackPanel>
                                         <muxc:ColorPicker
-                                            x:Name="cpPageBackgroundColor"
+                                            x:Name="cpPageBackgroundColor" x:Load="False"
                                             Margin="0,10,-55,0"
                                             IsAlphaEnabled="False"
                                             IsColorPreviewVisible="False" />
@@ -222,7 +215,7 @@
                                     ToolTipService.ToolTip="自定义">
                                     <SymbolIcon Symbol="Add" />
                                     <Button.Flyout>
-                                        <Flyout Placement="LeftEdgeAlignedBottom">
+                                        <Flyout Placement="LeftEdgeAlignedBottom" Opening="AddColorFlyout_Opening">
                                             <StackPanel>
                                                 <Grid
                                                     Height="40"
@@ -249,7 +242,7 @@
                                                 </Grid>
                                                 <Grid>
                                                     <muxc:ColorPicker
-                                                        x:Name="cpAddColor"
+                                                        x:Name="cpAddColor" x:Load="False"
                                                         Margin="0,10,-55,0"
                                                         IsColorPreviewVisible="False"
                                                         Color="#8764B8" />
@@ -319,6 +312,7 @@
             </ComboBox>
         </controls:SettingsCard>
 
+        <StackPanel x:Name="AdditionalSettings" x:Load="False">
         <controls:SettingsExpander
             Description="样式自定义"
             Header="标签页"
@@ -746,5 +740,6 @@
                 Margin="0,-5,-88,-5"
                 Style="{StaticResource DefaultToggleSwitchStyle}" />
         </controls:SettingsCard>
+        </StackPanel>
     </StackPanel>
 </UserControl>

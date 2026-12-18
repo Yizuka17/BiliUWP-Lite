@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Atelier39;
+using BiliLite.DanmakuFrost;
 using AutoMapper;
 using Bilibili.App.Dynamic.V2;
 using Bilibili.App.Interface.V1;
@@ -39,7 +39,7 @@ using BiliLite.ViewModels.UserDynamic;
 using BiliLite.ViewModels.Video;
 using Microsoft.Extensions.DependencyInjection;
 using NSDanmaku.Model;
-using DanmakuMode = Atelier39.DanmakuMode;
+using DanmakuMode = BiliLite.DanmakuFrost.DanmakuMode;
 using DynamicType = Bilibili.App.Dynamic.V2.DynamicType;
 
 namespace BiliLite.Extensions
@@ -60,6 +60,8 @@ namespace BiliLite.Extensions
                 expression.CreateMap<DownloadItem, DownloadItemViewModel>();
                 expression.CreateMap<DownloadEpisodeItem, DownloadEpisodeItemViewModel>();
                 expression.CreateMap<CommentItem, HotReply>()
+                    .ForMember(dest => dest.Mid, opt => opt.MapFrom(src => src.Member.Mid))
+                    .ForMember(dest => dest.Avatar, opt => opt.MapFrom(src => src.Member.Avatar))
                     .ForMember(dest => dest.UserName, opt => opt.MapFrom(src => src.Member.Uname))
                     .ForMember(dest => dest.Message, opt => opt.MapFrom(src => src.Content.Message))
                     .ForMember(dest => dest.Emote, opt => opt.MapFrom(src => src.Content.Emote));

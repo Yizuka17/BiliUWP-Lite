@@ -1,4 +1,4 @@
-﻿<local:BasePage
+<local:BasePage
     x:Class="BiliLite.Pages.RegionDetailPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -17,6 +17,7 @@
         <SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="White" />
         <DataTemplate x:Key="HomeTemplate" x:DataType="region:RegionDetailHomeViewModel">
             <Grid>
+                <muxc:RefreshContainer controls:PullToRefresh.Command="{x:Bind Path=RefreshCommand}" controls:PullToRefresh.IsBusy="{x:Bind Loading, Mode=OneWay}">
                 <controls:MyAdaptiveGridView
                     Padding="15,0"
                     CanLoadMore="True"
@@ -62,7 +63,7 @@
                                 </controls:Carousel.ContentTemplate>
                             </controls:Carousel>
                             <Grid Grid.Row="1" Margin="0,8,0,4">
-                                <TextBlock FontSize="18" FontWeight="Bold">综合动态</TextBlock>
+                                <TextBlock FontSize="18" FontWeight="{ThemeResource UiFontWeightBold}">综合动态</TextBlock>
                                 <HyperlinkButton
                                     x:Name="btnOpenRank"
                                     Margin="8,-4,0,0"
@@ -120,14 +121,14 @@
                     </toolkit:AdaptiveGridView.ItemTemplate>
                     <toolkit:AdaptiveGridView.Footer>
                         <StackPanel>
-                            <HyperlinkButton
+                            <controls:AutoLoadMoreButton
                                 x:Name="btnLoadMore"
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=Loading, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </controls:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"
@@ -137,6 +138,7 @@
                         </StackPanel>
                     </toolkit:AdaptiveGridView.Footer>
                 </controls:MyAdaptiveGridView>
+                </muxc:RefreshContainer>
 
                 <Button
                     Command="{x:Bind Path=RefreshCommand}"
@@ -148,6 +150,7 @@
         </DataTemplate>
         <DataTemplate x:Key="ChildTemplate" x:DataType="region:RegionDetailChildViewModel">
             <Grid>
+                <muxc:RefreshContainer controls:PullToRefresh.Command="{x:Bind Path=RefreshCommand}" controls:PullToRefresh.IsBusy="{x:Bind Loading, Mode=OneWay}">
                 <controls:MyAdaptiveGridView
                     Padding="12,8"
                     CanLoadMore="True"
@@ -208,14 +211,14 @@
                     </toolkit:AdaptiveGridView.ItemTemplate>
                     <toolkit:AdaptiveGridView.Footer>
                         <StackPanel>
-                            <HyperlinkButton
+                            <controls:AutoLoadMoreButton
                                 x:Name="btnLoadMore"
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=Loading, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </controls:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"
@@ -225,6 +228,7 @@
                         </StackPanel>
                     </toolkit:AdaptiveGridView.Footer>
                 </controls:MyAdaptiveGridView>
+                </muxc:RefreshContainer>
 
                 <Button
                     Command="{x:Bind Path=RefreshCommand}"
@@ -241,7 +245,7 @@
 
     </Page.Resources>
     <Grid>
-        <Pivot
+        <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True"
             x:Name="pivot"
             ItemTemplateSelector="{StaticResource tplSelect}"
             ItemsSource="{x:Bind Path=m_viewModel.Regions, Mode=OneWay}"

@@ -24,12 +24,18 @@ public abstract class BaseWebPlayer : Grid, IDisposable
 {
     private bool m_hasLoaded = false;
     private bool m_webViewLoaded = false;
+    private readonly SemaphoreSlim m_webViewInitializationLock = new SemaphoreSlim(1, 1);
+    private int m_mediaLoadVersion;
     // 播放器就绪(LOADED)之前收到的进度请求先暂存，就绪后立刻补上，
     // 否则恢复历史进度/切集续播的 seek 会被直接丢弃，导致从 0 秒开始播放。
     private double m_pendingSeekPosition = double.NaN;
     private Grid m_gridElement;
     private const string BaseUrl = "https://www.bilibili.com";
     private const string DevBaseUrl = "http://www.bilibili.com";
+    private const string TempHost = "temp.bililte.service";
+    private const string VideoHost = "videolibs.bililte.service";
+    private const string OldVideoHost = "oldvideolibs.bililte.service";
+    private string m_mappedTempFolderPath;
     private double m_rate = 1;
     private TaskCompletionSource<byte[]> m_captureTaskCompletionSource;
     private readonly SemaphoreSlim m_captureLock = new SemaphoreSlim(1, 1);
@@ -76,6 +82,29 @@ public abstract class BaseWebPlayer : Grid, IDisposable
 
     public event EventHandler<WebPlayerStatsUpdatedData> StatsUpdated;
 
+    private async Task EnsureWebView2Initialized()
+    {
+        await m_webViewInitializationLock.WaitAsync();
+        try
+        {
+            if (m_webViewLoaded && WebViewElement?.CoreWebView2 != null) return;
+            try { await InitWebView2(); }
+            catch
+            {
+                m_webViewLoaded = false;
+                var failedView = WebViewElement;
+                WebViewElement = null;
+                if (failedView != null)
+                {
+                    m_gridElement.Children.Remove(failedView);
+                    failedView.Close();
+                }
+                throw;
+            }
+        }
+        finally { m_webViewInitializationLock.Release(); }
+    }
+
     public event EventHandler<string> PlaybackFailed;
 
     /// <summary>
@@ -113,49 +142,25 @@ public abstract class BaseWebPlayer : Grid, IDisposable
     private async Task InitWebView2()
     {
         ApplyWebView2EnvironmentVariables();
-        WebViewElement = new WebView2();
+        var webView = new WebView2();
+        WebViewElement = webView;
         WebViewElement.Background = new SolidColorBrush(Colors.Transparent);
         // 由于加载白屏，需要设置WebViewElement高度为0，loaded事件后再恢复默认高度
         WebViewElement.Height = 0;
         ShowLoadingMask();
         m_gridElement.Children.Add(WebViewElement);
 
-        var tempFolder = ApplicationData.Current.TemporaryFolder;
-        var dataFolder = ApplicationData.Current.LocalFolder;
-        var installFolder = Windows.ApplicationModel.Package.Current.InstalledLocation;
-        var assetsFolder = await installFolder.GetFolderAsync("Assets");
-        var shakaAssetsFolder = await assetsFolder.GetFolderAsync("ShakaPlayer");
-        await WebViewElement.EnsureCoreWebView2Async();
-        // 挂载下载目录
-        if (m_localVideoLibsPath != null)
+        if (WebViewElement != webView) throw new OperationCanceledException("WebView2 初始化已取消");
+        await webView.EnsureCoreWebView2Async();
+        if (WebViewElement != webView) throw new OperationCanceledException("WebView2 初始化已取消");
+        if (webView.CoreWebView2 == null) throw new InvalidOperationException("WebView2 初始化未返回浏览器实例");
+        if (!SettingService.GetValue(SettingConstants.Player.WEB_PLAYER_ENABLE_DEV_MODE, false))
         {
-            _logger.Info($"挂载下载目录：{m_localVideoLibsPath},{m_localOldVideoLibsPath}");
-            try
-            {
-                WebViewElement.CoreWebView2.SetVirtualHostNameToFolderMapping("videolibs.bililte.service",
-                    m_localVideoLibsPath,
-                    CoreWebView2HostResourceAccessKind.Allow);
-                WebViewElement.CoreWebView2.SetVirtualHostNameToFolderMapping("oldvideolibs.bililte.service",
-                    m_localOldVideoLibsPath,
-                    CoreWebView2HostResourceAccessKind.Allow);
-            }
-            catch (Exception ex)
-            {
-                _logger.Error($"挂载下载目录失败", ex);
-                throw new Exception("挂载下载目录失败");
-            }
-        }
-
-        // 挂载临时目录
-        WebViewElement.CoreWebView2.SetVirtualHostNameToFolderMapping("temp.bililte.service", tempFolder.Path,
-            CoreWebView2HostResourceAccessKind.Allow);
-
-        if (!SettingService.GetValue(SettingConstants.Player.WEB_PLAYER_ENABLE_DEV_MODE,
-                false))
-        {
-            WebViewElement.CoreWebView2.SetVirtualHostNameToFolderMapping("www.bilibili.com",
-                shakaAssetsFolder.Path,
-                CoreWebView2HostResourceAccessKind.Allow);
+            // Serve the packaged page with the app's storage access. The WebView runtime cannot
+            // resolve every package or user-selected cache path from its own process.
+            var core = webView.CoreWebView2;
+            core.AddWebResourceRequestedFilter($"{BaseUrl}/index.html*", CoreWebView2WebResourceContext.Document);
+            core.WebResourceRequested += ServePackagedPlayerPage;
         }
 
         if (SettingService.GetValue(SettingConstants.Player.WEB_PLAYER_ENABLE_DEBUG_MODE,
@@ -165,8 +170,56 @@ public abstract class BaseWebPlayer : Grid, IDisposable
             WebViewElement.CoreWebView2.OpenDevToolsWindow();
         }
 
-        WebViewElement.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
+        // Identify the owned XAML control, rather than relying on COM wrapper reference equality.
+        webView.CoreWebView2.WebMessageReceived += (sender, args) => {
+            if (WebViewElement == webView) CoreWebView2_WebMessageReceived(sender, args);
+        };
+        webView.CoreWebView2.NavigationCompleted += (sender, args) => {
+            if (WebViewElement == webView) CoreWebView2_NavigationCompleted(sender, args);
+        };
         m_webViewLoaded = true;
+        _logger.Info($"WebPlayer.CoreReady: engine={Type}");
+    }
+
+    private async void ServePackagedPlayerPage(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs args)
+    {
+        if (!Uri.TryCreate(args.Request.Uri, UriKind.Absolute, out var uri) ||
+            uri.AbsolutePath != "/index.html" || uri.GetLeftPart(UriPartial.Authority) != BaseUrl) return;
+
+        var deferral = args.GetDeferral();
+        try
+        {
+            var file = await StorageFile.GetFileFromApplicationUriAsync(new Uri("ms-appx:///Assets/ShakaPlayer/index.html"));
+            var stream = await file.OpenReadAsync();
+            args.Response = sender.Environment.CreateWebResourceResponse(stream, 200, "OK",
+                "Content-Type: text/html; charset=utf-8\r\nReferrer-Policy: origin");
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("读取内置 WebPlayer 页面失败", ex);
+            args.Response = sender.Environment.CreateWebResourceResponse(null, 500, "Player page unavailable", "");
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
+    private async void CoreWebView2_NavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
+    {
+        var webView = WebViewElement;
+        _logger.Info($"WebPlayer.NavigationCompleted: engine={Type}, success={args.IsSuccess}, status={args.WebErrorStatus}");
+        if (!args.IsSuccess) return;
+        try
+        {
+            // Only log readiness and numeric media state; never log media URLs or signed query strings.
+            const string script = "JSON.stringify({ready:document.readyState,player:typeof window.resume,shaka:!!window.shaka,videos:Array.from(document.querySelectorAll('video')).map(v=>({ready:v.readyState,network:v.networkState,error:v.error?v.error.code:0,width:v.videoWidth,height:v.videoHeight,time:v.currentTime,paused:v.paused}))})";
+            _logger.Info("WebPlayer.PageState: " + await sender.ExecuteScriptAsync(script));
+            await Task.Delay(3000);
+            if (!m_hasLoaded && WebViewElement == webView)
+                _logger.Info("WebPlayer.PendingMediaState: " + await sender.ExecuteScriptAsync(script));
+        }
+        catch (Exception ex) { _logger.Debug("WebPlayer readiness probe failed: " + ex.GetType().Name); }
     }
 
     private void CoreWebView2_WebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
@@ -176,12 +229,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
         var @event = JsonConvert.DeserializeObject<BaseShakaPlayerEventMessage>(json);
         if (@event.Event == ShakaPlayerEventLists.POSITION_CHANGED)
         {
-            if (@event.Data is int or long)
-            {
-                PositionChanged?.Invoke(this, @event.Data.ToDouble());
-            }
-
-            PositionChanged?.Invoke(this, (double)@event.Data);
+            PositionChanged?.Invoke(this, Convert.ToDouble(@event.Data, System.Globalization.CultureInfo.InvariantCulture));
         }
         else if (@event.Event == ShakaPlayerEventLists.LOADED)
         {
@@ -194,6 +242,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
             // 若此时 m_hasLoaded 仍为 false，Seek 会被当成“未就绪”直接丢弃，
             // 播放器就只能从 0 秒开始播放。
             m_hasLoaded = true;
+            _logger.Info($"WebPlayer.MediaReady: engine={Type}, duration={data?.Duration}");
             ApplyPendingSeek();
             PlayerLoaded?.Invoke(this, data);
             SetSyncThreshold();
@@ -305,10 +354,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
 
     public async Task LoadLiveUrl(string videoUrl, string mode)
     {
-        if (!m_webViewLoaded)
-        {
-            await Task.Delay(100);
-        }
+        var loadVersion = Interlocked.Increment(ref m_mediaLoadVersion);
         var playData = new
         {
             video = new
@@ -322,7 +368,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
             }
         };
         var json = JsonConvert.SerializeObject(playData);
-        await LoadCore(json);
+        await LoadCore(json, loadVersion);
     }
 
     /// <summary>
@@ -331,12 +377,14 @@ public abstract class BaseWebPlayer : Grid, IDisposable
     /// </summary>
     public async Task<string> MapLocalUrl(string url, bool isLocal)
     {
-        if (string.IsNullOrWhiteSpace(url))
+        if (string.IsNullOrWhiteSpace(url) ||
+            (Uri.TryCreate(url, UriKind.Absolute, out var remoteUrl) &&
+             (remoteUrl.Scheme == Uri.UriSchemeHttp || remoteUrl.Scheme == Uri.UriSchemeHttps)))
         {
             return url;
         }
 
-        var tempFolder = ApplicationData.Current.TemporaryFolder;
+        var tempFolder = await CacheFolderService.GetTemporaryFolderAsync();
 
         if (isLocal)
         {
@@ -346,16 +394,16 @@ public abstract class BaseWebPlayer : Grid, IDisposable
             m_localOldVideoLibsPath = oldFolder.Path;
 
             return url
-                .Replace(folder.Path, "https://videolibs.bililte.service")
-                .Replace(oldFolder.Path, "https://oldvideolibs.bililte.service")
-                .Replace(tempFolder.Path, "https://temp.bililte.service")
+                .Replace(folder.Path, $"https://{VideoHost}")
+                .Replace(oldFolder.Path, $"https://{OldVideoHost}")
+                .Replace(tempFolder.Path, $"https://{TempHost}")
                 .Replace("\\", "/");
         }
 
         // 没有设置 isLocal，但地址指向临时目录时也需要做映射，保证 WebView 能访问临时文件
         if (url.Contains(tempFolder.Path))
         {
-            return url.Replace(tempFolder.Path, "https://temp.bililte.service").Replace("\\", "/");
+            return url.Replace(tempFolder.Path, $"https://{TempHost}").Replace("\\", "/");
         }
 
         return url;
@@ -367,10 +415,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
     public async Task LoadUrl(string videoUrl, string audioUrl, bool isLocal = false, bool audioOnly = false,
         string videoContentType = null, string audioContentType = null)
     {
-        if (!m_webViewLoaded)
-        {
-            await Task.Delay(100);
-        }
+        var loadVersion = Interlocked.Increment(ref m_mediaLoadVersion);
 
         m_audioOnly = audioOnly;
 
@@ -383,7 +428,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
         };
 
         var json = JsonConvert.SerializeObject(playData);
-        await LoadCore(json);
+        await LoadCore(json, loadVersion);
     }
 
     /// <summary>
@@ -408,10 +453,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
     public async Task LoadDashManifest(string mpdContent, string audioUrl = null, string audioContentType = null,
         bool isLocal = false, bool audioOnly = false)
     {
-        if (!m_webViewLoaded)
-        {
-            await Task.Delay(100);
-        }
+        var loadVersion = Interlocked.Increment(ref m_mediaLoadVersion);
 
         m_audioOnly = audioOnly;
 
@@ -427,7 +469,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
             dashManifest = mpdContent,
         };
         var json = JsonConvert.SerializeObject(playData);
-        await LoadCore(json);
+        await LoadCore(json, loadVersion);
     }
 
     /// <summary>
@@ -446,16 +488,31 @@ public abstract class BaseWebPlayer : Grid, IDisposable
         await WebViewElement.CoreWebView2.ExecuteScriptAsync(script);
     }
 
-    private async Task LoadCore(string playDataStr)
+    private async Task LoadCore(string playDataStr, int loadVersion)
     {
-        if (WebViewElement == null)
-            await InitWebView2();
+        var tempFolder = playDataStr.Contains(TempHost)
+            ? await CacheFolderService.GetTemporaryFolderAsync() : null;
+        if (loadVersion != Volatile.Read(ref m_mediaLoadVersion)) return;
+        await EnsureWebView2Initialized();
+        if (loadVersion != Volatile.Read(ref m_mediaLoadVersion)) return;
+
+        var core = WebViewElement.CoreWebView2;
+        if (tempFolder != null && m_mappedTempFolderPath != tempFolder.Path)
+        {
+            core.SetVirtualHostNameToFolderMapping(TempHost, tempFolder.Path, CoreWebView2HostResourceAccessKind.Allow);
+            m_mappedTempFolderPath = tempFolder.Path;
+        }
+        if (playDataStr.Contains($"https://{VideoHost}/") && !string.IsNullOrEmpty(m_localVideoLibsPath))
+            core.SetVirtualHostNameToFolderMapping(VideoHost, m_localVideoLibsPath, CoreWebView2HostResourceAccessKind.Allow);
+        if (playDataStr.Contains($"https://{OldVideoHost}/") && !string.IsNullOrEmpty(m_localOldVideoLibsPath))
+            core.SetVirtualHostNameToFolderMapping(OldVideoHost, m_localOldVideoLibsPath, CoreWebView2HostResourceAccessKind.Allow);
         // 每次加载都会导航到新页面，旧页面里的 window.seek/window.resume 等脚本接口随之失效。
         // 先复位就绪标记，让新页面就绪前到达的进度请求进入队列，而不是对尚未初始化的页面执行后丢失。
         m_hasLoaded = false;
         m_pendingSeekPosition = double.NaN;
         ShowLoadingMask();
         WebViewElement.Source = new Uri(GetPlayerUrl(playDataStr));
+        _logger.Info($"WebPlayer.Navigate: engine={Type}, generation={loadVersion}");
     }
 
     /// <summary>
@@ -551,7 +608,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
             return;
         }
 
-        var script = $"window.seek({position})";
+        var script = "window.seek(" + position.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + ")";
         try
         {
             await WebViewElement.CoreWebView2.ExecuteScriptAsync(script);
@@ -579,13 +636,14 @@ public abstract class BaseWebPlayer : Grid, IDisposable
     /// </summary>
     public void Stop()
     {
+        Interlocked.Increment(ref m_mediaLoadVersion);
         var webView = WebViewElement;
         WebViewElement = null;
+        m_webViewLoaded = false;
+        m_mappedTempFolderPath = null;
         // WebView 已销毁，脚本接口不再可用：复位就绪标记，避免后续 Seek/Resume 落到空引用上。
         m_hasLoaded = false;
         m_pendingSeekPosition = double.NaN;
-        // 新实例需要重新初始化，LoadUrl 里的"已初始化"短路判断必须失效
-        m_webViewLoaded = false;
 
         if (webView == null)
         {

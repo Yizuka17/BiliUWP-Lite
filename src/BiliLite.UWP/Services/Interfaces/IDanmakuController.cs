@@ -13,7 +13,14 @@ namespace BiliLite.Services.Interfaces
     {
         public DanmakuViewModel DanmakuViewModel { get; protected set; }
 
-        public long Position { get; private set; }
+        public double Position { get; private set; }
+
+        protected double PlaybackRate { get; private set; } = 1.0;
+
+        public virtual void SetPlaybackRate(double rate)
+        {
+            PlaybackRate = rate > 0 && !double.IsInfinity(rate) ? rate : 1.0;
+        }
 
         public IDanmakuController()
         {
@@ -90,6 +97,8 @@ namespace BiliLite.Services.Interfaces
         /// </summary>
         /// <param name="fontName"></param>
         public abstract void SetFont(string fontName);
+
+        public virtual void SetFontWeight(int weight) { SetBold(weight >= 600); }
 
         /// <summary>
         /// 设置弹幕字体缩放
@@ -205,7 +214,7 @@ namespace BiliLite.Services.Interfaces
         /// 更新时间
         /// </summary>
         /// <param name="position"></param>
-        public virtual void UpdateTime(long position)
+        public virtual void UpdateTime(double position)
         {
             Position = position;
         }

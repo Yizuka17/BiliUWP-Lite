@@ -15,6 +15,7 @@
     mc:Ignorable="d">
 
     <Grid>
+        <muxc:RefreshContainer controls:PullToRefresh.Command="{x:Bind Path=m_viewModel.RefreshCommand}" controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}">
         <controls:MyAdaptiveGridView
             x:Name="HotGridView"
             Padding="10,0"
@@ -146,14 +147,14 @@
 
             <controls:MyAdaptiveGridView.Footer>
                 <Grid>
-                    <HyperlinkButton
+                    <controls:AutoLoadMoreButton
                         x:Name="btnLoadMore"
                         HorizontalAlignment="Center"
                         Command="{x:Bind Path=m_viewModel.LoadMoreCommand}"
                         Foreground="Gray"
                         Visibility="{x:Bind Path=m_viewModel.Loading, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
                         <TextBlock>加载更多</TextBlock>
-                    </HyperlinkButton>
+                    </controls:AutoLoadMoreButton>
                     <muxc:ProgressRing
                         Width="50"
                         Height="50"
@@ -163,6 +164,7 @@
                 </Grid>
             </controls:MyAdaptiveGridView.Footer>
         </controls:MyAdaptiveGridView>
+        </muxc:RefreshContainer>
 
         <Button
             Command="{x:Bind Path=m_viewModel.RefreshCommand}"

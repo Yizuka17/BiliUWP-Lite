@@ -211,7 +211,7 @@
         </DataTemplate>
     </Page.Resources>
     <Grid>
-        <muxc:RefreshContainer RefreshRequested="RefreshContainer_RefreshRequested">
+        <muxc:RefreshContainer controls:PullToRefresh.Command="{x:Bind Path=m_viewModel.RefreshCommand}" controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}">
             <controls:MyAdaptiveGridView
                 x:Name="DynGridView"
                 Padding="12,0"
@@ -230,14 +230,14 @@
 
                 <toolkit:AdaptiveGridView.Footer>
                     <StackPanel>
-                        <HyperlinkButton
+                        <controls:AutoLoadMoreButton
                             x:Name="BtnLoadMore"
                             HorizontalAlignment="Center"
                             Command="{x:Bind Path=m_viewModel.LoadMoreCommand}"
                             Foreground="Gray"
                             Visibility="{x:Bind Path=m_viewModel.Loading, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
                             <TextBlock>加载更多</TextBlock>
-                        </HyperlinkButton>
+                        </controls:AutoLoadMoreButton>
                         <muxc:ProgressRing
                             Width="50"
                             Height="50"

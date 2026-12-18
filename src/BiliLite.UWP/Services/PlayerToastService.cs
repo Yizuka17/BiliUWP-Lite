@@ -60,8 +60,14 @@ namespace BiliLite.Services
             newToast.Show();
         }
 
-        public async void KeepClose(string key)
+        public void KeepClose(string key)
         {
+            if (m_showPlayerToastTimers.TryGetValue(key, out var timer))
+            {
+                timer.Stop();
+                timer.Dispose();
+                m_showPlayerToastTimers.Remove(key);
+            }
             if (!m_showPlayerToasts.TryGetValue(key, out var toast)) return;
             m_playerControl.PlayerToastContainer.Children.Remove(toast);
             m_showPlayerToasts.Remove(key);
@@ -77,13 +83,17 @@ namespace BiliLite.Services
         /// <param name="showSkipButton">是否显示「跳过」按钮</param>
         /// <param name="showCloseButton">是否显示「关闭」按钮（仅关闭当前这次提示）</param>
         public async void Show(string key, string msg, long showTime = 2000, PlayerSkipItem seg = null, bool showSkipButton = false,
-            bool showCloseButton = false)
+            bool showCloseButton = false, Action onSkip = null)
         {
             var safeShowTime = NormalizeShowTime(showTime);
             if (m_showPlayerToasts.TryGetValue(key, out var toast))
             {
                 toast.Text = msg;
                 toast.ShowCloseButton = showCloseButton;
+                toast.ShowSkipButton = showSkipButton;
+                toast.IconBrush = seg?.Brush;
+                toast.SkipAction = seg == null ? null : (Action)(() => { m_playerControl.SetPosition(seg.End); onSkip?.Invoke(); });
+                toast.RefreshBindings();
                 if (m_showPlayerToastTimers.TryGetValue(key, out var timer))
                 {
                     timer.Stop();
@@ -113,7 +123,8 @@ namespace BiliLite.Services
                 newToast.Width = 300;
                 if (showSkipButton) newToast.ShowSkipButton = true;
                 newToast.IconBrush = seg.Brush;
-                newToast.SkipButtonClick += (_, _) => m_playerControl.SetPosition(seg.End);
+                newToast.SkipAction = () => { m_playerControl.SetPosition(seg.End); onSkip?.Invoke(); };
+                newToast.SkipButtonClick += (_, _) => newToast.SkipAction?.Invoke();
             }
 
             Canvas.SetLeft(newToast, 0);
@@ -156,6 +167,8 @@ namespace BiliLite.Services
             await m_playerControl.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
                 timer.Stop();
+                timer.Dispose();
+                if (!m_showPlayerToasts.TryGetValue(key, out var current) || current != toast) return;
                 m_playerControl.PlayerToastContainer.Children.Remove(toast);
                 m_showPlayerToasts.Remove(key);
                 m_showPlayerToastTimers.Remove(key);

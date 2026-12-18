@@ -171,9 +171,9 @@
         </Grid>
 
         <Grid Grid.Row="1">
+            <muxc:RefreshContainer Grid.ColumnSpan="2" controls:PullToRefresh.Command="{x:Bind Path=m_viewModel.RefreshCommand}" controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}">
             <controls:MyAdaptiveGridView
                 x:Name="listView"
-                Grid.ColumnSpan="2"
                 AllowDrop="True"
                 CanDragItems="True"
                 CanReorderItems="True"
@@ -190,14 +190,14 @@
 
                 <controls:MyAdaptiveGridView.Footer>
                     <StackPanel>
-                        <HyperlinkButton
+                        <controls:AutoLoadMoreButton
                             x:Name="btnLoadMore"
                             HorizontalAlignment="Center"
                             Command="{x:Bind Path=m_viewModel.LoadMoreCommand}"
                             Foreground="Gray"
                             Visibility="{x:Bind Path=m_viewModel.ShowLoadMore, Mode=OneWay}">
                             <TextBlock>加载更多</TextBlock>
-                        </HyperlinkButton>
+                        </controls:AutoLoadMoreButton>
                         <muxc:ProgressRing
                             Width="50"
                             Height="50"
@@ -207,6 +207,7 @@
                     </StackPanel>
                 </controls:MyAdaptiveGridView.Footer>
             </controls:MyAdaptiveGridView>
+            </muxc:RefreshContainer>
             <TextBlock
                 Margin="444,0,0,0"
                 HorizontalAlignment="Left"

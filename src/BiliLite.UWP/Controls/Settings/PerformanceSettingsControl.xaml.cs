@@ -20,12 +20,32 @@ namespace BiliLite.Controls.Settings
             {
                 InitializeComponent();
                 LoadPerformance();
+                Loaded += async (_, _) => CachePathText.Text = (await CacheFolderService.GetRootAsync()).Path;
             }
             catch (Exception ex)
             {
                 _logger.Warn("性能设置加载失败", ex);
             }
         }
+
+        private async void ChooseCacheFolder(object sender, RoutedEventArgs e)
+        {
+            try {
+                var picker = new Windows.Storage.Pickers.FolderPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder };
+                picker.FileTypeFilter.Add("*");
+                var folder = await picker.PickSingleFolderAsync();
+                if (folder == null) return;
+                await CacheFolderService.SelectAsync(folder);
+                CachePathText.Text = (await CacheFolderService.GetRootAsync()).Path;
+            }
+            catch (Exception ex) { NotificationShowExtensions.ShowMessageToast("无法设置缓存位置：" + ex.Message); }
+        }
+        private async void ResetCacheFolder(object sender, RoutedEventArgs e)
+        {
+            await CacheFolderService.ResetAsync();
+            CachePathText.Text = (await CacheFolderService.GetRootAsync()).Path;
+        }
+        private async void OpenCacheFolder(object sender, RoutedEventArgs e) => await Windows.System.Launcher.LaunchFolderAsync(await CacheFolderService.GetRootAsync());
 
         private void LoadPerformance()
         {

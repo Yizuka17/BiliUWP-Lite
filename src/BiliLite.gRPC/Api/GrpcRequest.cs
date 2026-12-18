@@ -51,12 +51,8 @@ namespace BiliLite.gRPC.Api
                 //httpClient.DefaultRequestVersion = new Version(1, 1);
 
                 var messageBytes = message.ToByteArray();
-                //校验用?第五位为数组长度
-                var stateBytes = new byte[] { 0, 0, 0, 0, (byte)messageBytes.Length };
-                //合并两个字节数组
-                byte[] bodyBytes = new byte[5 + messageBytes.Length];
-                stateBytes.CopyTo(bodyBytes, 0);
-                messageBytes.CopyTo(bodyBytes, 5);
+                // Pagination offsets can make a protobuf request exceed 255 bytes.
+                byte[] bodyBytes = GrpcMessageFrame.Encode(messageBytes);
 
                 ByteArrayContent byteArrayContent = new ByteArrayContent(bodyBytes);
                 byteArrayContent.Headers.ContentType = new MediaTypeHeaderValue("application/grpc");
@@ -86,7 +82,7 @@ namespace BiliLite.gRPC.Api
                     grpcResult.code = 0;
                     grpcResult.status = true;
                     grpcResult.message = "请求成功";
-                    grpcResult.results = data.Skip(5).ToArray();
+                    grpcResult.results = GrpcMessageFrame.Decode(data);
                 }
                 else
                 {

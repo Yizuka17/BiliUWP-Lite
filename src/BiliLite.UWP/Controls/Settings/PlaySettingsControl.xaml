@@ -21,6 +21,25 @@
             </TransitionCollection>
         </StackPanel.ChildrenTransitions>
 
+        <controls:SettingsCard x:Name="SCDefaultQuality" Header="默认画质" Description="优先使用所选画质；不可用时选择可播放的较低画质">
+            <ComboBox x:Name="cbDefaultQuality" MinWidth="200" DisplayMemberPath="Value" SelectedValuePath="Key" />
+        </controls:SettingsCard>
+        <controls:SettingsCard x:Name="SCDefaultSoundQuality" Header="默认音质" Description="所选音质不可用时自动使用可用音轨">
+            <ComboBox x:Name="cbDefaultSoundQuality" MinWidth="200" DisplayMemberPath="Value" SelectedValuePath="Key" />
+        </controls:SettingsCard>
+        <controls:SettingsCard x:Name="SCAutoNextVideo" Header="自动播放下一条视频" Description="当前视频播放完毕后，继续播放列表或推荐的下一条视频">
+            <ToggleSwitch x:Name="swAutoNextVideo" Style="{StaticResource DefaultToggleSwitchStyle}" />
+        </controls:SettingsCard>
+        <controls:SettingsCard x:Name="SCPauseInactiveTab" Header="离开视频标签页时自动暂停" Description="默认开启；切换到其他标签页时暂停视频，返回后可手动继续播放">
+            <ToggleSwitch x:Name="swPauseInactiveTab" Style="{StaticResource DefaultToggleSwitchStyle}" />
+        </controls:SettingsCard>
+        <controls:SettingsCard x:Name="SCCodecPriority" Header="视频编码回退顺序" Description="按所选顺序尝试编码；选择“跟随优先视频编码”时沿用下方设置。播放器自动回落控制播放引擎的切换">
+            <ComboBox x:Name="cbCodecPriority" MinWidth="200" />
+        </controls:SettingsCard>
+        <controls:SettingsCard Header="编码自动回退" Description="当前编码在播放器重试后仍无法解码时，按回退顺序尝试其他编码；每种编码只尝试一次">
+            <ToggleSwitch x:Name="swCodecAutoFallback" Style="{StaticResource DefaultToggleSwitchStyle}" />
+        </controls:SettingsCard>
+
         <controls:SettingsCard Header="优先视频编码">
             <controls:SettingsCard.Description>
                 <StackPanel>
@@ -252,10 +271,7 @@
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
 
-        <controls:SettingsExpander x:Name="SEPlayerAuto" Header="自动化">
-            <controls:SettingsExpander.HeaderIcon>
-                <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE811;" />
-            </controls:SettingsExpander.HeaderIcon>
+        <controls:SettingsExpander x:Name="SESponsorBlock" Header="空降助手" Description="分类跳过策略、进度条颜色、服务器与统计；对新打开的视频生效">
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard
                     x:Name="SpBlockCard"
@@ -264,34 +280,26 @@
                     <controls:SettingsCard.HeaderIcon>
                         <font:FontAwesome Icon="Solid_ShieldAlt" />
                     </controls:SettingsCard.HeaderIcon>
-                    <StackPanel Orientation="Horizontal">
-                        <AutoSuggestBox
-                            x:Name="SpBlockApiTextBox"
-                            Margin="0,8"
-                            HorizontalAlignment="Left"
-                            PlaceholderText="https://example.com/api"
-                            QueryIcon="Accept" />
-                        <ToggleSwitch
-                            x:Name="swSponsorBlock"
-                            Margin="0,-5,-88,-5"
-                            Style="{StaticResource DefaultToggleSwitchStyle}" />
-                    </StackPanel>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <AutoSuggestBox x:Name="SpBlockApiTextBox" MinWidth="200" MaxWidth="440" HorizontalAlignment="Stretch" PlaceholderText="https://www.bsbsb.top/api" QueryIcon="Accept" />
+                        <ToggleSwitch x:Name="swSponsorBlock" Grid.Column="1" Margin="0" VerticalAlignment="Center" OnContent="开" OffContent="关" />
+                    </Grid>
                 </controls:SettingsCard>
+                <controls:SettingsCard ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                    <StackPanel x:Name="SponsorDetailOptions" Spacing="12" />
+                </controls:SettingsCard>
+            </controls:SettingsExpander.Items>
+        </controls:SettingsExpander>
 
-                <controls:SettingsCard
-                    x:Name="SpBlockCard2"
-                    Description="播放不受欢迎片段提示是否跳过，启用空降助手时生效"
-                    Header="空降助手(手动)">
-                    <controls:SettingsCard.HeaderIcon>
-                        <font:FontAwesome Icon="Solid_ShieldAlt" />
-                    </controls:SettingsCard.HeaderIcon>
-                    <StackPanel Orientation="Horizontal">
-                        <ToggleSwitch
-                            x:Name="swSponsorBlockTips"
-                            Margin="0,-5,-88,-5"
-                            Style="{StaticResource DefaultToggleSwitchStyle}" />
-                    </StackPanel>
-                </controls:SettingsCard>
+        <controls:SettingsExpander x:Name="SEPlayerAuto" Header="自动化">
+            <controls:SettingsExpander.HeaderIcon>
+                <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE811;" />
+            </controls:SettingsExpander.HeaderIcon>
+            <controls:SettingsExpander.Items>
+
+
+
 
                 <controls:SettingsCard Description="播放完成自动切换下一P" Header="连续播放分P视频">
                     <controls:SettingsCard.HeaderIcon>
@@ -529,20 +537,8 @@
             Header="字幕"
             HeaderIcon="ClosedCaption">
             <controls:SettingsExpander.Items>
-                <controls:SettingsCard Header="自动打开 AI 字幕">
-                    <controls:SettingsCard.HeaderIcon>
-                        <font:FontAwesome Icon="Solid_Robot" />
-                    </controls:SettingsCard.HeaderIcon>
-                    <controls:SettingsCard.Description>
-                        <StackPanel>
-                            <TextBlock>部分自动生成的 AI 字幕会与视频自带字幕冲突</TextBlock>
-                            <TextBlock Margin="0,0,0,0">建议关闭，有需要时再手动打开字幕</TextBlock>
-                        </StackPanel>
-                    </controls:SettingsCard.Description>
-                    <ToggleSwitch
-                        x:Name="swPlayerSettingAutoOpenAISubtitle"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                <controls:SettingsCard x:Name="SCSubtitlePreference" Header="字幕选择优先性" Description="手动选择字幕源仅对当前视频生效">
+                    <ComboBox x:Name="cbSubtitlePreference" MinWidth="260" MaxWidth="440" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="繁体字幕转简体" Header="繁体字幕转简体">
@@ -593,6 +589,13 @@
                     <ComboBoxItem Content="组合框" />
                 </ComboBox.Items>
             </ComboBox>
+        </controls:SettingsCard>
+
+        <controls:SettingsCard Description="播放器中间三分之一区域上滑进入全屏、下滑退出；两侧仍调节亮度和音量" Header="中间滑动进入/退出全屏">
+            <ToggleSwitch x:Name="SwCenterSwipeFullScreen" MinWidth="0" OnContent="开" OffContent="关" />
+        </controls:SettingsCard>
+        <controls:SettingsCard Description="开启后中间下滑进入全屏、上滑退出" Header="全屏手势反向">
+            <ToggleSwitch x:Name="SwFullScreenGestureReverse" MinWidth="0" OnContent="开" OffContent="关" />
         </controls:SettingsCard>
 
         <controls:SettingsCard Description="默认双击暂停" Header="双击播放器全屏">

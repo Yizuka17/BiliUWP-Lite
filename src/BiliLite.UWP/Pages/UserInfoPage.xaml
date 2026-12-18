@@ -1,7 +1,8 @@
-﻿<local:BasePage
+<local:BasePage
     x:Class="BiliLite.Pages.UserInfoPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:incremental="using:BiliLite.Controls"
     xmlns:control="using:BiliLite.Controls"
     xmlns:core="using:Microsoft.Xaml.Interactions.Core"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -102,7 +103,7 @@
                             <Rectangle Fill="White" />
                         </toolkit:DropShadowPanel>
                         <Grid Background="{ThemeResource SystemControlChromeMediumLowAcrylicElementMediumBrush}">
-                            <Pivot x:Name="pivotRight" SelectionChanged="pivotRight_SelectionChanged">
+                            <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivotRight" SelectionChanged="pivotRight_SelectionChanged">
                                 <PivotItem>
                                     <PivotItem.Header>
                                         <TextBlock FontSize="15">
@@ -133,7 +134,7 @@
                             <Setter Property="Margin" Value="0,15,0,0" />
                         </Style>
                     </Grid.Resources>
-                    <Pivot
+                    <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True"
                         x:Name="pivot"
                         Margin="{x:Bind m_viewModel.PivotMargin, Mode=OneWay}"
                         SelectionChanged="pivot_SelectionChanged">
@@ -201,8 +202,8 @@
                                         全部播放
                                     </Button>
                                 </Grid>
+                                <muxc:RefreshContainer Grid.Row="1" incremental:PullToRefresh.Command="{x:Bind Path=m_userSubmitVideoViewModel.RefreshSubmitVideoCommand}" incremental:PullToRefresh.IsBusy="{x:Bind m_userSubmitVideoViewModel.LoadingSubmitVideo, Mode=OneWay}">
                                 <control:MyAdaptiveGridView
-                                    Grid.Row="1"
                                     Padding="10,5"
                                     CanLoadMore="{x:Bind Path=m_userSubmitVideoViewModel.SubmitVideoCanLoadMore, Mode=OneWay}"
                                     DesiredWidth="550"
@@ -281,14 +282,14 @@
                                     </toolkit:AdaptiveGridView.ItemTemplate>
                                     <toolkit:AdaptiveGridView.Footer>
                                         <StackPanel>
-                                            <HyperlinkButton
+                                            <incremental:AutoLoadMoreButton
                                                 x:Name="btnLoadMore"
                                                 HorizontalAlignment="Center"
                                                 Command="{x:Bind Path=m_userSubmitVideoViewModel.LoadMoreSubmitVideoCommand}"
                                                 Foreground="Gray"
                                                 Visibility="{x:Bind Path=m_userSubmitVideoViewModel.SubmitVideoCanLoadMore, Mode=OneWay}">
                                                 <TextBlock>加载更多</TextBlock>
-                                            </HyperlinkButton>
+                                            </incremental:AutoLoadMoreButton>
                                             <muxc:ProgressRing
                                                 Width="50"
                                                 Height="50"
@@ -298,6 +299,7 @@
                                         </StackPanel>
                                     </toolkit:AdaptiveGridView.Footer>
                                 </control:MyAdaptiveGridView>
+                                </muxc:RefreshContainer>
                                 <TextBlock
                                     Grid.Row="1"
                                     HorizontalAlignment="Center"
@@ -331,6 +333,7 @@
                                         Text="{x:Bind Path=m_viewModel.Stat.Article, Mode=OneWay}" /></TextBlock>
                             </PivotItem.Header>
                             <Grid>
+                                <muxc:RefreshContainer incremental:PullToRefresh.Command="{x:Bind Path=userSubmitArticleVM.RefreshSubmitArticleCommand}" incremental:PullToRefresh.IsBusy="{x:Bind userSubmitArticleVM.LoadingSubmitArticle, Mode=OneWay}">
                                 <control:MyAdaptiveGridView
                                     Padding="10,5"
                                     CanLoadMore="{x:Bind Path=userSubmitArticleVM.SubmitArticleCanLoadMore, Mode=OneWay}"
@@ -421,13 +424,13 @@
                                     </toolkit:AdaptiveGridView.ItemTemplate>
                                     <toolkit:AdaptiveGridView.Footer>
                                         <StackPanel>
-                                            <HyperlinkButton
+                                            <incremental:AutoLoadMoreButton
                                                 HorizontalAlignment="Center"
                                                 Command="{x:Bind Path=userSubmitArticleVM.LoadMoreSubmitArticleCommand}"
                                                 Foreground="Gray"
                                                 Visibility="{x:Bind Path=userSubmitArticleVM.SubmitArticleCanLoadMore, Mode=OneWay}">
                                                 <TextBlock>加载更多</TextBlock>
-                                            </HyperlinkButton>
+                                            </incremental:AutoLoadMoreButton>
                                             <muxc:ProgressRing
                                                 Width="50"
                                                 Height="50"
@@ -437,6 +440,7 @@
                                         </StackPanel>
                                     </toolkit:AdaptiveGridView.Footer>
                                 </control:MyAdaptiveGridView>
+                                </muxc:RefreshContainer>
                                 <TextBlock
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
@@ -457,6 +461,7 @@
                                         Text="{x:Bind Path=m_viewModel.Stat.Collection, Mode=OneWay}" /></TextBlock>
                             </PivotItem.Header>
                             <Grid>
+                                <muxc:RefreshContainer incremental:PullToRefresh.Command="{x:Bind Path=m_userSubmitCollectionViewModel.RefreshSubmitCollectionCommand}" incremental:PullToRefresh.IsBusy="{x:Bind m_userSubmitCollectionViewModel.LoadingSubmitCollection, Mode=OneWay}">
                                 <control:MyAdaptiveGridView
                                     Padding="10,5"
                                     CanLoadMore="{x:Bind Path=m_userSubmitCollectionViewModel.SubmitCollectionCanLoadMore, Mode=OneWay}"
@@ -547,13 +552,13 @@
                                     </toolkit:AdaptiveGridView.ItemTemplate>
                                     <toolkit:AdaptiveGridView.Footer>
                                         <StackPanel>
-                                            <HyperlinkButton
+                                            <incremental:AutoLoadMoreButton
                                                 HorizontalAlignment="Center"
                                                 Command="{x:Bind Path=m_userSubmitCollectionViewModel.LoadMoreSubmitCollectionCommand}"
                                                 Foreground="Gray"
                                                 Visibility="{x:Bind Path=m_userSubmitCollectionViewModel.SubmitCollectionCanLoadMore, Mode=OneWay}">
                                                 <TextBlock>加载更多</TextBlock>
-                                            </HyperlinkButton>
+                                            </incremental:AutoLoadMoreButton>
                                             <muxc:ProgressRing
                                                 Width="50"
                                                 Height="50"
@@ -563,6 +568,7 @@
                                         </StackPanel>
                                     </toolkit:AdaptiveGridView.Footer>
                                 </control:MyAdaptiveGridView>
+                                </muxc:RefreshContainer>
                                 <TextBlock
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
@@ -584,6 +590,7 @@
                                         Text="{x:Bind Path=m_viewModel.Stat.Favourite, Mode=OneWay}" /></TextBlock>
                             </PivotItem.Header>
                             <Grid>
+                                <muxc:RefreshContainer incremental:PullToRefresh.Command="{x:Bind Path=userFavlistVM.RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind userFavlistVM.Loading, Mode=OneWay}">
                                 <toolkit:AdaptiveGridView
                                     Padding="10,5"
                                     DesiredWidth="300"
@@ -613,6 +620,7 @@
                                         </DataTemplate>
                                     </toolkit:AdaptiveGridView.ItemTemplate>
                                 </toolkit:AdaptiveGridView>
+                                </muxc:RefreshContainer>
                                 <TextBlock
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
@@ -665,8 +673,8 @@
                                         QuerySubmitted="searchFollow_QuerySubmitted"
                                         Text="{x:Bind Path=followVM.Keyword, Mode=TwoWay}" />
                                 </Grid>
+                                <muxc:RefreshContainer Grid.Row="1" incremental:PullToRefresh.Command="{x:Bind Path=followVM.RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind followVM.Loading, Mode=OneWay}">
                                 <control:MyAdaptiveGridView
-                                    Grid.Row="1"
                                     Padding="10,5"
                                     CanLoadMore="{x:Bind Path=followVM.CanLoadMore, Mode=OneWay}"
                                     DesiredWidth="550"
@@ -681,13 +689,13 @@
 
                                     <toolkit:AdaptiveGridView.Footer>
                                         <StackPanel>
-                                            <HyperlinkButton
+                                            <incremental:AutoLoadMoreButton
                                                 HorizontalAlignment="Center"
                                                 Command="{x:Bind Path=followVM.LoadMoreCommand}"
                                                 Foreground="Gray"
                                                 Visibility="{x:Bind Path=followVM.CanLoadMore, Mode=OneWay}">
                                                 <TextBlock>加载更多</TextBlock>
-                                            </HyperlinkButton>
+                                            </incremental:AutoLoadMoreButton>
                                             <muxc:ProgressRing
                                                 Width="50"
                                                 Height="50"
@@ -697,6 +705,7 @@
                                         </StackPanel>
                                     </toolkit:AdaptiveGridView.Footer>
                                 </control:MyAdaptiveGridView>
+                                </muxc:RefreshContainer>
                                 <TextBlock
                                     Grid.Row="1"
                                     HorizontalAlignment="Center"
@@ -721,6 +730,7 @@
                                         Text="{x:Bind Path=m_viewModel.Stat.Fans, Mode=OneWay}" /></TextBlock>
                             </PivotItem.Header>
                             <Grid>
+                                <muxc:RefreshContainer incremental:PullToRefresh.Command="{x:Bind Path=fansVM.RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind fansVM.Loading, Mode=OneWay}">
                                 <control:MyAdaptiveGridView
                                     Padding="10,5"
                                     CanLoadMore="{x:Bind Path=fansVM.CanLoadMore, Mode=OneWay}"
@@ -735,13 +745,13 @@
                                     StretchContentForSingleRow="False">
                                     <toolkit:AdaptiveGridView.Footer>
                                         <StackPanel>
-                                            <HyperlinkButton
+                                            <incremental:AutoLoadMoreButton
                                                 HorizontalAlignment="Center"
                                                 Command="{x:Bind Path=fansVM.LoadMoreCommand}"
                                                 Foreground="Gray"
                                                 Visibility="{x:Bind Path=fansVM.CanLoadMore, Mode=OneWay}">
                                                 <TextBlock>加载更多</TextBlock>
-                                            </HyperlinkButton>
+                                            </incremental:AutoLoadMoreButton>
                                             <muxc:ProgressRing
                                                 Width="50"
                                                 Height="50"
@@ -751,6 +761,7 @@
                                         </StackPanel>
                                     </toolkit:AdaptiveGridView.Footer>
                                 </control:MyAdaptiveGridView>
+                                </muxc:RefreshContainer>
                                 <TextBlock
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
@@ -831,13 +842,13 @@
                                                         <StackPanel Orientation="Horizontal">
                                                             <TextBlock
                                                                 VerticalAlignment="Center"
-                                                                FontWeight="Bold"
+                                                                FontWeight="{ThemeResource UiFontWeightBold}"
                                                                 Foreground="{ThemeResource SystemAccentColor}"
                                                                 Text="{x:Bind Path=m_viewModel.UserSpaceInfo.Name, Mode=OneWay}"
                                                                 Visibility="{x:Bind Path=m_viewModel.UserSpaceInfo.Vip.Status, Mode=OneWay, Converter={StaticResource DisplayConvert}, ConverterParameter=1}" />
                                                             <TextBlock
                                                                 VerticalAlignment="Center"
-                                                                FontWeight="Bold"
+                                                                FontWeight="{ThemeResource UiFontWeightBold}"
                                                                 Text="{x:Bind Path=m_viewModel.UserSpaceInfo.Name, Mode=OneWay}"
                                                                 Visibility="{x:Bind Path=m_viewModel.UserSpaceInfo.Vip.Status, Mode=OneWay, Converter={StaticResource DisplayConvert}, ConverterParameter=0}" />
                                                             <Border

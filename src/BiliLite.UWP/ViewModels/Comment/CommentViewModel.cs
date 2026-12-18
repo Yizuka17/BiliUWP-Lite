@@ -20,6 +20,9 @@ namespace BiliLite.ViewModels.Comment
     {
         private readonly int m_commentShrinkLength;
         private readonly bool m_enableCommentShrink;
+        private string m_cachedMessage;
+        private bool m_cachedNeedsExpand;
+        private string m_cachedShortMessage;
 
         public CommentViewModel()
         {
@@ -38,6 +41,11 @@ namespace BiliLite.ViewModels.Comment
         [DependsOn(nameof(Action))]
         public Brush LikeColor => Action == 0 ? new SolidColorBrush(Colors.Gray) :
             new SolidColorBrush((Color)App.ServiceProvider.GetRequiredService<ThemeService>().AccentThemeResource["SystemAccentColor"]);
+
+        public bool ShowReplyPrevious { get; set; }
+        public bool IsLocatedReply { get; set; }
+        [DependsOn(nameof(IsLocatedReply))]
+        public Brush ReplyHighlight => new SolidColorBrush(IsLocatedReply ? Color.FromArgb(48, 0, 120, 215) : Colors.Transparent);
 
         public long RpId { get; set; }
 
@@ -107,7 +115,6 @@ namespace BiliLite.ViewModels.Comment
             get
             {
                 var dtStart = new DateTime(1970, 1, 1);
-                var lTime = long.Parse(Ctime + "0000000");
                 //long lTime = long.Parse(textBox1.Text);
                 var toNow = TimeSpan.FromSeconds(Ctime);
                 var dt = dtStart.Add(toNow).ToLocalTime();
@@ -157,13 +164,16 @@ namespace BiliLite.ViewModels.Comment
 
         public List<HotReply> HotReplies { get; set; }
 
-        [DependsOn(nameof(ShowReplies))]
+        public bool IsThreadRoot { get; set; }
+        public bool ReplyLoadFailed { get; set; }
+
+        [DependsOn(nameof(ShowReplies), nameof(IsThreadRoot), nameof(HotReplies))]
         public bool ShowHotReplies
         {
             get
             {
                 if (!SettingService.GetValue(SettingConstants.UI.SHOW_HOT_REPLIES, SettingConstants.UI.DEFAULT_SHOW_HOT_REPLIES)) return false;
-                return !ShowReplies;
+                return !ShowReplies && !IsThreadRoot && HotReplies?.Count > 0;
             }
         }
 
@@ -208,17 +218,30 @@ namespace BiliLite.ViewModels.Comment
 
         public bool ShowPics => Content.Pictures.Count > 0;
 
-        public bool IsContentNeedExpand => m_enableCommentShrink && Content.Message.CalculateCommentTextLength() > m_commentShrinkLength;
+        public bool IsContentNeedExpand
+        {
+            get
+            {
+                var message = Content?.Message ?? "";
+                if (message != m_cachedMessage)
+                {
+                    m_cachedMessage = message;
+                    m_cachedNeedsExpand = m_enableCommentShrink && message.CalculateCommentTextLength() > m_commentShrinkLength;
+                    m_cachedShortMessage = null;
+                }
+                return m_cachedNeedsExpand;
+            }
+        }
 
         [DependsOn(nameof(IsExpanded))]
         public RichTextBlock CommentText
         {
             get
             {
-                if (!IsContentNeedExpand || IsContentNeedExpand && IsExpanded)
+                if (!IsContentNeedExpand || IsExpanded)
                     return Content.Text;
-                return $"{Content.Message.SubstringCommentText(m_commentShrinkLength)}...".ToRichTextBlock(
-                    Content.Emote, enableVideoSeekTime: true);
+                m_cachedShortMessage ??= $"{Content.Message.SubstringCommentText(m_commentShrinkLength)}...";
+                return m_cachedShortMessage.ToRichTextBlock(Content.Emote, enableVideoSeekTime: true);
             }
         }
 

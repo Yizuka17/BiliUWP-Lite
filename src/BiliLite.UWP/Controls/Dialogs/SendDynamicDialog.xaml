@@ -1,4 +1,4 @@
-﻿<ContentDialog
+<ContentDialog
     x:Class="BiliLite.Controls.Dialogs.SendDynamicDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -17,7 +17,7 @@
     <ContentDialog.Resources>
         <Flyout x:Key="FaceFlyout" x:Name="FaceFlyout">
             <Grid Width="320">
-                <Pivot x:Name="pivot_face" ItemsSource="{x:Bind Path=emoteVM.Packages, Mode=OneWay}">
+                <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivot_face" ItemsSource="{x:Bind Path=emoteVM.Packages, Mode=OneWay}">
                     <Pivot.HeaderTemplate>
                         <DataTemplate x:DataType="viewModels:EmotePackageModel">
                             <TextBlock FontSize="18" Text="{x:Bind text}" />
@@ -83,14 +83,14 @@
                     SelectionMode="None">
                     <ListView.Footer>
                         <Grid>
-                            <HyperlinkButton
+                            <local:AutoLoadMoreButton
                                 x:Name="btnLoadMore"
                                 HorizontalAlignment="Center"
                                 Command="{x:Bind Path=atVM.LoadMoreCommand}"
                                 Foreground="Gray"
                                 Visibility="{x:Bind Path=atVM.Loading, Mode=OneWay, Converter={StaticResource DisplayConvert}}">
                                 <TextBlock>加载更多</TextBlock>
-                            </HyperlinkButton>
+                            </local:AutoLoadMoreButton>
                             <muxc:ProgressRing
                                 Width="50"
                                 Height="50"

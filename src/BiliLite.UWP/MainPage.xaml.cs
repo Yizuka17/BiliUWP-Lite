@@ -1,4 +1,4 @@
-﻿using BiliLite.Controls;
+using BiliLite.Controls;
 using BiliLite.Extensions;
 using BiliLite.Extensions.Notifications;
 using BiliLite.Models.Common;
@@ -164,24 +164,44 @@ namespace BiliLite
 
         private async void NavigationHelper_NavigateToPageEvent(object sender, NavigationInfo e)
         {
-            int lastItemIndex = tabView.SelectedIndex;
-
-            var item = new CustomTabViewItem()
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            var item = new CustomTabViewItem
             {
                 Header = e.title,
-                IconSource = new Microsoft.UI.Xaml.Controls.SymbolIconSource() { Symbol = e.icon }
+                IconSource = new Microsoft.UI.Xaml.Controls.SymbolIconSource { Symbol = e.icon }
             };
             var frame = new MyFrame();
-            //注册鼠标点击事件
             frame.PointerPressed += Content_PointerPressed;
-            frame.Navigate(e.page, e.parameters);
-            item.Content = frame;
             var pageSaveService = App.ServiceProvider.GetRequiredService<PageSaveService>();
-            frame.PageId = await pageSaveService.AddPage(e.title, e.page, e.parameters, e.icon);
-            tabView.TabItems.Insert(lastItemIndex + 1, item);
-            if (!e.dontGoTo)
-                tabView.SelectedItem = item;
-            item.UpdateLayout();
+            frame.PageId = pageSaveService.AddPage(e.title, e.page, e.parameters, e.icon);
+            item.Content = frame;
+            tabView.TabItems.Insert(tabView.SelectedIndex + 1, item);
+            if (!e.dontGoTo) tabView.SelectedItem = item;
+
+            // Let the tab strip present before constructing the destination page.
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
+            {
+                if (!tabView.TabItems.Contains(item)) return;
+                var load = System.Diagnostics.Stopwatch.StartNew();
+                frame.Navigate(e.page, e.parameters);
+                _logger.Trace($"页面导航 {e.page.Name}: 构建 {load.ElapsedMilliseconds}ms, 总计 {started.ElapsedMilliseconds}ms");
+                if (frame.Content is FrameworkElement content)
+                {
+                    if (content.IsLoaded) _logger.Trace($"页面加载 {e.page.Name}: {started.ElapsedMilliseconds}ms");
+                    else
+                    {
+                        RoutedEventHandler loaded = null;
+                        loaded = (_, _) =>
+                        {
+                            content.Loaded -= loaded;
+                            _logger.Trace($"页面加载 {e.page.Name}: {started.ElapsedMilliseconds}ms");
+                        };
+                        content.Loaded += loaded;
+                    }
+                }
+                if (frame.Content is PlayPage page)
+                    page.Player?.SetTabActive(tabView.SelectedItem == item);
+            });
         }
 
         private void Content_PointerPressed(object sender, PointerRoutedEventArgs e)
@@ -269,25 +289,13 @@ namespace BiliLite
         private async Task ClosePage(TabViewItem tabItem)
         {
             _logger.Trace($"ClosePage: 移除标签 {tabItem?.Header}");
+            if (tabItem?.Content is not MyFrame frame || !tabView.TabItems.Contains(tabItem)) return;
             tabView.TabItems.Remove(tabItem);
-            var frame = tabItem.Content as MyFrame;
-            if (frame.Content is Page { Content: Grid grid })
-            {
-                grid.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-                {
-                    grid.Children.Clear();
-                });
-            }
-
+            frame.Close();
+            frame.PointerPressed -= Content_PointerPressed;
+            tabItem.Content = null;
             var pageSaveService = App.ServiceProvider.GetRequiredService<PageSaveService>();
             await pageSaveService.RemovePage(frame.PageId);
-
-            frame.Close();
-            //frame.Navigate(typeof(BlankPage));
-            // frame.BackStack.Clear();
-            tabItem.Content = null;
-            GC.Collect();
-            _logger.Trace("ClosePage: 已释放资源并触发 GC");
         }
         private void tabView_Loaded(object sender, RoutedEventArgs e)
         {
@@ -299,6 +307,7 @@ namespace BiliLite
             frame.Navigate(typeof(HomePage));
 
             (tabView.TabItems[0] as TabViewItem).Content = frame;
+            _ = FontCatalog.LoadSystemFontsAsync();
         }
         private async void MessageCenter_ViewImageEvent(object sender, ImageViewerParameter e)
         {
@@ -414,6 +423,16 @@ namespace BiliLite
 
         private void TabView_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            foreach (var tab in e.RemovedItems.OfType<TabViewItem>())
+            {
+                if (tab.Content is Frame frame && frame.Content is PlayPage page)
+                    page.Player?.SetTabActive(false);
+            }
+            foreach (var tab in e.AddedItems.OfType<TabViewItem>())
+            {
+                if (tab.Content is Frame frame && frame.Content is PlayPage page)
+                    page.Player?.SetTabActive(true);
+            }
             if (gridViewer.Visibility == Visibility.Visible)
             {
                 imgViewer_CloseEvent(this, null);

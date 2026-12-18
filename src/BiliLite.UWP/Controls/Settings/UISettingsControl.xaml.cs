@@ -1,4 +1,9 @@
 using BiliLite.Extensions.Notifications;
+using System;
+using System.Collections.Generic;
+using Microsoft.Graphics.Canvas.Text;
+using Windows.Storage;
+using Windows.Storage.Pickers;
 using BiliLite.Models.Common;
 using BiliLite.Models.Common.Home;
 using BiliLite.Models.Common.Settings;
@@ -25,6 +30,7 @@ namespace BiliLite.Controls.Settings
         private readonly ThemeService m_themeService;
         private readonly UISettingsControlViewModel m_UISettingsControlViewModel;
         private readonly SettingSqlService m_settingSqlService;
+        private bool m_micaUpdateQueued;
 
         public UISettingsControl()
         {
@@ -33,9 +39,13 @@ namespace BiliLite.Controls.Settings
             m_UISettingsControlViewModel = App.ServiceProvider.GetRequiredService<UISettingsControlViewModel>();
             InitializeComponent();
             LoadUI();
+            Loaded += UISettingsControl_Loaded;
         }
         private void LoadUI()
         {
+            PageFontPicker.Initialize(SettingConstants.UI.FONT_FAMILY, FontCatalog.UiWeightKey);
+            SwitchKeepRecommend.IsOn = SettingService.GetValue(SettingConstants.UI.KEEP_RECOMMEND_ON_REFRESH, true);
+            SwitchKeepRecommend.Toggled += (_, _) => SettingService.SetValue(SettingConstants.UI.KEEP_RECOMMEND_ON_REFRESH, SwitchKeepRecommend.IsOn);
             //主题
             cbTheme.SelectedIndex = SettingService.GetValue<int>(SettingConstants.UI.THEME, 0);
             cbTheme.Loaded += new RoutedEventHandler((sender, e) =>
@@ -119,6 +129,31 @@ namespace BiliLite.Controls.Settings
                 });
             });
 
+            CbMicaBackgroundSource.Loaded += (_, _) =>
+            {
+                CbMicaBackgroundSource.SelectedIndex =
+                    m_UISettingsControlViewModel.MicaBackgroundSources.FindIndex(x =>
+                        x.Value == m_UISettingsControlViewModel.MicaBackgroundSource);
+            };
+
+        }
+
+        private async void UISettingsControl_Loaded(object sender, RoutedEventArgs e)
+        {
+            Loaded -= UISettingsControl_Loaded;
+            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, EnsureAdditionalSettingsLoaded);
+        }
+
+        public void EnsureAdditionalSettingsLoaded()
+        {
+            if (AdditionalSettings != null) return;
+            FindName(nameof(AdditionalSettings));
+            LoadAdditionalUI();
+            m_themeService.PrepareTypographyBranch(AdditionalSettings);
+        }
+
+        private void LoadAdditionalUI()
+        {
             // 显示推荐页横幅
             SwitchDisplayRecommendBanner.IsOn = SettingService.GetValue(SettingConstants.UI.DISPLAY_RECOMMEND_BANNER, SettingConstants.UI.DEFAULT_DISPLAY_RECOMMEND_BANNER);
             SwitchDisplayRecommendBanner.Loaded += (sender, e) =>
@@ -456,33 +491,6 @@ namespace BiliLite.Controls.Settings
                 });
             });
 
-            CbMicaBackgroundSource.Loaded += (_, _) =>
-            {
-                CbMicaBackgroundSource.SelectedIndex =
-                    m_UISettingsControlViewModel.MicaBackgroundSources.FindIndex(x =>
-                        x.Value == m_UISettingsControlViewModel.MicaBackgroundSource);
-            };
-
-            //界面字体
-            txtUIFontFamily.Text = SettingService.GetValue(SettingConstants.UI.FONT_FAMILY, "");
-            txtUIFontFamily.ItemsSource = GetSystemFontFamilies();
-            txtUIFontFamily.QuerySubmitted += (_, _) => SaveFontFamily();
-            txtUIFontFamily.LostFocus += (_, _) => SaveFontFamily();
-
-            //页面背景颜色
-            var pageBackgroundColor = SettingService.GetValue(SettingConstants.UI.PAGE_BACKGROUND_COLOR, "");
-            if (!string.IsNullOrWhiteSpace(pageBackgroundColor))
-            {
-                try
-                {
-                    cpPageBackgroundColor.Color = Microsoft.Toolkit.Uwp.Helpers.ColorHelper.ToColor(pageBackgroundColor);
-                }
-                catch (Exception)
-                {
-                    // 颜色值异常时保持默认颜色
-                }
-            }
-
             var navItems = SettingService.GetValue(SettingConstants.UI.HOEM_ORDER, DefaultHomeNavItems.GetDefaultHomeNavItems());
             gridHomeCustom.ItemsSource = new ObservableCollection<HomeNavItem>(navItems);
             ExceptHomeNavItems();
@@ -568,51 +576,36 @@ namespace BiliLite.Controls.Settings
 
         private async void UpdateMicaSettings(object sender, object e)
         {
-            await Task.Delay(50);
-            m_themeService.SetMicaBrushBackgroundSource(m_UISettingsControlViewModel.MicaBackgroundSource,
-                !m_UISettingsControlViewModel.EnableMicaBackground);
-            SettingService.SetValue(SettingConstants.UI.MICA_BACKGROUND_SOURCE, (int)m_UISettingsControlViewModel.MicaBackgroundSource);
-            SettingService.SetValue(SettingConstants.UI.ENABLE_MICA_BACKGROUND_SOURCE, m_UISettingsControlViewModel.EnableMicaBackground);
+            if (m_micaUpdateQueued) return;
+            m_micaUpdateQueued = true;
+            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () =>
+            {
+                m_micaUpdateQueued = false;
+                var source = m_UISettingsControlViewModel.MicaBackgroundSource;
+                var enabled = m_UISettingsControlViewModel.EnableMicaBackground;
+                if ((int)source == SettingService.GetValue(SettingConstants.UI.MICA_BACKGROUND_SOURCE, SettingConstants.UI.DEFAULT_MICA_BACKGROUND_SOURCE) &&
+                    enabled == SettingService.GetValue(SettingConstants.UI.ENABLE_MICA_BACKGROUND_SOURCE, SettingConstants.UI.DEFAULT_ENABLE_MICA_BACKGROUND_SOURCE)) return;
+                m_themeService.SetMicaBrushBackgroundSource(source, !enabled);
+                SettingService.SetValue(SettingConstants.UI.MICA_BACKGROUND_SOURCE, (int)source);
+                SettingService.SetValue(SettingConstants.UI.ENABLE_MICA_BACKGROUND_SOURCE, enabled);
+            });
         }
 
-        private void SaveFontFamily()
+        private void PageBackgroundFlyout_Opening(object sender, object e)
         {
-            var fontFamily = (txtUIFontFamily.Text ?? "").Trim();
-            if (fontFamily == SettingService.GetValue(SettingConstants.UI.FONT_FAMILY, "")) return;
-
-            SettingService.SetValue(SettingConstants.UI.FONT_FAMILY, fontFamily);
-            NotificationShowExtensions.ShowMessageToast(string.IsNullOrEmpty(fontFamily)
-                ? "已恢复默认字体，重启应用生效"
-                : "已保存字体，重启应用生效");
+            if (cpPageBackgroundColor != null) return;
+            var picker = (Microsoft.UI.Xaml.Controls.ColorPicker)FindName(nameof(cpPageBackgroundColor));
+            var savedColor = SettingService.GetValue(SettingConstants.UI.PAGE_BACKGROUND_COLOR, "");
+            if (!string.IsNullOrWhiteSpace(savedColor))
+            {
+                try { picker.Color = Microsoft.Toolkit.Uwp.Helpers.ColorHelper.ToColor(savedColor); }
+                catch (Exception) { }
+            }
         }
 
-        /// <summary>
-        /// 获取系统已安装的字体，用于输入提示，获取失败时给一份常用字体
-        /// </summary>
-        private static IReadOnlyList<string> GetSystemFontFamilies()
+        private void AddColorFlyout_Opening(object sender, object e)
         {
-            try
-            {
-                var fontFamilies = Microsoft.Graphics.Canvas.Text.CanvasTextFormat.GetSystemFontFamilies();
-                if (fontFamilies != null && fontFamilies.Any())
-                {
-                    return fontFamilies.ToList();
-                }
-            }
-            catch (Exception)
-            {
-            }
-
-            return new List<string>()
-            {
-                "Microsoft YaHei UI",
-                "Microsoft YaHei",
-                "DengXian",
-                "SimSun",
-                "SimHei",
-                "Segoe UI",
-                "Consolas",
-            };
+            FindName(nameof(cpAddColor));
         }
 
         private void BtnApplyPageBackgroundColor_OnClick(object sender, RoutedEventArgs e)

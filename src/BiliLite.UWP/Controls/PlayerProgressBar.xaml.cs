@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Windows.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Xaml;
@@ -19,7 +21,7 @@ public sealed partial class PlayerProgressBar : UserControl
         DependencyProperty.Register("Position", typeof(double), typeof(PlayerProgressBar), new PropertyMetadata(0.0, OnPositionChanged));
 
     public static readonly DependencyProperty DurationProperty =
-        DependencyProperty.Register("Duration", typeof(double), typeof(PlayerProgressBar), new PropertyMetadata(0.0));
+        DependencyProperty.Register("Duration", typeof(double), typeof(PlayerProgressBar), new PropertyMetadata(0.0, OnDurationChanged));
 
     public static readonly DependencyProperty PlayedColorProperty =
         DependencyProperty.Register("PlayedColor", typeof(Brush), typeof(PlayerProgressBar), new PropertyMetadata(new SolidColorBrush(Colors.Blue)));
@@ -28,6 +30,7 @@ public sealed partial class PlayerProgressBar : UserControl
         DependencyProperty.Register("ThumbIcon", typeof(ImageSource), typeof(PlayerProgressBar), new PropertyMetadata(null));
 
     private bool _isDragging; // 标记是否正在拖拽
+    public bool IsDragging => _isDragging;
 
     public double Position
     {
@@ -53,12 +56,53 @@ public sealed partial class PlayerProgressBar : UserControl
         set => SetValue(ThumbIconProperty, value);
     }
 
+    public bool IsInteractive
+    {
+        get => TrackGrid.IsHitTestVisible;
+        set { TrackGrid.IsHitTestVisible = value; ProgressThumb.Visibility = value ? Visibility.Visible : Visibility.Collapsed; TrackGrid.Height = value ? 21 : 5; }
+    }
     public event EventHandler<double> PositionChanged;
 
     public PlayerProgressBar()
     {
         this.InitializeComponent();
         Loaded += PlayerProgressBar_Loaded;
+        SizeChanged += (_, _) => { UpdateProgress(); RenderSegments(); };
+    }
+
+    public sealed class TimelineSegment
+    {
+        public double Start { get; set; }
+        public double End { get; set; }
+        public Color Color { get; set; }
+    }
+    private IReadOnlyList<TimelineSegment> m_segments = Array.Empty<TimelineSegment>();
+    public void SetSegments(IReadOnlyList<TimelineSegment> segments)
+    {
+        m_segments = segments ?? Array.Empty<TimelineSegment>();
+        RenderSegments();
+    }
+    private static void OnDurationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var control = (PlayerProgressBar)d;
+        control.UpdateProgress();
+        control.RenderSegments();
+    }
+    private void RenderSegments()
+    {
+        if (SegmentCanvas == null) return;
+        SegmentCanvas.Children.Clear();
+        if (Duration <= 0 || double.IsNaN(Duration) || double.IsInfinity(Duration) || TrackGrid.ActualWidth <= 0) return;
+        foreach (var segment in m_segments)
+        {
+            var start = Math.Max(0, Math.Min(Duration, segment.Start));
+            var end = Math.Max(start, Math.Min(Duration, segment.End));
+            var left = start / Duration * TrackGrid.ActualWidth;
+            var width = Math.Min(TrackGrid.ActualWidth - left, Math.Max(3, (end - start) / Duration * TrackGrid.ActualWidth));
+            var rectangle = new Rectangle { Width = width, Height = 5, Fill = new SolidColorBrush(segment.Color) };
+            Canvas.SetLeft(rectangle, left);
+            SegmentCanvas.Children.Add(rectangle);
+        }
     }
 
     private void PlayerProgressBar_Loaded(object sender, RoutedEventArgs e)
@@ -122,8 +166,8 @@ public sealed partial class PlayerProgressBar : UserControl
         Canvas.SetLeft(ProgressThumb, newX);
 
         var position = ComputePositionFromThumb(newX);
-        PositionChanged?.Invoke(this, position);
         UpdateProgressRectangle(position);
+        ProgressToolTip.Content = ((long)position).ProgressToTime();
     }
 
     private void ProgressThumb_DragCompleted(object sender, DragCompletedEventArgs e)
@@ -135,9 +179,7 @@ public sealed partial class PlayerProgressBar : UserControl
     private void TrackGrid_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(TrackGrid);
-        var trackWidth = Math.Max(0, TrackGrid.ActualWidth);
-        var ratio = trackWidth > 0 ? Math.Clamp(point.Position.X / trackWidth, 0, 1) : 0;
-        var displayTime = ((long)(ratio * Math.Max(0, Duration))).ProgressToTime();
+        var displayTime = ((long)ComputePositionFromTrack(point.Position.X)).ProgressToTime();
         ProgressToolTip.Content = displayTime;
         // 动态更新 ToolTip 的位置
         var transform = TrackGrid.TransformToVisual(Window.Current.Content);
@@ -148,9 +190,12 @@ public sealed partial class PlayerProgressBar : UserControl
     private void TrackGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(TrackGrid);
-        var newX = Math.Clamp(point.Position.X - ProgressThumb.ActualWidth / 2, 0, GetThumbTrackWidth());
-        Canvas.SetLeft(ProgressThumb, newX);
+        PositionChanged?.Invoke(this, ComputePositionFromTrack(point.Position.X));
+    }
 
-        PositionChanged?.Invoke(this, ComputePositionFromThumb(newX));
+    private double ComputePositionFromTrack(double x)
+    {
+        var ratio = PlayerSeek.ClampRatio(x, TrackGrid.ActualWidth);
+        return PlayerSeek.Normalize(ratio * Duration, Duration);
     }
 }

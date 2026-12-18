@@ -1,4 +1,4 @@
-﻿<local:PlayPage
+<local:PlayPage
     x:Class="BiliLite.Pages.VideoDetailPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -24,7 +24,7 @@
         <DataTemplate x:Name="PlayListTpl">
             <PivotItem Margin="0">
                 <PivotItem.Header>
-                    <TextBlock FontSize="18" Text="播放列表" />
+                    <TextBlock FontSize="15" Text="播放列表" />
                 </PivotItem.Header>
             </PivotItem>
         </DataTemplate>
@@ -69,7 +69,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid Padding="4,0">
-                    <TextBlock VerticalAlignment="Center" FontWeight="Bold">选择收藏夹</TextBlock>
+                    <TextBlock VerticalAlignment="Center" FontWeight="{ThemeResource UiFontWeightBold}">选择收藏夹</TextBlock>
                     <HyperlinkButton
                         x:Name="btnCreateFavBox"
                         Margin="0,0,-5,0"
@@ -452,14 +452,27 @@
                 Height="{x:Bind m_viewModel.RightInfoHeight, Mode=OneWay}"
                 VerticalAlignment="Top"
                 Background="{x:Bind m_viewModel.RightInfoBackground, Mode=OneWay}">
-                <Pivot
+                <muxc:NavigationView
+                    x:Name="detailNavigation"
+                    PaneDisplayMode="Top"
+                    IsBackButtonVisible="Collapsed"
+                    IsPaneToggleButtonVisible="False"
+                    IsSettingsVisible="False"
+                    IsTitleBarAutoPaddingEnabled="False"
+                    AlwaysShowHeader="False"
+                    Background="Transparent">
+                    <muxc:NavigationView.Resources>
+                        <x:Double x:Key="TopNavigationViewPaneCustomContentMinWidth">0</x:Double>
+                        <Thickness x:Key="TopNavigationViewItemMargin">0</Thickness>
+                    </muxc:NavigationView.Resources>
+                <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True"
                     x:Name="pivot"
                     AutomationProperties.AutomationId="VideoDetail.InfoPivot"
                     PreviewKeyDown="Pivot_OnPreviewKeyDown"
                     SelectionChanged="Pivot_SelectionChanged">
                     <PivotItem Margin="0">
                         <PivotItem.Header>
-                            <TextBlock FontSize="18" Text="详情" />
+                            <TextBlock FontSize="15" Text="详情" />
                         </PivotItem.Header>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="12">
@@ -496,6 +509,12 @@
                                             TextWrapping="Wrap" />
                                     </Grid>
                                 </Border>
+                                <ItemsControl ItemsSource="{x:Bind m_viewModel.SponsorLabels, Mode=OneWay}" Margin="0,4,0,4">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate><DataTemplate>
+                                        <Border Background="#30FF9900" CornerRadius="4" Padding="8,3" Margin="0,0,8,0"><TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" /></Border>
+                                    </DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <TextBlock
                                     x:Name="TitleText"
                                     AutomationProperties.AutomationId="VideoDetail.TitleText"
@@ -698,15 +717,15 @@
                     </PivotItem>
                     <PivotItem x:Name="CommentPivotItem" Margin="0">
                         <PivotItem.Header>
-                            <TextBlock FontSize="18" Text="评论">
+                            <TextBlock FontSize="15" Text="评论">
                                 <Run FontSize="12" Text="{x:Bind m_viewModel.VideoInfo.Stat.Reply, Mode=OneWay, Converter={StaticResource CountOrTextConvert}}" />
                             </TextBlock>
                         </PivotItem.Header>
-                        <control:CommentControl x:Name="comment" AutomationProperties.AutomationId="VideoDetail.CommentSection" />
+                        <control:CommentControl x:Name="comment" x:Load="False" AutomationProperties.AutomationId="VideoDetail.CommentSection" />
                     </PivotItem>
                     <PivotItem Margin="0">
                         <PivotItem.Header>
-                            <TextBlock FontSize="18" Text="推荐" />
+                            <TextBlock FontSize="15" Text="推荐" />
                         </PivotItem.Header>
                         <ListView
                             AutomationProperties.AutomationId="VideoDetail.RelatedVideoList"
@@ -746,12 +765,12 @@
                                                 TextWrapping="Wrap" />
                                             <TextBlock
                                                 Margin="0,4"
-                                                FontFamily="12"
+                                                FontSize="12"
                                                 Foreground="Gray"
                                                 Text="{x:Bind Path=Owner.Name}"
                                                 TextTrimming="CharacterEllipsis" />
                                             <TextBlock
-                                                FontFamily="12"
+                                                FontSize="12"
                                                 Foreground="Gray"
                                                 TextTrimming="CharacterEllipsis"><Run Text="{x:Bind Path=Stat.View, Converter={StaticResource NumberToStringConvert}}" />
                                                 播放<Run Text="{x:Bind Path=Stat.Danmaku, Converter={StaticResource NumberToStringConvert}}" />
@@ -763,6 +782,7 @@
                         </ListView>
                     </PivotItem>
                 </Pivot>
+                </muxc:NavigationView>
             </Grid>
 
             <controls:GridSplitter

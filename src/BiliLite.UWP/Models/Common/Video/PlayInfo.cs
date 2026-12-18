@@ -8,6 +8,9 @@ namespace BiliLite.Models.Common.Video
 {
     public class PlayInfo
     {
+        public string MediaTitle { get; set; }
+        public string CoverUrl { get; set; }
+        public string Artist { get; set; }
         /// <summary>
         /// 播放模式
         /// </summary>
@@ -40,6 +43,7 @@ namespace BiliLite.Models.Common.Video
         /// 必须，视频分集ID
         /// </summary>
         public string cid { get; set; }
+        public BiliLite.Modules.PlayerInfo InitialPlayerInfo { get; set; }
         /// <summary>
         /// 标题
         /// </summary>

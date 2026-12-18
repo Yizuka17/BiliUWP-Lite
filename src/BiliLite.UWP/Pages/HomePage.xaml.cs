@@ -1,4 +1,4 @@
-﻿using BiliLite.Controls.Search;
+using BiliLite.Controls.Search;
 using BiliLite.Extensions;
 using BiliLite.Extensions.Notifications;
 using BiliLite.Models.Common;
@@ -148,9 +148,8 @@ namespace BiliLite.Pages
 
         private void navView_SelectionChanged(Microsoft.UI.Xaml.Controls.NavigationView sender, Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs args)
         {
-            var item = args.SelectedItem as HomeNavItemViewModel;
-            frame.Navigate(item.Page, item.Parameters);
-            this.UpdateLayout();
+            if (args.SelectedItem is HomeNavItemViewModel item)
+                frame.Navigate(item.Page, item.Parameters);
         }
 
 

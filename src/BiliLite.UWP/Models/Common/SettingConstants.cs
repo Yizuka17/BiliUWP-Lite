@@ -1,4 +1,4 @@
-using BiliLite.Models.Attributes;
+﻿using BiliLite.Models.Attributes;
 using BiliLite.Models.Common.Player;
 using BiliLite.Services;
 using System.Collections.Generic;
@@ -9,6 +9,9 @@ namespace BiliLite.Models.Common
     {
         public class UI
         {
+            [SettingKey(typeof(bool))]
+            public const string KEEP_RECOMMEND_ON_REFRESH = "KeepRecommendOnRefresh";
+
             /// <summary>
             /// 加载原图
             /// </summary>
@@ -610,6 +613,8 @@ namespace BiliLite.Models.Common
             [SettingKey(typeof(object))]
             public const string SHOW = "VideoDanmuShow";
 
+            public const string SHOW_VOTE_CAPSULE = "VideoDanmakuShowVoteCapsule";
+
             /// <summary>
             /// 弹幕缩放 double
             /// </summary>
@@ -1017,6 +1022,9 @@ namespace BiliLite.Models.Common
             [SettingKey(typeof(bool))]
             public const string SPONSOR_BLOCK_API = "SponsorBlockApi";
 
+            [SettingKey(typeof(string))]
+            public const string SPONSOR_BLOCK_USER_ID = "SponsorBlockUserId";
+
             /// <summary>
             /// 空降助手开关 bool
             /// </summary>
@@ -1351,6 +1359,10 @@ namespace BiliLite.Models.Common
             /// </summary>
             [SettingKey(typeof(int))]
             public const string HOLDING_GESTURE_ACTION = "HoldingGestureAction";
+            [SettingKey(typeof(bool))]
+            public const string CENTER_SWIPE_FULL_SCREEN = "CenterSwipeFullScreen";
+            [SettingKey(typeof(bool))]
+            public const string FULL_SCREEN_GESTURE_REVERSE = "FullScreenGestureReverse";
 
             /// <summary>
             /// 按住手势可被其他手势取消
@@ -1388,6 +1400,24 @@ namespace BiliLite.Models.Common
             /// </summary>
             [SettingKey(typeof(bool))]
             public const string AUTO_OPEN_AI_SUBTITLE = "PlayerAutoOpenAISubtitle";
+
+            [SettingKey(typeof(bool))]
+            public const string PREFER_NON_AI_SUBTITLE = "PlayerPreferNonAISubtitle";
+
+            [SettingKey(typeof(int))]
+            public const string SUBTITLE_PREFERENCE = "PlayerSubtitlePreference";
+
+            [SettingKey(typeof(bool))]
+            public const string AUTO_NEXT_VIDEO = "PlayerAutoNextVideo";
+
+            [SettingKey(typeof(bool))]
+            public const string PAUSE_WHEN_TAB_INACTIVE = "PlayerPauseWhenTabInactive";
+
+            [SettingKey(typeof(string))]
+            public const string CODEC_PRIORITY = "PlayerCodecPriority";
+
+            [SettingKey(typeof(bool))]
+            public const string CODEC_AUTO_FALLBACK = "PlayerCodecAutoFallback";
 
             /// <summary>
             /// 上次选择的字幕语言（avid|语言，仅用于同一视频切换分P时恢复）

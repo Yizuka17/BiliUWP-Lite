@@ -12,7 +12,10 @@ using System.Threading.Tasks;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using BiliLite.Modules.ExtraInterface;
+using BiliLite.Modules;
 using BiliLite.Player.RangeDownload;
+using BiliLite.Models.Common.Video;
+using System.Collections.Generic;
 
 //https://go.microsoft.com/fwlink/?LinkId=234236 上介绍了“用户控件”项模板
 
@@ -43,15 +46,144 @@ namespace BiliLite.Controls.Settings
             }
         }
 
+        private void LoadSponsorDetails()
+        {
+            void AddSwitch(string title, string key, bool defaultValue, string description = null)
+            {
+                var row = new Grid { ColumnSpacing = 16 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+                var control = new ToggleSwitch { IsOn = SettingService.GetValue(key, defaultValue), Margin = new Thickness(0), OnContent = "开", OffContent = "关" };
+                Grid.SetColumn(control, 1); row.Children.Add(control);
+                control.Toggled += (_, _) => SettingService.SetValue(key, control.IsOn);
+                SponsorDetailOptions.Children.Add(row);
+                if (description != null) SponsorDetailOptions.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Opacity = 0.7 });
+            }
+            AddSwitch("显示跳过提示", SponsorBlockPreferences.ShowToast, true);
+            AddSwitch("跳过次数统计跟踪", SponsorBlockPreferences.TrackSkips, false, "开启后向服务器发送已跳过片段的 ID，帮助贡献者统计节省的时间。");
+            var limit = new TextBox { Header = "最短片段时长（秒，短于此值的片段将被忽略）", Text = SettingService.GetValue(SponsorBlockPreferences.MinDuration, 0.0).ToString(), Width = 440, HorizontalAlignment = HorizontalAlignment.Left };
+            limit.LostFocus += (_, _) =>
+            {
+                if (double.TryParse(limit.Text, out var value) && value >= 0 && !double.IsInfinity(value)) SettingService.SetValue(SponsorBlockPreferences.MinDuration, value);
+                else limit.Text = SettingService.GetValue(SponsorBlockPreferences.MinDuration, 0.0).ToString();
+            };
+            SponsorDetailOptions.Children.Add(limit);
+            var id = SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK_USER_ID, "");
+            if (string.IsNullOrEmpty(id)) { id = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"); SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_USER_ID, id); }
+            var user = new AutoSuggestBox { Header = "空降助手用户 ID", Text = id, QueryIcon = new SymbolIcon(Symbol.Accept) };
+            user.QuerySubmitted += (_, _) =>
+            {
+                if (System.Text.RegularExpressions.Regex.IsMatch(user.Text, @"^[a-zA-Z0-9]{30,}$")) SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_USER_ID, user.Text);
+                else NotificationShowExtensions.ShowMessageToast("用户 ID 需为至少 30 位字母或数字");
+            };
+            SponsorDetailOptions.Children.Add(user);
+            var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var check = new Button { Content = "检查服务器" };
+            var stats = new Button { Content = "查看贡献统计" };
+            var regenerate = new Button { Content = "随机生成用户 ID" };
+            var state = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.7 };
+            regenerate.Click += (_, _) => { user.Text = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"); SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_USER_ID, user.Text); };
+            async Task CheckServer(bool statistics)
+            {
+                check.IsEnabled = stats.IsEnabled = false;
+                try
+                {
+                    var server = SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK_API, PlayerControl.DefaultSponsorBlockApi).TrimEnd('/');
+                    if (string.IsNullOrWhiteSpace(server)) server = PlayerControl.DefaultSponsorBlockApi;
+                    if (!server.EndsWith("/api", StringComparison.OrdinalIgnoreCase)) server += "/api";
+                    var endpoint = statistics ? "userInfo?userID=" + Uri.EscapeDataString(SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK_USER_ID, "")) +
+                        "&values=" + Uri.EscapeDataString("[\"viewCount\",\"minutesSaved\",\"segmentCount\"]") : "status/uptime";
+                    using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+                    using var response = await client.GetAsync(server + "/" + endpoint);
+                    response.EnsureSuccessStatusCode();
+                    if (statistics)
+                    {
+                        var data = Newtonsoft.Json.Linq.JObject.Parse(await response.Content.ReadAsStringAsync());
+                        state.Text = $"贡献片段：{data["segmentCount"] ?? 0}；帮助跳过：{data["viewCount"] ?? 0} 次；节省时间：{data["minutesSaved"] ?? 0} 分钟";
+                    }
+                    else state.Text = "服务器连接正常";
+                }
+                catch (Exception ex) { state.Text = "请求失败：" + ex.Message; }
+                finally { check.IsEnabled = stats.IsEnabled = true; }
+            }
+            check.Click += async (_, _) => await CheckServer(false);
+            stats.Click += async (_, _) => await CheckServer(true);
+            tools.Children.Add(check); tools.Children.Add(stats); tools.Children.Add(regenerate);
+            SponsorDetailOptions.Children.Add(tools); SponsorDetailOptions.Children.Add(state);
+            foreach (var category in SponsorBlockPreferences.Categories)
+            {
+                var row = new Grid { ColumnSpacing = 16, Margin = new Thickness(0, 4, 0, 4) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Children.Add(new TextBlock { Text = category.Name, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+                var policy = new ComboBox { ItemsSource = SponsorBlockPreferences.Policies, SelectedIndex = (int)SponsorBlockPreferences.GetPolicy(category.Key), MinWidth = 140 };
+                policy.SelectionChanged += (_, _) => { if (policy.SelectedIndex >= 0) SettingService.SetValue("SponsorPolicy." + category.Key, policy.SelectedIndex); };
+                Grid.SetColumn(policy, 1); row.Children.Add(policy);
+                var color = new Windows.UI.Xaml.Controls.ColorPicker { Color = SponsorBlockPreferences.GetColor(category), IsAlphaEnabled = false };
+                var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Background = new Windows.UI.Xaml.Media.SolidColorBrush(color.Color) };
+                var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                label.Children.Add(swatch); label.Children.Add(new TextBlock { Text = "颜色", VerticalAlignment = VerticalAlignment.Center });
+                var button = new Button { Content = label, Flyout = new Flyout { Content = color } };
+                color.ColorChanged += (_, args) => { SponsorBlockPreferences.SaveColor(category.Key, args.NewColor); swatch.Background = new Windows.UI.Xaml.Media.SolidColorBrush(args.NewColor); };
+                Grid.SetColumn(button, 2); row.Children.Add(button);
+                SponsorDetailOptions.Children.Add(row);
+            }
+        }
+
         private void LoadPlayer()
         {
+            cbDefaultQuality.ItemsSource = QualityConstants.Dictionary.ToList();
+            cbDefaultQuality.SelectedValue = SettingService.GetValue(SettingConstants.Player.DEFAULT_QUALITY, 80);
+            cbDefaultQuality.SelectionChanged += (_, _) =>
+            {
+                if (cbDefaultQuality.SelectedValue is int value)
+                    SettingService.SetValue(SettingConstants.Player.DEFAULT_QUALITY, value);
+            };
+            var soundQualities = new List<KeyValuePair<int, string>>
+            {
+                new KeyValuePair<int, string>(0, "自动（优先普通音质）"),
+                new KeyValuePair<int, string>(-1, "最高可用音质")
+            };
+            soundQualities.AddRange(SoundQualityConstants.Dictionary);
+            cbDefaultSoundQuality.ItemsSource = soundQualities;
+            var savedSoundQuality = SettingService.GetValue(SettingConstants.Player.DEFAULT_SOUND_QUALITY, 0);
+            if (savedSoundQuality == 0 && SettingService.GetValue(SettingConstants.Player.ENABLE_DEFAULT_MAX_SOUND_QUALITY, false)) savedSoundQuality = -1;
+            cbDefaultSoundQuality.SelectedValue = savedSoundQuality;
+            cbDefaultSoundQuality.SelectionChanged += (_, _) =>
+            {
+                if (cbDefaultSoundQuality.SelectedValue is int value)
+                {
+                    SettingService.SetValue(SettingConstants.Player.DEFAULT_SOUND_QUALITY, value);
+                    SettingService.SetValue(SettingConstants.Player.ENABLE_DEFAULT_MAX_SOUND_QUALITY, value == -1);
+                    SwitchEnableDefaultMaxSoundQuality.IsOn = value == -1;
+                }
+            };
+            swAutoNextVideo.IsOn = SettingService.GetValue(SettingConstants.Player.AUTO_NEXT_VIDEO, true);
+            swAutoNextVideo.Toggled += (_, _) => SettingService.SetValue(SettingConstants.Player.AUTO_NEXT_VIDEO, swAutoNextVideo.IsOn);
+            swPauseInactiveTab.IsOn = SettingService.GetValue(SettingConstants.Player.PAUSE_WHEN_TAB_INACTIVE, true);
+            swPauseInactiveTab.Toggled += (_, _) => SettingService.SetValue(SettingConstants.Player.PAUSE_WHEN_TAB_INACTIVE, swPauseInactiveTab.IsOn);
+            cbCodecPriority.ItemsSource = new[] { "跟随优先视频编码" }.Concat(DefaultVideoTypeOptions.FallbackOrders).ToArray();
+            swCodecAutoFallback.IsOn = SettingService.GetValue(SettingConstants.Player.CODEC_AUTO_FALLBACK, true);
+            swCodecAutoFallback.Toggled += (_, _) => SettingService.SetValue(SettingConstants.Player.CODEC_AUTO_FALLBACK, swCodecAutoFallback.IsOn);
+            var savedPriority = SettingService.GetValue(SettingConstants.Player.CODEC_PRIORITY, "");
+            cbCodecPriority.SelectedItem = DefaultVideoTypeOptions.FallbackOrders.Contains(savedPriority) ? savedPriority : "跟随优先视频编码";
+            cbCodecPriority.SelectionChanged += (_, _) =>
+            {
+                if (cbCodecPriority.SelectedItem is string value)
+                    SettingService.SetValue(SettingConstants.Player.CODEC_PRIORITY, value);
+            };
+
             //播放类型
             var selectedValue = (PlayUrlCodecMode)SettingService.GetValue(SettingConstants.Player.DEFAULT_VIDEO_TYPE,
                 (int)DefaultVideoTypeOptions.DEFAULT_VIDEO_TYPE);
             cbVideoType.SelectedItem = DefaultVideoTypeOptions.GetOption(selectedValue);
             cbVideoType.SelectionChanged += (e, args) =>
             {
-                SettingService.SetValue(SettingConstants.Player.DEFAULT_VIDEO_TYPE, (int)cbVideoType.SelectedValue);
+                if (cbVideoType.SelectedValue is PlayUrlCodecMode value)
+                    SettingService.SetValue(SettingConstants.Player.DEFAULT_VIDEO_TYPE, (int)value);
+
             };
 
             //优先播放器类型
@@ -143,12 +275,6 @@ namespace BiliLite.Controls.Settings
             //});
 
             //空降助手
-            if (m_sponsorBlockService == null)
-            {
-                SpBlockCard.Visibility = Visibility.Collapsed;
-                SpBlockCard2.Visibility = Visibility.Collapsed;
-            }
-            else
             {
                 swSponsorBlock.IsOn = SettingService.GetValue<bool>(SettingConstants.Player.SPONSOR_BLOCK, SettingConstants.Player.DEFAULT_SPONSOR_BLOCK);
                 swSponsorBlock.Loaded += (_, _) =>
@@ -159,18 +285,11 @@ namespace BiliLite.Controls.Settings
                     };
                 };
 
-                swSponsorBlockTips.IsOn = SettingService.GetValue<bool>(SettingConstants.Player.SPONSOR_BLOCK_TIPS, SettingConstants.Player.DEFAULT_SPONSOR_BLOCK_TIPS);
-                swSponsorBlockTips.Loaded += (_, _) =>
-                {
-                    swSponsorBlockTips.Toggled += (_, _) =>
-                    {
-                        SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_TIPS, swSponsorBlockTips.IsOn);
-                    };
-                };
+                LoadSponsorDetails();
 
                 SpBlockApiTextBox.Text =
                     SettingService.GetValue(
-                        SettingConstants.Player.SPONSOR_BLOCK_API, m_sponsorBlockService.DefaultApiUrl);
+                        SettingConstants.Player.SPONSOR_BLOCK_API, m_sponsorBlockService?.DefaultApiUrl ?? PlayerControl.DefaultSponsorBlockApi);
                 SpBlockApiTextBox.Loaded += (_, _) =>
                 {
                     SpBlockApiTextBox.QuerySubmitted += (sender, args) =>
@@ -328,6 +447,8 @@ namespace BiliLite.Controls.Settings
                 {
                     SettingService.SetValue(SettingConstants.Player.ENABLE_DEFAULT_MAX_SOUND_QUALITY,
                         SwitchEnableDefaultMaxSoundQuality.IsOn);
+                    if (SwitchEnableDefaultMaxSoundQuality.IsOn) cbDefaultSoundQuality.SelectedValue = -1;
+                    else if (cbDefaultSoundQuality.SelectedValue is int value && value == -1) cbDefaultSoundQuality.SelectedValue = 0;
                 };
             };
             //自动全屏
@@ -344,6 +465,10 @@ namespace BiliLite.Controls.Settings
 
 
             //双击全屏
+            SwCenterSwipeFullScreen.IsOn = SettingService.GetValue(SettingConstants.Player.CENTER_SWIPE_FULL_SCREEN, true);
+            SwCenterSwipeFullScreen.Toggled += (_, _) => SettingService.SetValue(SettingConstants.Player.CENTER_SWIPE_FULL_SCREEN, SwCenterSwipeFullScreen.IsOn);
+            SwFullScreenGestureReverse.IsOn = SettingService.GetValue(SettingConstants.Player.FULL_SCREEN_GESTURE_REVERSE, false);
+            SwFullScreenGestureReverse.Toggled += (_, _) => SettingService.SetValue(SettingConstants.Player.FULL_SCREEN_GESTURE_REVERSE, SwFullScreenGestureReverse.IsOn);
             swPlayerSettingDoubleClickFullScreen.IsOn =
                 SettingService.GetValue<bool>(SettingConstants.Player.DOUBLE_CLICK_FULL_SCREEN, false);
             swPlayerSettingDoubleClickFullScreen.Loaded += new RoutedEventHandler((sender, e) =>
@@ -540,17 +665,14 @@ namespace BiliLite.Controls.Settings
                 };
             };
 
-            //自动打开AI字幕
-            swPlayerSettingAutoOpenAISubtitle.IsOn =
-                SettingService.GetValue<bool>(SettingConstants.Player.AUTO_OPEN_AI_SUBTITLE, false);
-            swPlayerSettingAutoOpenAISubtitle.Loaded += new RoutedEventHandler((sender, e) =>
+            cbSubtitlePreference.ItemsSource = SubtitlePreferences.Labels;
+            cbSubtitlePreference.SelectedIndex = SettingService.GetValue(SettingConstants.Player.SUBTITLE_PREFERENCE,
+                SettingService.GetValue(SettingConstants.Player.AUTO_OPEN_AI_SUBTITLE, false) ? 1 : 2);
+            cbSubtitlePreference.SelectionChanged += (_, _) =>
             {
-                swPlayerSettingAutoOpenAISubtitle.Toggled += new RoutedEventHandler((obj, args) =>
-                {
-                    SettingService.SetValue(SettingConstants.Player.AUTO_OPEN_AI_SUBTITLE,
-                        swPlayerSettingAutoOpenAISubtitle.IsOn);
-                });
-            });
+                if (cbSubtitlePreference.SelectedIndex >= 0)
+                    SettingService.SetValue(SettingConstants.Player.SUBTITLE_PREFERENCE, cbSubtitlePreference.SelectedIndex);
+            };
             //上报历史纪录
             SwitchPlayerReportHistory.IsOn = SettingService.GetValue(SettingConstants.Player.REPORT_HISTORY,
                 SettingConstants.Player.DEFAULT_REPORT_HISTORY);

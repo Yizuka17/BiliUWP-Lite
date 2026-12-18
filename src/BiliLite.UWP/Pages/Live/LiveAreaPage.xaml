@@ -1,4 +1,4 @@
-﻿<pages:BasePage
+<pages:BasePage
     x:Class="BiliLite.Pages.Live.LiveAreaPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -15,7 +15,7 @@
         <SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="White" />
     </Page.Resources>
     <Grid>
-        <Pivot x:Name="pivot" ItemsSource="{x:Bind Path=liveAreaVM.Items, Mode=OneWay}">
+        <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivot" ItemsSource="{x:Bind Path=liveAreaVM.Items, Mode=OneWay}">
             <Pivot.HeaderTemplate>
                 <DataTemplate x:DataType="modules:LiveAreaModel">
                     <TextBlock FontSize="15" Text="{x:Bind Path=name}" />

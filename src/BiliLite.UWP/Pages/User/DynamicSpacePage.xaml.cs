@@ -163,5 +163,12 @@ namespace BiliLite.Pages.User
         {
             await m_viewModel.GetDynamicItems();
         }
+        private async void PullRefreshRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
+        {
+            await BiliLite.Controls.PullToRefresh.RunAsync(sender, args, async () => {
+                if (!m_viewModel.Loading) await Refresh();
+            });
+        }
+
     }
 }

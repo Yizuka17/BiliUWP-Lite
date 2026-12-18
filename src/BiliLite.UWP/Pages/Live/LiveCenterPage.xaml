@@ -1,7 +1,8 @@
-﻿<pages:BasePage
+<pages:BasePage
     x:Class="BiliLite.Pages.Live.LiveCenterPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:incremental="using:BiliLite.Controls"
     xmlns:control="using:BiliLite.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:BiliLite.Pages.Live"
@@ -16,7 +17,7 @@
         <SolidColorBrush x:Key="PivotHeaderBackground" Color="Transparent" />
     </Page.Resources>
     <Grid>
-        <Pivot x:Name="pivot" SelectionChanged="pivot_SelectionChanged">
+        <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivot" SelectionChanged="pivot_SelectionChanged">
             <Pivot.RightHeader>
                 <Grid Background="Transparent">
                     <StackPanel Margin="8,0" Orientation="Horizontal">
@@ -51,6 +52,7 @@
                     <TextBlock FontSize="15">关注直播中</TextBlock>
                 </PivotItem.Header>
                 <Grid>
+                    <muxc:RefreshContainer incremental:PullToRefresh.Command="{x:Bind Path=liveAttentionVM.RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind liveAttentionVM.Loading, Mode=OneWay}">
                     <control:MyAdaptiveGridView
                         Padding="12,8"
                         CanLoadMore="False"
@@ -117,6 +119,7 @@
                             </StackPanel>
                         </toolkit:AdaptiveGridView.Footer>
                     </control:MyAdaptiveGridView>
+                    </muxc:RefreshContainer>
 
                     <Button
                         x:Name="btnRefresh"
@@ -131,6 +134,7 @@
                     <TextBlock FontSize="15">关注未直播</TextBlock>
                 </PivotItem.Header>
                 <Grid>
+                    <muxc:RefreshContainer incremental:PullToRefresh.Command="{x:Bind Path=liveAttentionUnLiveVM.RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind liveAttentionUnLiveVM.Loading, Mode=OneWay}">
                     <control:MyAdaptiveGridView
                         Padding="12,8"
                         CanLoadMore="{x:Bind Path=liveAttentionUnLiveVM.CanLoadMore, Mode=OneWay}"
@@ -184,13 +188,13 @@
                         </toolkit:AdaptiveGridView.ItemTemplate>
                         <toolkit:AdaptiveGridView.Footer>
                             <StackPanel>
-                                <HyperlinkButton
+                                <incremental:AutoLoadMoreButton
                                     HorizontalAlignment="Center"
                                     Command="{x:Bind Path=liveAttentionUnLiveVM.LoadMoreCommand}"
                                     Foreground="Gray"
                                     Visibility="{x:Bind Path=liveAttentionUnLiveVM.CanLoadMore, Mode=OneWay}">
                                     <TextBlock>加载更多</TextBlock>
-                                </HyperlinkButton>
+                                </incremental:AutoLoadMoreButton>
                                 <muxc:ProgressRing
                                     Width="50"
                                     Height="50"
@@ -200,6 +204,7 @@
                             </StackPanel>
                         </toolkit:AdaptiveGridView.Footer>
                     </control:MyAdaptiveGridView>
+                    </muxc:RefreshContainer>
                     <TextBlock
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
@@ -216,6 +221,7 @@
                     <TextBlock FontSize="15">观看历史</TextBlock>
                 </PivotItem.Header>
                 <Grid>
+                    <muxc:RefreshContainer incremental:PullToRefresh.Command="{x:Bind Path=liveCenterHistoryVM.RefreshCommand}" incremental:PullToRefresh.IsBusy="{x:Bind liveCenterHistoryVM.Loading, Mode=OneWay}">
                     <control:MyAdaptiveGridView
                         Padding="12,8"
                         CanLoadMore="{x:Bind Path=liveCenterHistoryVM.CanLoadMore, Mode=OneWay}"
@@ -270,13 +276,13 @@
                         </toolkit:AdaptiveGridView.ItemTemplate>
                         <toolkit:AdaptiveGridView.Footer>
                             <StackPanel>
-                                <HyperlinkButton
+                                <incremental:AutoLoadMoreButton
                                     HorizontalAlignment="Center"
                                     Command="{x:Bind Path=liveCenterHistoryVM.LoadMoreCommand}"
                                     Foreground="Gray"
                                     Visibility="{x:Bind Path=liveCenterHistoryVM.CanLoadMore, Mode=OneWay}">
                                     <TextBlock>加载更多</TextBlock>
-                                </HyperlinkButton>
+                                </incremental:AutoLoadMoreButton>
                                 <muxc:ProgressRing
                                     Width="50"
                                     Height="50"
@@ -286,6 +292,7 @@
                             </StackPanel>
                         </toolkit:AdaptiveGridView.Footer>
                     </control:MyAdaptiveGridView>
+                    </muxc:RefreshContainer>
                     <TextBlock
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"

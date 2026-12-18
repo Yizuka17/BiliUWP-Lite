@@ -1,4 +1,4 @@
-﻿using BiliLite.Controls.Dialogs;
+using BiliLite.Controls.Dialogs;
 using BiliLite.Extensions;
 using BiliLite.Extensions.Notifications;
 using BiliLite.Models.Common;
@@ -39,6 +39,7 @@ namespace BiliLite.Controls
         private readonly CommentControlViewModel m_viewModel;
 
         private int m_page = 1;
+        private int m_commentGeneration;
         private LoadCommentInfo m_loadCommentInfo;
         // 只在控件可用时执行请求，避免 Unloaded 后回写 UI。
         private bool m_isLoaded;
@@ -60,6 +61,7 @@ namespace BiliLite.Controls
             emoteVM = App.ServiceProvider.GetService<EmoteViewModel>();
             DataContext = m_viewModel;
             InitializeComponent();
+            Loading += (_, _) => App.ServiceProvider.GetRequiredService<ThemeService>().PrepareTypographyBranch(this);
             m_commentApi = new CommentApi();
             Loaded += CommentControl_Loaded;
             Unloaded += CommentControl_Unloaded;
@@ -107,65 +109,69 @@ namespace BiliLite.Controls
 
         private async Task GetComment()
         {
+            if (!m_isLoaded || m_viewModel == null || m_loadCommentInfo == null || m_viewModel.Loading) return;
+            var generation = m_commentGeneration;
+            var context = m_loadCommentInfo;
+            var page = m_page;
             try
             {
-                if (!m_isLoaded || m_viewModel == null || m_loadCommentInfo == null)
-                {
-                    return;
-                }
-
-                if (m_page == 1)
+                if (page == 1)
                 {
                     m_viewModel.NoRepostVisibility = false;
                     m_viewModel.CloseRepostVisibility = false;
-                    m_viewModel.Comments?.Clear();
+                    m_viewModel.Comments.Clear();
                     m_nextCursor = null;
                 }
 
                 m_viewModel.BtnLoadMoreVisibility = false;
                 m_viewModel.Loading = true;
 
-                var api = await m_commentApi.CommentV2(m_loadCommentInfo.Oid, m_loadCommentInfo.CommentSort, m_page,
-                    m_loadCommentInfo.CommentMode, offsetStr: m_nextCursor?.PaginationReply?.NextOffset);
+                var api = await m_commentApi.CommentV2(context.Oid, context.CommentSort, page,
+                    context.CommentMode, offsetStr: m_nextCursor?.PaginationReply?.NextOffset);
+                if (generation != m_commentGeneration) return;
                 var result = await api.Request();
-                var errorCheck = await result.GetResult<object>();
-                if (!result.status || errorCheck.code < 0)
+                var model = await ReadCommentResponseAsync(result);
+                if (generation != m_commentGeneration) return;
+                if (model == null || model.Code < 0)
                 {
-                    result = await m_commentApi.Comment(m_loadCommentInfo.Oid, m_loadCommentInfo.CommentSort, m_page, m_loadCommentInfo.CommentMode).Request();
+                    result = await m_commentApi.Comment(context.Oid, context.CommentSort, page, context.CommentMode).Request();
+                    model = await ReadCommentResponseAsync(result);
                 }
 
-                if (!result.status)
+                if (generation != m_commentGeneration) return;
+                if (model == null) throw new CustomizedErrorException("加载评论失败");
+                if (model.Code == 0)
                 {
-                    throw new CustomizedErrorException("加载评论失败");
-                }
-                var dataCommentModel = JsonConvert.DeserializeObject<DataCommentModel>(result.results);
-                if (dataCommentModel.Code == 0)
-                {
-                    HandleCommentsNormal(dataCommentModel);
+                    HandleCommentsNormal(model);
                 }
                 else
                 {
-                    HandleCommentsAbnormalSituation(dataCommentModel);
+                    HandleCommentsAbnormalSituation(model);
                 }
             }
             catch (Exception ex)
             {
+                if (generation != m_commentGeneration) return;
                 _logger.Error(ex.Message, ex);
                 NotificationShowExtensions.ShowMessageToast(ex.Message);
             }
             finally
             {
-                if (m_viewModel != null)
-                {
-                    m_viewModel.Loading = false;
-                }
+                if (generation == m_commentGeneration) m_viewModel.Loading = false;
             }
+        }
+
+        private static async Task<DataCommentModel> ReadCommentResponseAsync(BiliLite.Models.Responses.HttpResults result)
+        {
+            if (!result.status) return null;
+            try { return await result.GetJson<DataCommentModel>(); }
+            catch (JsonException) { return null; }
         }
 
         // 处理评论列表正常情况
         private void HandleCommentsNormal(DataCommentModel model)
         {
-            if (model.Data.Replies != null && model.Data.Replies.Count != 0)
+            if (model.Data?.Replies?.Count > 0)
             {
                 HandleCommentsNormalHasReply(model);
             }
@@ -181,7 +187,7 @@ namespace BiliLite.Controls
             var dataCommentViewModel = m_mapper.Map<DataCommentViewModel>(model);
             if (m_page == 1)
             {
-                if (dataCommentViewModel.Data.Upper.Top != null)
+                if (dataCommentViewModel.Data.Upper?.Top != null)
                 {
                     dataCommentViewModel.Data.Upper.Top.ShowTop = true;
                     dataCommentViewModel.Data.Replies.Insert(0, dataCommentViewModel.Data.Upper.Top);
@@ -213,7 +219,7 @@ namespace BiliLite.Controls
             }
 
             m_nextCursor = model.Data.Cursor;
-            if (m_nextCursor.PaginationReply.NextOffset == null)
+            if (m_nextCursor?.PaginationReply?.NextOffset == null)
             {
                 m_viewModel.BtnLoadMoreVisibility = false;
             }
@@ -244,57 +250,6 @@ namespace BiliLite.Controls
             else
             {
                 throw new CustomizedErrorException($"加载评论失败:{model.Message}");
-            }
-        }
-
-        private async Task GetReply(CommentViewModel data)
-        {
-            try
-            {
-                data.Replies ??= new ObservableCollection<CommentViewModel>();
-                data.ShowReplyMore = false;
-                data.ShowLoading = true;
-                var result = await m_commentApi.Reply(m_loadCommentInfo.Oid, data.RpId.ToString(), data.LoadPage,
-                    m_loadCommentInfo.CommentMode).Request();
-                if (!result.status)
-                {
-                    throw new CustomizedErrorException($"{result.message}");
-                }
-
-                var dataCommentModel = JsonConvert.DeserializeObject<DataCommentModel>(result.results);
-                var dataCommentViewModel = m_mapper.Map<DataCommentViewModel>(dataCommentModel);
-
-                if (dataCommentViewModel.Code != 0)
-                {
-                    throw new CustomizedErrorException($"{dataCommentModel.Message}");
-                }
-                if (dataCommentViewModel.Data.Replies != null && dataCommentViewModel.Data.Replies.Count != 0)
-                {
-                    if (dataCommentViewModel.Data.Replies.Count >= 10)
-                    {
-                        data.ShowReplyMore = true;
-                    }
-
-                    foreach (var item in dataCommentViewModel.Data.Replies)
-                    {
-                        data.Replies.Add(item);
-                    }
-
-                    data.LoadPage++;
-                }
-                else
-                {
-                    data.ShowReplyMore = false;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex.Message, ex);
-                NotificationShowExtensions.ShowMessageToast(ex.Message);
-            }
-            finally
-            {
-                data.ShowLoading = false;
             }
         }
 
@@ -350,26 +305,8 @@ namespace BiliLite.Controls
 
         private async void BtnShowComment_Click(object sender, RoutedEventArgs e)
         {
-            var m = (sender as HyperlinkButton)?.DataContext as CommentViewModel;
-            if (m.ShowReplies == false)
-            {
-                ListViewComments.ScrollIntoView(m);
-                m.ShowReplies = true;
-                m.ShowReplyBtn = false;
-                m.ShowReplyBox = true;
-                m.Replies = null;
-                m.LoadPage = 1;
-                if (m.Replies == null || m.Replies.Count == 0)
-                {
-                    await GetReply(m);
-                }
-            }
-            else
-            {
-                m.ShowReplyBtn = false;
-                m.ShowReplies = false;
-                ListViewComments.ScrollIntoView(m);
-            }
+            if ((sender as FrameworkElement)?.DataContext is CommentViewModel root)
+                await OpenThread(root);
         }
 
         private void BtnShowReplyBtn_Click(object sender, RoutedEventArgs e)
@@ -440,10 +377,12 @@ namespace BiliLite.Controls
                     {
                         var text = m.ReplyText;
                         NotificationShowExtensions.ShowMessageToast("回复评论成功");
-                        m.LoadPage = 1;
-                        m.Replies.Clear();
+                        var root = m_viewModel.DetailRoot ?? m;
+                        m_replyCursors.Remove(root.RpId);
+                        root.LoadPage = 1;
+                        root.Replies?.Clear();
                         m.ReplyText = "";
-                        await GetReply(m);
+                        await GetReply(root);
 
                         if (SettingService.GetValue(SettingConstants.UI.COMM_ANTIFRAUD,
                                 SettingConstants.UI.DEFAULT_COMM_ANTIFRAUD))
@@ -506,10 +445,12 @@ namespace BiliLite.Controls
                     if (obj["code"].ToInt32() == 0)
                     {
                         NotificationShowExtensions.ShowMessageToast("回复评论成功");
-                        m.LoadPage = 1;
-                        m.Replies.Clear();
+                        var root = m_viewModel.DetailRoot ?? m;
+                        m_replyCursors.Remove(root.RpId);
+                        root.LoadPage = 1;
+                        root.Replies?.Clear();
                         m.ReplyText = "";
-                        await GetReply(m);
+                        await GetReply(root);
                     }
                     else
                     {
@@ -592,10 +533,12 @@ namespace BiliLite.Controls
 
         }
 
-        private void BtnFace_Click(object sender, RoutedEventArgs e)
+        private async void BtnFace_Click(object sender, RoutedEventArgs e)
         {
             m_selectComment = (sender as Button).DataContext as CommentViewModel;
             FaceFlyout.ShowAt(sender as Button);
+            if (emoteVM != null && emoteVM.Packages == null)
+                await emoteVM.GetEmote(EmoteBusiness.reply);
         }
 
         private void GridView_ItemClick(object sender, ItemClickEventArgs e)
@@ -668,7 +611,7 @@ namespace BiliLite.Controls
         {
             if (e.NewSize.Width != e.PreviousSize.Width)
             {
-                m_viewModel.Width = e.NewSize.Width;
+                m_viewModel.UpdateLayoutWidth(e.NewSize.Width);
             }
         }
 
@@ -692,6 +635,9 @@ namespace BiliLite.Controls
 
         public void ClearComment()
         {
+            m_commentGeneration++;
+            m_viewModel.Loading = false;
+            CloseThread();
             m_viewModel.Comments.Clear();
             m_page = 1;
             m_viewModel.HotCommentsVisibility = false;
@@ -715,6 +661,9 @@ namespace BiliLite.Controls
         /// </summary>
         /// <param name="loadCommentInfo"></param>
         public async void LoadComment(LoadCommentInfo loadCommentInfo, bool disableShowPicture = false)
+            => await LoadCommentAsync(loadCommentInfo, disableShowPicture);
+
+        private async Task LoadCommentAsync(LoadCommentInfo loadCommentInfo, bool disableShowPicture = false)
         {
             try
             {
@@ -739,6 +688,10 @@ namespace BiliLite.Controls
                     return;
                 }
 
+                m_commentGeneration++;
+                m_viewModel.Loading = false;
+                CloseThread();
+                m_replyCursors.Clear();
                 m_disableShowPicture = disableShowPicture;
                 if (loadCommentInfo.CommentSort == CommentSort.Hot)
                 {
@@ -755,11 +708,6 @@ namespace BiliLite.Controls
                 m_loadCommentInfo = loadCommentInfo;
                 m_page = 1;
                 await GetComment();
-
-                if (emoteVM != null)
-                {
-                    await emoteVM.GetEmote(EmoteBusiness.reply);
-                }
             }
             catch (Exception ex)
             {

@@ -7,6 +7,14 @@ namespace BiliLite.Models.Requests.Api.User
 {
     public class DynamicAPI : BaseApi
     {
+        // PiliPili: http/dynamics.dart followUp / dynUpList.
+        public ApiModel FollowUpList(string offset = null) => new ApiModel {
+            method = HttpMethods.Get,
+            baseUrl = "https://api.bilibili.com/x/polymer/web-dynamic/v1/" + (offset == null ? "portal" : "uplist"),
+            parameter = offset == null ? "up_list_more=1&web_location=333.1365" : "platform=web&web_location=333.1365&offset=" + Uri.EscapeDataString(offset),
+            need_cookie = true
+        };
+
         /// <summary>
         /// 读取动态列表
         /// </summary>

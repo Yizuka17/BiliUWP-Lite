@@ -1,4 +1,4 @@
-using BiliLite.Extensions;
+﻿using BiliLite.Extensions;
 using BiliLite.Extensions.Notifications;
 using BiliLite.Models.Common;
 using BiliLite.Models.Events;
@@ -231,11 +231,10 @@ namespace BiliLite
 
             var themeService = ServiceProvider.GetRequiredService<ThemeService>();
 
-            // 界面字体必须在页面加载前应用，否则已加载的控件不会重新解析字体资源
-            themeService.InitFontFamily();
-
             if (prelaunch == false)
             {
+                themeService.InitStyle();
+                await CacheFolderService.InitializeAsync();
                 if (rootFrame.Content == null)
                 {
                     var mainPage = ServiceProvider.GetRequiredService<IMainPage>();
@@ -270,7 +269,6 @@ namespace BiliLite
                 themeService.InitAccentColor();
                 themeService.InitMicaBrushBackgroundSource();
                 themeService.InitPageBackgroundColor();
-                //themeService.InitStyle();
 
 #if !DEBUG
                 await BiliExtensions.CheckVersion(isSilentUpdateCheck:true);

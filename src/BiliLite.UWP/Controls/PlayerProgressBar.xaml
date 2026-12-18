@@ -37,6 +37,8 @@
             VerticalAlignment="Center"
             Fill="{ThemeResource SystemAccentColor}" />
 
+        <Canvas x:Name="SegmentCanvas" Height="5" VerticalAlignment="Center" IsHitTestVisible="False" />
+
         <!--  Thumb 容器及组件的垂直居中处理  -->
         <Canvas Height="20" VerticalAlignment="Center">
             <Canvas.Resources>

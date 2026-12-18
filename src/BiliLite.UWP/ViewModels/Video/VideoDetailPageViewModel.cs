@@ -160,7 +160,9 @@ namespace BiliLite.Modules
             }
         }
 
-        [DependsOn(nameof(PageHeight), nameof(PageWidth))]
+        private readonly Brush m_transparentRightInfoBackground = new SolidColorBrush(Colors.Transparent);
+
+        [DependsOn(nameof(PageWidth))]
         public Brush RightInfoBackground
         {
             get
@@ -170,11 +172,11 @@ namespace BiliLite.Modules
                     return (Brush)m_themeService.DefaultThemeResource["PlayerControlAcrylicBrush"];
                 }
 
-                return new SolidColorBrush(Colors.Transparent);
+                return m_transparentRightInfoBackground;
             }
         }
 
-        [DependsOn(nameof(PageHeight), nameof(PageWidth))]
+        [DependsOn(nameof(PageHeight), nameof(PageWidth), nameof(BottomActionBarHeight))]
         public double RightInfoHeight
         {
             get
@@ -279,16 +281,37 @@ namespace BiliLite.Modules
             }
         }
 
-        public void LoadSponsorBlock(string bvid)
+        public ObservableCollection<string> SponsorLabels { get; } = new ObservableCollection<string>();
+        private string m_sponsorLabelKey;
+
+        public async void LoadSponsorBlock(string bvid, string cid)
         {
-            if (m_sponsorBlockService == null) return;
-            if (SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK, SettingConstants.Player.DEFAULT_SPONSOR_BLOCK))
+            var key = bvid + "|" + cid;
+            if (m_sponsorLabelKey == key) return;
+            m_sponsorLabelKey = key;
+            SponsorLabels.Clear();
+            if (!SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK, false)) return;
+            try
             {
-                Task.Run(async () =>
+                var server = SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK_API, BiliLite.Controls.PlayerControl.DefaultSponsorBlockApi).TrimEnd('/');
+                if (string.IsNullOrWhiteSpace(server)) server = BiliLite.Controls.PlayerControl.DefaultSponsorBlockApi;
+                if (!server.EndsWith("/api", StringComparison.OrdinalIgnoreCase)) server += "/api";
+                using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+                var json = await client.GetStringAsync(server + "/skipSegments?videoID=" + Uri.EscapeDataString(bvid) + "&cid=" + Uri.EscapeDataString(cid));
+                if (VideoInfo?.Bvid != bvid || m_sponsorLabelKey != key) return;
+                var rows = JArray.Parse(json);
+                foreach (var row in rows.OfType<JObject>().Where(x => x.Value<string>("actionType") == "full" ||
+                    (x["segment"] is JArray range && range.Count == 2 && range[0].Value<double>() == 0 && range[1].Value<double>() == 0)))
                 {
-                    await m_sponsorBlockService?.LoadSponsorBlock(bvid);
-                });
+                    var category = row.Value<string>("category");
+                    if (BiliLite.Models.Common.Player.SponsorBlockPreferences.GetPolicy(category) == BiliLite.Models.Common.Player.SponsorSkipPolicy.Disabled) continue;
+                    var label = category == "exclusive_access" ? "独家访问 / 抢鲜体验" :
+                        BiliLite.Models.Common.Player.SponsorBlockPreferences.Categories.FirstOrDefault(x => x.Key == category)?.Name;
+                    if (!string.IsNullOrEmpty(label) && !SponsorLabels.Contains(label)) SponsorLabels.Add(label);
+                }
             }
+            catch (Exception ex) { _logger.Debug("视频标记加载失败：" + ex.Message); }
+
         }
 
         public async Task LoadVideoDetail(string id, bool isbvid = false)
@@ -296,6 +319,8 @@ namespace BiliLite.Modules
             try
             {
                 if (id.Length == 0) { throw new ArgumentException(nameof(id)); }
+                SponsorLabels.Clear();
+                m_sponsorLabelKey = null;
                 m_deferredDetailId = id;
                 m_deferredDetailIsBvid = isbvid;
                 m_needWebDetailRefetch = false;
@@ -338,6 +363,7 @@ namespace BiliLite.Modules
 
                 var videoInfoViewModel = m_mapper.Map<VideoDetailViewModel>(data.data);
                 VideoInfo = videoInfoViewModel;
+                LoadSponsorBlock(VideoInfo.Bvid, VideoInfo.Pages.FirstOrDefault()?.Cid ?? "");
                 // 标签/收藏夹/粉丝数/关注状态/用户点赞投币收藏状态不参与首播链路，详情基础信息就绪后立刻后台预取，避免页面上仍然空白。
                 _ = LoadFavorite(data.data.Aid);
                 _ = LoadVideoTags(data.data.Aid);
@@ -454,7 +480,6 @@ namespace BiliLite.Modules
                     }
                 }
 
-                LoadSponsorBlock(VideoInfo.Bvid);
             }
             catch (Exception ex)
             {

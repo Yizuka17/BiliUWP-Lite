@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using BiliLite.Models.Common.Player;
@@ -116,7 +116,7 @@ namespace BiliLite.Player.SubPlayers
                 AttachPlayerElement();
             });
 
-            var config = new MediaSourceConfig();
+            var config = new MediaSourceConfig { FastSeek = false };
             if (!string.IsNullOrWhiteSpace(m_realPlayInfo.UserAgent))
             {
                 config.FFmpegOptions.Add("user_agent", m_realPlayInfo.UserAgent);
@@ -149,6 +149,8 @@ namespace BiliLite.Player.SubPlayers
             }
 
             m_mediaPlayer = new MediaPlayer();
+
+            m_mediaPlayer.CommandManager.IsEnabled = false;
             m_mediaPlayer.AutoPlay = true;
             // 必须在赋值 Source 前把画面元素绑定到 MediaPlayer：
             // AutoPlay=true 会在 Source 赋值后立即开始播放，若播放时才绑定元素（Play() 内），

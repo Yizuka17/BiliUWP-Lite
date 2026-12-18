@@ -1,3 +1,5 @@
+param([switch]$UseCachedAssets)
+
 <#
 .SYNOPSIS
 检查并更新ShakaPlayer版本
@@ -21,6 +23,18 @@ $repoName = "BiliLite-WebPlayer"
 $assetsPath = Join-Path -Path $scriptDir -ChildPath "Assets/ShakaPlayer"
 $versionFile = Join-Path -Path $assetsPath -ChildPath "version.json"
 $tempZipPath = Join-Path -Path $env:TEMP -ChildPath "WebPlayer-latest.zip"
+
+# Explicit offline builds require complete, versioned assets already on disk.
+if ($UseCachedAssets) {
+    if (-not (Test-Path -LiteralPath $versionFile) -or -not (Test-Path -LiteralPath (Join-Path $assetsPath 'index.html'))) {
+        throw 'Cached WebPlayer assets are incomplete. Run a normal build to download them first.'
+    }
+    $cachedVersion = Get-Content -LiteralPath $versionFile -Raw | ConvertFrom-Json
+    if (-not $cachedVersion.tag -or -not $cachedVersion.commit) { throw 'Invalid cached WebPlayer version metadata.' }
+    Write-Host "Using cached WebPlayer: $($cachedVersion.tag) / $($cachedVersion.commit)"
+    exit 0
+}
+
 
 # 创建目录（如果不存在）
 if (-not (Test-Path -Path $assetsPath)) {

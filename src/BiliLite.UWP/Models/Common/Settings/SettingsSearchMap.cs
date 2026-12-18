@@ -7,6 +7,15 @@ namespace BiliLite.Models.Common.Settings
         private static IReadOnlyDictionary<string, string> _map = new Dictionary<string, string>()
         {
             // UISettings
+            { "缓存位置", "PerformanceSettings:SCCachePath" },
+            { "页面字体", "UISettings:SCFontFamily" },
+            { "下拉刷新时保留推荐列表", "UISettings:SCKeepRecommend" },
+            { "默认画质", "PlaySettings:SCDefaultQuality" },
+            { "默认音质", "PlaySettings:SCDefaultSoundQuality" },
+            { "自动播放下一条视频", "PlaySettings:SCAutoNextVideo" },
+            { "离开视频标签页时自动暂停", "PlaySettings:SCPauseInactiveTab" },
+            { "视频编码回退顺序", "PlaySettings:SCCodecPriority" },
+            { "字幕选择优先性", "PlaySettings:SCSubtitlePreference:SESub" },
             { "主题", "UISettings:SCTheme" },
             { "更改应用的日夜主题", "UISettings:SCTheme" },
             { "更改应用的边角锐度", "UISettings:SCStyle" },
@@ -70,7 +79,7 @@ namespace BiliLite.Models.Common.Settings
             { "播放倍速", "PlaySettings:BtnEditPlaySpeedMenu" },
             { "默认播放倍速", "PlaySettings:cbVideoSpeed" },
             { "临时播放倍速", "PlaySettings:cbRatePlaySpeed" },
-            { "空降助手", "PlaySettings:SpBlockCard" },
+            { "空降助手", "PlaySettings:SpBlockCard:SESponsorBlock" },
             { "连续播放分P视频", "PlaySettings:swAutoNext:SEPlayerAuto" },
             { "自动播放加载完成的视频", "PlaySettings:swAutoPlay:SEPlayerAuto" },
             { "播放器自动回落", "PlaySettings:swPlayerAutoFallback:SEPlayerType" },
@@ -91,11 +100,14 @@ namespace BiliLite.Models.Common.Settings
             { "播放源刷新间隔", "PlaySettings:NumAutoRefreshPlayUrlTime:SEPlaySource" },
             { "总是显示进度条", "PlaySettings:SwAlwaysShowVideoProgress:SEProgress" },
             { "自动最小化到播放窗口底部", "PlaySettings:SwShowVideoBottomProgress:SEProgress" },
-            { "自动打开 AI 字幕", "PlaySettings:swPlayerSettingAutoOpenAISubtitle:SESub" },
+            { "自动打开 AI 字幕", "PlaySettings:SCSubtitlePreference:SESub" },
             { "繁体字幕转简体", "PlaySettings:RoamingSettingToSimplified:SESub" },
             { "播放器部分选项控件类型设置", "PlaySettings:CbToolBarStyleType" },
             { "播放器按住手势行为", "PlaySettings:cbPlayerHoldingGestureAction" },
             { "双击播放器全屏", "PlaySettings:swPlayerSettingDoubleClickFullScreen" },
+            { "中间滑动进入/退出全屏", "PlaySettings:SwCenterSwipeFullScreen" },
+            { "上滑全屏", "PlaySettings:SwCenterSwipeFullScreen" },
+            { "全屏手势反向", "PlaySettings:SwFullScreenGestureReverse" },
 
             // Performance Settings
             { "图片质量", "PerformanceSettings:btnCleanImageCache" },
@@ -119,6 +131,7 @@ namespace BiliLite.Models.Common.Settings
             { "弹幕引擎", "VideoDanmakuSettings:cbDanmakuEngine" },
             { "DirectX 弹幕引擎", "VideoDanmakuSettings:cbDanmakuEngine" },
             { "寒霜弹幕使(DirectX)", "VideoDanmakuSettings:cbDanmakuEngine" },
+            { "投票弹幕胶囊", "VideoDanmakuSettings:VoteCapsuleSetting" },
             { "默认弹幕状态", "VideoDanmakuSettings:DanmuSettingState" },
             { "弹幕顶部距离", "VideoDanmakuSettings:numDanmakuTopMargin" },
             { "弹幕每秒最大数量", "VideoDanmakuSettings:numDanmakuMaxNum" },
