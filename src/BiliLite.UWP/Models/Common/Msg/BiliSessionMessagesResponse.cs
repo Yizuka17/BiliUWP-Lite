@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using BiliLite.ViewModels.Messages;
 using Newtonsoft.Json;
 
@@ -14,7 +14,7 @@ public class BiliSessionMessagesResponse
     // 所有消息中最小的序列号（最早）
     // 若无私信则为 18446744073709551615
     [JsonProperty("min_seqno")]
-    public long MinSeqno { get; set; }
+    public ulong MinSeqno { get; set; }
 
     // 所有消息中最大的序列号（最晚）
     // 若无私信则为 0

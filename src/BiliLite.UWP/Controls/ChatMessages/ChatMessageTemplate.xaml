@@ -7,6 +7,7 @@
     xmlns:controls="using:Microsoft.Toolkit.Uwp.UI.Controls">
     <dataTemplateSelectors:ChatMessageDataTemplateSelector x:Key="ChatMessageDataTemplateSelector" 
                                                            NotificationTemplate="{StaticResource ChatMessageNotification}"
+                                                           CardTemplate="{StaticResource ChatMessageCard}"
                                                            ImageTemplate="{StaticResource ChatMessageImage}"
                                                            TextTemplate="{StaticResource ChatMessageText}"
                                                            RevokeTemplate="{StaticResource ChatMessageRevoke}"
@@ -14,129 +15,68 @@
     </dataTemplateSelectors:ChatMessageDataTemplateSelector>
 
     <DataTemplate x:Key="ChatMessageText" x:DataType="msg:ChatMessage">
-        <Grid Margin="0 8">
-            <Grid Visibility="{Binding IsSelf,Converter={StaticResource DisplayConvert}}" Margin="10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Ellipse Width="40" Height="40" Margin="10,0,10,0"
-                                 VerticalAlignment="Top">
-                    <Ellipse.Fill>
-                        <ImageBrush ImageSource="{Binding Path=Face,Mode=OneWay,Converter={StaticResource ImageSourceConvert},ConverterParameter='42w'}"></ImageBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
-
-                <!--消息气泡-->
-                <Border Background="{ThemeResource ChatBorderColor}" 
-                                Grid.Column="1"
-                                CornerRadius="10" Padding="10" >
-                    <StackPanel>
-                        <TextBlock Text="{Binding TextContent.Content}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <Grid Visibility="{Binding IsSelf}" Margin="10" HorizontalAlignment="Right">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Ellipse Grid.Column="1" Width="40" Height="40" Margin="10,0,10,0"
-                                 VerticalAlignment="Top">
-                    <Ellipse.Fill>
-                        <ImageBrush ImageSource="{Binding Path=Face,Mode=OneWay,Converter={StaticResource ImageSourceConvert},ConverterParameter='42w'}"></ImageBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
-
-                <!--消息气泡-->
-                <Border Background="{ThemeResource ChatBorderColor}" 
-                                CornerRadius="10" Padding="10" >
-                    <Border.ContextFlyout>
-                        <MenuFlyout>
-                            <MenuFlyout.Items>
-                                <MenuFlyoutItem Command="{Binding RevokeCommand}" CommandParameter="{Binding}">撤回</MenuFlyoutItem>
-                            </MenuFlyout.Items>
-                        </MenuFlyout>
-                    </Border.ContextFlyout>
-                    <StackPanel HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding TextContent.Content}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-            </Grid>
+        <Grid Margin="8,6" ColumnSpacing="8" HorizontalAlignment="{Binding MessageAlignment}">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Ellipse Grid.Column="{Binding AvatarColumn}" Width="36" Height="36" VerticalAlignment="Top">
+                <Ellipse.Fill>
+                    <ImageBrush ImageSource="{Binding Face, Converter={StaticResource ImageSourceConvert}, ConverterParameter='42w'}"/>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Border Grid.Column="{Binding BubbleColumn}" Background="{ThemeResource ChatBorderColor}" CornerRadius="10" Padding="10" MaxWidth="480">
+                <Border.ContextFlyout>
+                    <MenuFlyout><MenuFlyoutItem Visibility="{Binding IsSelf}" Command="{Binding RevokeCommand}" CommandParameter="{Binding}">撤回</MenuFlyoutItem></MenuFlyout>
+                </Border.ContextFlyout>
+                <TextBlock Text="{Binding TextContent.Content}" TextWrapping="Wrap"/>
+            </Border>
         </Grid>
     </DataTemplate>
 
     <DataTemplate x:Key="ChatMessageImage" x:DataType="msg:ChatMessage">
-        <Grid Margin="0 8">
-            <Grid Visibility="{Binding IsSelf,Converter={StaticResource DisplayConvert}}" Margin="10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Ellipse Width="40" Height="40" Margin="10,0,10,0"
-                                 VerticalAlignment="Top">
-                    <Ellipse.Fill>
-                        <ImageBrush ImageSource="{Binding Path=Face,Mode=OneWay,Converter={StaticResource ImageSourceConvert},ConverterParameter='42w'}"></ImageBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
-
-                <!--消息气泡-->
-                <Border Background="{ThemeResource ChatBorderColor}" 
-                                Grid.Column="1"
-                                CornerRadius="10" Padding="10" >
-                    <StackPanel>
-                        <HyperlinkButton Padding="0" 
-                                         Command="{Binding ImageCommand}"
-                                         CommandParameter="{Binding ImageContent}">
-                            <controls:ImageEx  
-                                IsCacheEnabled="True" 
-                                PlaceholderSource="ms-appx:///Assets/Thumbnails/Placeholde.png"
-                                MaxHeight="150"
-                                MaxWidth="300"
-                                Source="{Binding ImageContent.Url}" ></controls:ImageEx>
-                        </HyperlinkButton>
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <Grid Visibility="{Binding IsSelf}" Margin="10" HorizontalAlignment="Right">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Ellipse Grid.Column="1" Width="40" Height="40" Margin="10,0,10,0"
-                                 VerticalAlignment="Top">
-                    <Ellipse.Fill>
-                        <ImageBrush ImageSource="{Binding Path=Face,Mode=OneWay,Converter={StaticResource ImageSourceConvert},ConverterParameter='42w'}"></ImageBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
-
-                <!--消息气泡-->
-                <Border Background="{ThemeResource ChatBorderColor}" 
-                                CornerRadius="10" Padding="10" >
-                    <Border.ContextFlyout>
-                        <MenuFlyout>
-                            <MenuFlyout.Items>
-                                <MenuFlyoutItem Command="{Binding RevokeCommand}" CommandParameter="{Binding}">撤回</MenuFlyoutItem>
-                            </MenuFlyout.Items>
-                        </MenuFlyout>
-                    </Border.ContextFlyout>
-                    <StackPanel HorizontalAlignment="Right">
-                        <HyperlinkButton Padding="0" 
-                                         Command="{Binding ImageCommand}"
-                                         CommandParameter="{Binding ImageContent}">
-                            <controls:ImageEx  
-                                IsCacheEnabled="True" 
-                                PlaceholderSource="ms-appx:///Assets/Thumbnails/Placeholde.png"
-                                MaxHeight="150"
-                                MaxWidth="300"
-                                Source="{Binding ImageContent.Url}" ></controls:ImageEx>
-                        </HyperlinkButton>
-                    </StackPanel>
-                </Border>
-            </Grid>
+        <Grid Margin="8,6" ColumnSpacing="8" HorizontalAlignment="{Binding MessageAlignment}">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Ellipse Grid.Column="{Binding AvatarColumn}" Width="36" Height="36" VerticalAlignment="Top">
+                <Ellipse.Fill>
+                    <ImageBrush ImageSource="{Binding Face, Converter={StaticResource ImageSourceConvert}, ConverterParameter='42w'}"/>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Border Grid.Column="{Binding BubbleColumn}" Background="{ThemeResource ChatBorderColor}" CornerRadius="10" Padding="6">
+                <Border.ContextFlyout>
+                    <MenuFlyout><MenuFlyoutItem Visibility="{Binding IsSelf}" Command="{Binding RevokeCommand}" CommandParameter="{Binding}">撤回</MenuFlyoutItem></MenuFlyout>
+                </Border.ContextFlyout>
+                <HyperlinkButton Padding="0" Command="{Binding ImageCommand}" CommandParameter="{Binding ImageContent}">
+                    <controls:ImageEx IsCacheEnabled="True" PlaceholderSource="ms-appx:///Assets/Thumbnails/Placeholde.png"
+                        MaxHeight="180" MaxWidth="300" Source="{Binding ImageContent.Url}"/>
+                </HyperlinkButton>
+            </Border>
         </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="ChatMessageCard" x:DataType="msg:ChatMessage">
+        <Border HorizontalAlignment="{Binding MessageAlignment}" Background="{ThemeResource ChatBorderColor}"
+                CornerRadius="{ThemeResource OverlayCornerRadius}" Margin="12,6" Padding="12" MaxWidth="460">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{Binding CardHeader}" Visibility="{Binding HasCardHeader}" TextWrapping="Wrap"
+                           FontWeight="{ThemeResource UiFontWeightSemiBold}"/>
+                <ItemsControl ItemsSource="{Binding Cards}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="msg:ChatMessageCard">
+                            <Grid Margin="0,4" ColumnSpacing="10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <controls:ImageEx Visibility="{Binding HasCover}" IsCacheEnabled="True"
+                                    Width="110" Height="70" Stretch="UniformToFill"
+                                    Source="{Binding ThumbnailUrl}"/>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="{ThemeResource UiFontWeightSemiBold}"/>
+                                    <TextBlock Text="{Binding PreviewDescription}" Visibility="{Binding HasDescription}" TextWrapping="Wrap"
+                                               MaxLines="{Binding PreviewLines}" TextTrimming="CharacterEllipsis" Opacity="0.75"/>
+                                    <HyperlinkButton Content="查看详情" Visibility="{Binding CanOpen}" Padding="0,4" Command="{Binding OpenCommand}" CommandParameter="{Binding Url}"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
     </DataTemplate>
 
     <DataTemplate x:Key="ChatMessageNotification" x:DataType="msg:ChatMessage">
@@ -196,7 +136,7 @@
             Width="136"
             Height="20"
             CornerRadius="10"
-            Background="LightGray"
+            Background="{ThemeResource ChatBorderColor}"
             BorderThickness="0">
             <!-- 文字内容 -->
             <TextBlock
@@ -204,14 +144,14 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 FontSize="12"
-                Foreground="Black"/>
+                Foreground="{ThemeResource TextColor}"/>
         </Border>
     </DataTemplate>
 
-    <DataTemplate x:Key="ChatMessageOther">
-        <Border BorderThickness="1" HorizontalAlignment="Stretch"  BorderBrush="#C8E5E9EF" CornerRadius="{ThemeResource ControlCornerRadius}">
+    <DataTemplate x:Key="ChatMessageOther" x:DataType="msg:ChatMessage">
+        <Border HorizontalAlignment="Center" CornerRadius="{ThemeResource ControlCornerRadius}">
             <StackPanel Margin="12">
-                <TextBlock TextWrapping="Wrap" >暂不支持的消息格式</TextBlock>
+                <TextBlock TextWrapping="Wrap" Text="{Binding DisplayText}" Opacity="0.8"/>
             </StackPanel>
         </Border>
     </DataTemplate>

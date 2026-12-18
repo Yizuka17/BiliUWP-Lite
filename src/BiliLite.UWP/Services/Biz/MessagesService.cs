@@ -35,6 +35,18 @@ namespace BiliLite.Services.Biz
         private string m_selfFace;
         private readonly string m_selfDevId;
         private long m_selfId;
+        private readonly Dictionary<long, UserInfo> m_userCards = new Dictionary<long, UserInfo>();
+        private readonly Dictionary<(int Type, string Id), ChatHistory> m_chatHistory = new Dictionary<(int, string), ChatHistory>();
+        private int m_chatRequestVersion;
+
+        private sealed class ChatHistory
+        {
+            public ObservableCollection<ChatMessage> Messages { get; set; }
+            public string FirstSeqno { get; set; }
+            public string LastSeqno { get; set; }
+            public bool HasMore { get; set; }
+            public DateTime UpdatedAt { get; set; }
+        }
 
         public MessagesService(IMapper mapper)
         {
@@ -43,54 +55,35 @@ namespace BiliLite.Services.Biz
                 SettingService.GetValue(SettingConstants.Account.MESSAGE_DEVICE_ID, Guid.NewGuid().ToString());
             m_messageApi = new MessageApi();
             m_commentApi = new CommentApi();
-        }
-
-        private async Task GetSelfInfo()
-        {
             m_selfId = SettingService.Account.UserID;
-            var api = m_messageApi.UserList([m_selfId]);
-            var results = await api.Request();
-            if (!results.status)
-                throw new CustomizedErrorException(results.message);
-            var data = await results.GetData<JObject>();
-            if (!data.success)
-                throw new CustomizedErrorException(data.message);
-
-            var userInfo =
-                JsonConvert.DeserializeObject<UserInfo>(JsonConvert.SerializeObject(data.data[$"{m_selfId}"]));
-            m_selfFace = userInfo.Face;
+            try { m_selfFace = SettingService.Account.Profile?.face; }
+            catch { m_selfFace = null; }
         }
 
         private async Task<List<UserInfo>> GetUserList(List<long> userIdList)
         {
-            if (string.IsNullOrEmpty(m_selfFace))
+            var missing = userIdList.Append(m_selfId).Where(id => id > 0 && !m_userCards.ContainsKey(id)).Distinct().ToList();
+            if (missing.Count > 0)
             {
-                await GetSelfInfo();
+                var results = await m_messageApi.UserList(missing).Request();
+                if (!results.status) throw new CustomizedErrorException(results.message);
+                var data = await results.GetData<JObject>();
+                if (data == null || !data.success) throw new CustomizedErrorException(data?.message ?? "用户信息加载失败");
+
+                foreach (var id in missing)
+                {
+                    var card = data.data?[id.ToString()]?.ToObject<UserInfo>();
+                    if (card != null) m_userCards[id] = card;
+                }
             }
-            var api = m_messageApi.UserList(userIdList);
-            var results = await api.Request();
-            if (!results.status)
-                throw new CustomizedErrorException(results.message);
-            var data = await results.GetData<JObject>();
-            if (!data.success)
-                throw new CustomizedErrorException(data.message);
-
-            var result = new List<UserInfo>();
-
-            foreach (var userId in userIdList)
-            {
-                var userInfo =
-                    JsonConvert.DeserializeObject<UserInfo>(JsonConvert.SerializeObject(data.data[$"{userId}"]));
-                result.Add(userInfo);
-            }
-
-            return result;
+            if (m_userCards.TryGetValue(m_selfId, out var self)) m_selfFace = self.Face;
+            return userIdList.Distinct().Where(m_userCards.ContainsKey).Select(id => m_userCards[id]).ToList();
         }
 
         private List<ChatContextViewModel> ConstructChatContexts(BiliMessageSessionResponse sessionResponse, List<UserInfo> UserList)
         {
             var chatContexts = m_mapper.Map<List<ChatContextViewModel>>(sessionResponse.SessionList);
-            var chatContextsDict = chatContexts.ToDictionary(x => x.ChatContextId);
+            var chatContextsDict = chatContexts.Where(x => x.Type == 1).GroupBy(x => x.ChatContextId).ToDictionary(x => x.Key, x => x.First());
 
             foreach (var userInfo in UserList)
             {
@@ -105,12 +98,13 @@ namespace BiliLite.Services.Biz
         public async Task<List<ChatContextViewModel>> GetChatContexts(MessagesViewModel viewModel,
             bool loadMore = false)
         {
+            if (viewModel.ChatContextLoading) return new List<ChatContextViewModel>();
             viewModel.ChatContextLoading = true;
             viewModel.HasMoreContexts = false;
             try
             {
                 var api = m_messageApi.MessageSessions();
-                if (loadMore && viewModel.ChatContexts.Any())
+                if (loadMore && viewModel.ChatContexts?.Any() == true)
                 {
                     api = m_messageApi.MessageSessions(endTime: viewModel.ChatContexts.Last().Time);
                 }
@@ -124,10 +118,11 @@ namespace BiliLite.Services.Biz
                     .Where(x => x.SessionType == 1 && x.SystemMsgType == 0)
                     .Select(x => x.TalkerId).ToList();
                 var userList = await GetUserList(userIdList);
-                var chatContexts = ConstructChatContexts(data.data, userList);
-                if (loadMore && viewModel.ChatContexts.Any())
+                var chatContexts = await Task.Run(() => ConstructChatContexts(data.data, userList));
+                if (loadMore && viewModel.ChatContexts?.Any() == true)
                 {
-                    viewModel.ChatContexts.AddRange(chatContexts);
+                    var existing = new HashSet<(int, string)>(viewModel.ChatContexts.Select(x => (x.Type, x.ChatContextId)));
+                    viewModel.ChatContexts.AddRange(chatContexts.Where(x => existing.Add((x.Type, x.ChatContextId))).ToList());
                 }
                 else
                 {
@@ -147,100 +142,126 @@ namespace BiliLite.Services.Biz
             }
         }
 
-        public async Task<List<ChatMessage>> GetChatMessages(MessagesViewModel viewModel, ChatContextViewModel chatContext,
-            bool loadMore = false)
+        public bool IsCurrentChat(MessagesViewModel viewModel, ChatContextViewModel chatContext)
+            => chatContext != null && viewModel.SelectedChatContext is ChatContextViewModel selected &&
+               selected.ChatContextId == chatContext.ChatContextId && selected.Type == chatContext.Type &&
+               m_selfId == SettingService.Account.UserID;
+
+        private static void ApplyHistory(MessagesViewModel viewModel, ChatHistory history)
         {
+            viewModel.ChatMessages = history.Messages;
+            viewModel.LastMsgId = history.FirstSeqno;
+            viewModel.NewMsgId = history.LastSeqno;
+            viewModel.HasMoreMessages = history.HasMore;
+        }
+
+        public async Task<List<ChatMessage>> GetChatMessages(MessagesViewModel viewModel, ChatContextViewModel chatContext,
+            bool loadMore = false, bool preferCache = false)
+        {
+            if (!IsCurrentChat(viewModel, chatContext)) return new List<ChatMessage>();
+            if (loadMore && (viewModel.ChatMessagesLoading || !viewModel.HasMoreMessages)) return new List<ChatMessage>();
+
+            var key = (chatContext.Type, chatContext.ChatContextId);
+            var version = ++m_chatRequestVersion;
+            m_chatHistory.TryGetValue(key, out var cached);
+            if (!loadMore)
+            {
+                ApplyHistory(viewModel, cached ?? new ChatHistory { Messages = new ObservableCollection<ChatMessage>() });
+                if (preferCache && cached != null && chatContext.UnreadMsgCount == 0 &&
+                    (DateTime.UtcNow - cached.UpdatedAt).TotalSeconds < 60)
+                {
+                    viewModel.ChatMessagesLoading = false;
+                    return cached.Messages.ToList();
+                }
+            }
+
             viewModel.ChatMessagesLoading = true;
-            viewModel.HasMoreMessages = false;
             try
             {
                 var api = m_messageApi.SessionMsgs(chatContext.ChatContextId, chatContext.Type);
+                if (loadMore && cached?.Messages.Count > 0)
+                    api = m_messageApi.SessionMsgs(chatContext.ChatContextId, chatContext.Type, beginSeqno: "0", endSeqno: cached.FirstSeqno);
 
-                if (loadMore && viewModel.ChatMessages.Any())
+                var result = await api.Request();
+                if (!result.status) throw new CustomizedErrorException(result.message);
+                var data = await result.GetData<BiliSessionMessagesResponse>();
+                if (data == null || !data.success) throw new CustomizedErrorException(data?.message ?? "加载私信失败");
+
+                var selfId = m_selfId.ToString();
+                var selfFace = m_selfFace;
+                var chatMessages = await Task.Run(() =>
                 {
-                    api = m_messageApi.SessionMsgs(chatContext.ChatContextId, chatContext.Type, beginSeqno: "0",
-                        endSeqno: viewModel.LastMsgId);
-                }
-
-                var results = await api.Request();
-                if (!results.status)
-                    throw new CustomizedErrorException(results.message);
-                var data = await results.GetData<BiliSessionMessagesResponse>();
-                if (!data.success)
-                    throw new CustomizedErrorException(data.message);
-
-                var chatMessages = new List<ChatMessage>();
-
-                foreach (var message in data.data.Messages)
-                {
-                    try
+                    var messages = new List<ChatMessage>();
+                    foreach (var message in data.data.Messages ?? new List<BiliSessionPrivateMessage>())
                     {
-                        var chatMessage = m_mapper.Map<ChatMessage>(message);
-                        if (chatMessage.UserId == chatContext.ChatContextId)
+                        if (message.SysCancel || message.MsgType == ChatMsgType.SystemRevoke) continue;
+                        try
                         {
-                            chatMessage.Face = chatContext.Cover;
-                            chatMessage.UserName = chatContext.Title;
+                            var chatMessage = m_mapper.Map<ChatMessage>(message);
+                            if (chatMessage.UserId == chatContext.ChatContextId)
+                            {
+                                chatMessage.Face = chatContext.Cover;
+                                chatMessage.UserName = chatContext.Title;
+                            }
+                            if (chatMessage.UserId == selfId)
+                            {
+                                chatMessage.IsSelf = true;
+                                chatMessage.Face = selfFace;
+                                chatMessage.RevokeCommand = new RelayCommand<ChatMessage>(CommandRevoke);
+                            }
+                            chatMessage.ImageCommand = new RelayCommand<object>(OpenImage);
+                            chatMessage.NotificationActionCommand = new RelayCommand<object>(NotificationMsgDoAction);
+                            chatMessage.UpdateContent();
+                            messages.Add(chatMessage);
                         }
-
-                        if (chatMessage.UserId == SettingService.Account.UserID.ToString())
-                        {
-                            chatMessage.IsSelf = true;
-                            chatMessage.Face = m_selfFace;
-                            chatMessage.RevokeCommand = new RelayCommand<ChatMessage>(CommandRevoke);
-                        }
-
-                        chatMessage.ImageCommand = new RelayCommand<object>(OpenImage);
-                        chatMessage.NotificationActionCommand = new RelayCommand<object>(NotificationMsgDoAction);
-
-                        chatMessage.UpdateContent();
-
-                        chatMessages.Insert(0, chatMessage);
+                        catch (Exception ex) { _logger.Warn("私信解析失败", ex); }
                     }
-                    catch (Exception ex)
-                    {
-                        _logger.Error(ex.Message, ex);
-                    }
-                }
+                    messages.Reverse();
+                    return messages;
+                });
 
-                if (loadMore && viewModel.ChatContexts.Any())
+                if (version != m_chatRequestVersion || !IsCurrentChat(viewModel, chatContext)) return new List<ChatMessage>();
+
+                var allMessages = loadMore && cached != null
+                    ? chatMessages.Concat(cached.Messages).GroupBy(x => x.ChatMessageId).Select(x => x.First())
+                    : chatMessages;
+                var history = new ChatHistory
                 {
-                    // 反转 chatMessages 列表以保持正确的顺序
-                    var reversedChatMessages = chatMessages.AsEnumerable().Reverse();
-
-                    // 将反转后的消息插入到 viewModel.ChatMessages 列表的前面
-                    foreach (var chatMessage in reversedChatMessages)
-                    {
-                        viewModel.ChatMessages.Insert(0, chatMessage);
-                    }
-                }
-                else
+                    Messages = new ObservableCollection<ChatMessage>(allMessages),
+                    FirstSeqno = data.data.MinSeqno.ToString(),
+                    LastSeqno = loadMore && cached != null ? cached.LastSeqno : data.data.MaxSeqno.ToString(),
+                    HasMore = data.data.HasMore,
+                    UpdatedAt = DateTime.UtcNow,
+                };
+                m_chatHistory[key] = history;
+                if (m_chatHistory.Count > 12)
                 {
-                    viewModel.ChatMessages = new ObservableCollection<ChatMessage>(chatMessages);
+                    var oldest = m_chatHistory.Where(entry => entry.Key != key).OrderBy(entry => entry.Value.UpdatedAt).First();
+                    m_chatHistory.Remove(oldest.Key);
                 }
-
-                viewModel.LastMsgId = data.data.MinSeqno.ToString();
-                if (!loadMore)
-                    viewModel.NewMsgId = data.data.MaxSeqno.ToString();
-                viewModel.HasMoreMessages = data.data.HasMore;
-
+                ApplyHistory(viewModel, history);
+                _logger.Debug($"私信加载 {chatMessages.Count} 条，类型: {string.Join(", ", chatMessages.GroupBy(item => item.MsgType).Select(group => $"{(int)group.Key}:{group.Count()}"))}");
                 return chatMessages;
             }
             catch (Exception ex)
             {
-                HandleError(ex);
+                if (version == m_chatRequestVersion && IsCurrentChat(viewModel, chatContext)) HandleError(ex);
                 return new List<ChatMessage>();
             }
             finally
             {
-                viewModel.ChatMessagesLoading = false;
+                if (version == m_chatRequestVersion && IsCurrentChat(viewModel, chatContext))
+                    viewModel.ChatMessagesLoading = false;
             }
         }
 
         public async Task SetReaded(MessagesViewModel viewModel, ChatContextViewModel chatContext)
         {
+            if (!IsCurrentChat(viewModel, chatContext) || chatContext.UnreadMsgCount == 0 || string.IsNullOrWhiteSpace(viewModel.NewMsgId) || viewModel.NewMsgId == "0") return;
+            var seqno = viewModel.NewMsgId;
             try
             {
-                var api = m_messageApi.UpdateAck(chatContext.ChatContextId, chatContext.Type, viewModel.NewMsgId);
+                var api = m_messageApi.UpdateAck(chatContext.ChatContextId, chatContext.Type, seqno);
                 var results = await api.Request();
                 if (!results.status)
                     throw new CustomizedErrorException(results.message);
@@ -317,6 +338,7 @@ namespace BiliLite.Services.Biz
                 viewModel.HasMoreReplyMe = !data.data.Cursor.IsEnd;
                 viewModel.ReplyMeCurseId = data.data.Cursor.Id;
                 viewModel.ReplyMeCurseTime = data.data.Cursor.Time;
+                viewModel.ReplyUpdatedAt = DateTime.UtcNow;
                 _ = RefreshUnreadAsync(viewModel);
                 return messages;
             }
@@ -418,6 +440,7 @@ namespace BiliLite.Services.Biz
                     viewModel.HasMoreLikes = hasMore;
                     viewModel.LikeCursorId = cursor?.Value<long?>("id");
                     viewModel.LikeCursorTime = cursor?.Value<long?>("time");
+                    viewModel.LikeUpdatedAt = DateTime.UtcNow;
                 }
                 else
                 {
@@ -425,6 +448,7 @@ namespace BiliLite.Services.Biz
                     viewModel.HasMoreAt = hasMore;
                     viewModel.AtCursorId = cursor?.Value<long?>("id");
                     viewModel.AtCursorTime = cursor?.Value<long?>("time");
+                    viewModel.AtUpdatedAt = DateTime.UtcNow;
                 }
                 _ = RefreshUnreadAsync(viewModel);
             }
@@ -533,7 +557,9 @@ namespace BiliLite.Services.Biz
                 chatMessage.ContentStr = messageType == 1 ? data.data["msg_content"].ToString() : content;
                 chatMessage.UpdateContent();
 
-                viewModel.ChatMessages.Add(chatMessage);
+                if (IsCurrentChat(viewModel, chatContext)) viewModel.ChatMessages?.Add(chatMessage);
+                else if (m_chatHistory.TryGetValue((chatContext.Type, chatContext.ChatContextId), out var history))
+                    history.Messages.Add(chatMessage);
 
                 return chatMessage;
             }

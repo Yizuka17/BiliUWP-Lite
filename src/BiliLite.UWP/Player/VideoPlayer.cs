@@ -53,6 +53,7 @@ namespace BiliLite.Player
         private bool m_keepPausedAfterSeek;
         private double m_bufferCache;
         private DateTime m_bufferingSuspectStartUtc = DateTime.MinValue;
+        private DateTime m_lastNativeRateChange = DateTime.MinValue;
         private int m_handlingPlayerError;
         private int m_loadVersion;
         private DateTime m_lastBufferingUiNotifyAt = DateTime.MinValue;
@@ -280,6 +281,9 @@ namespace BiliLite.Player
 
         public async Task SetRate(double value)
         {
+            if (m_rate != value && m_subPlayer is DashNativeSubPlayer &&
+                m_playerController.PlayState.IsPlaying && !m_playerController.PauseState.IsPaused)
+                m_lastNativeRateChange = DateTime.UtcNow;
             m_rate = value;
             if (m_subPlayer != null) await m_subPlayer.SetRate(value);
         }
@@ -584,7 +588,7 @@ namespace BiliLite.Player
         {
             await RunOnUiThreadAsync(async () =>
             {
-                if (m_playerController.PlayState.IsBuffering)
+                if (!ReferenceEquals(sender, m_subPlayer) || m_playerController.PlayState.IsBuffering)
                 {
                     return;
                 }
@@ -593,8 +597,11 @@ namespace BiliLite.Player
                 // 若在确认窗口内来了 BufferingEnded 则视为瞬态抖动，不进入缓冲态，也不触发重复 Play()
                 var suspectStart = DateTime.UtcNow;
                 m_bufferingSuspectStartUtc = suspectStart;
-                await Task.Delay(BufferingConfirmDelay);
-                if (m_playerController.PlayState.IsBuffering || m_bufferingSuspectStartUtc != suspectStart)
+                var rateTransition = sender is DashNativeSubPlayer &&
+                    suspectStart - m_lastNativeRateChange < TimeSpan.FromMilliseconds(750);
+                await Task.Delay(rateTransition ? TimeSpan.FromMilliseconds(550) : BufferingConfirmDelay);
+                if (!ReferenceEquals(sender, m_subPlayer) || m_playerController.PlayState.IsBuffering ||
+                    m_bufferingSuspectStartUtc != suspectStart)
                 {
                     return;
                 }
@@ -608,6 +615,7 @@ namespace BiliLite.Player
         {
             await RunOnUiThreadAsync(async () =>
             {
+                if (!ReferenceEquals(sender, m_subPlayer)) return;
                 m_bufferingSuspectStartUtc = DateTime.MinValue;
 
                 if (!m_playerController.PlayState.IsBuffering)
@@ -633,7 +641,11 @@ namespace BiliLite.Player
 
                 EmitBufferingChanged(false);
 
-                await m_playerController.PlayState.Play();
+                if (!m_keepPausedAfterSeek && !m_playerController.PauseState.IsPaused &&
+                    m_subPlayer is DashNativeSubPlayer native && native.IsPlaybackAlreadyRunning)
+                    m_playerController.SettlePlayStateToPlaying();
+                else
+                    await m_playerController.PlayState.Play();
 
                 // 仅当缓冲前本来是暂停态（包括暂停态拖动进度）时保持暂停。
                 // 播放中 Seek 后进入缓冲，完成后应继续播放，不应再被错误暂停。

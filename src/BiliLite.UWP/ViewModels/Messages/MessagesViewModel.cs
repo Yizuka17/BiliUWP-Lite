@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using BiliLite.Models.Attributes;
 using BiliLite.Models.Common.Msg;
@@ -44,6 +45,9 @@ namespace BiliLite.ViewModels.Messages
         [DependsOn(nameof(UnreadCount))]
         public string UnreadLabel => UnreadCount > 99 ? "99+" : UnreadCount.ToString();
         public bool UnreadLoading { get; set; }
+        [DoNotNotify] public DateTime ReplyUpdatedAt { get; set; }
+        [DoNotNotify] public DateTime AtUpdatedAt { get; set; }
+        [DoNotNotify] public DateTime LikeUpdatedAt { get; set; }
         public ObservableCollection<ReplyMeMessageViewModel> LikeMessages { get; set; }
         public ObservableCollection<ReplyMeMessageViewModel> AtMessages { get; set; }
         public bool LikeLoading { get; set; }

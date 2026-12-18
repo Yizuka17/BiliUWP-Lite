@@ -1,4 +1,4 @@
-﻿using BiliLite.Extensions;
+using BiliLite.Extensions;
 using BiliLite.Models.Common;
 using BiliLite.Models.Common.Comment;
 using BiliLite.Modules;
@@ -211,6 +211,11 @@ namespace BiliLite.ViewModels.Comment
         public string ReplyText { get; set; }
 
         public bool ShowTop { get; set; } = false;
+        [DependsOn(nameof(ShowTop), nameof(IsThreadRoot))]
+        public Windows.UI.Xaml.Visibility PinnedBadgeVisibility => ShowTop && !IsThreadRoot
+            ? Windows.UI.Xaml.Visibility.Visible : Windows.UI.Xaml.Visibility.Collapsed;
+        [DependsOn(nameof(ShowTop), nameof(IsThreadRoot))]
+        public string PinnedBadgeText => ShowTop && !IsThreadRoot ? "[置顶]" : "";
 
         public RelayCommand<object> LaunchUrlCommand { get; private set; }
 

@@ -29,6 +29,7 @@ namespace BiliLite.Pages
         private readonly MessagesService m_messagesService;
         private readonly MessagesViewModel m_viewModel;
         private readonly EmoteViewModel m_emoteViewModel;
+        private bool m_chatHistoryArmed;
 
         public MessagesPage()
         {
@@ -37,6 +38,10 @@ namespace BiliLite.Pages
             m_messagesService = App.ServiceProvider.GetRequiredService<MessagesService>();
             this.InitializeComponent();
             pivot.SelectionChanged += MessagePivot_SelectionChanged;
+            ChatMessageListView.AddHandler(UIElement.PointerPressedEvent,
+                new Windows.UI.Xaml.Input.PointerEventHandler((_, _) => m_chatHistoryArmed = true), true);
+            ChatMessageListView.AddHandler(UIElement.PointerWheelChangedEvent,
+                new Windows.UI.Xaml.Input.PointerEventHandler((_, _) => m_chatHistoryArmed = true), true);
         }
 
         private async void MessagePivot_SelectionChanged(object sender, SelectionChangedEventArgs args)
@@ -44,16 +49,28 @@ namespace BiliLite.Pages
             // Loading a notification feed can mark it read on the server. Fetch it only when its tab is selected.
             switch (pivot.SelectedIndex)
             {
-                case 1: await m_messagesService.GetReplyMeMsgs(m_viewModel); break;
-                case 2: await m_messagesService.GetNotificationsAsync(m_viewModel, false); break;
-                case 3: await m_messagesService.GetNotificationsAsync(m_viewModel, true); break;
+                case 1 when m_viewModel.ReplyMeMessages == null || (DateTime.UtcNow - m_viewModel.ReplyUpdatedAt).TotalSeconds >= 60:
+                    await m_messagesService.GetReplyMeMsgs(m_viewModel); break;
+                case 2 when m_viewModel.AtMessages == null || (DateTime.UtcNow - m_viewModel.AtUpdatedAt).TotalSeconds >= 60:
+                    await m_messagesService.GetNotificationsAsync(m_viewModel, false); break;
+                case 3 when m_viewModel.LikeMessages == null || (DateTime.UtcNow - m_viewModel.LikeUpdatedAt).TotalSeconds >= 60:
+                    await m_messagesService.GetNotificationsAsync(m_viewModel, true); break;
             }
+        }
+
+        private void ChatContext_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is ChatContextViewModel chat && !ReferenceEquals(ChatContextListView.SelectedItem, chat))
+                ChatContextListView.SelectedItem = chat;
         }
 
         private async void ChatContextListView_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (ChatContextListView.SelectedValue is not ChatContextViewModel chatContext) return;
-            await m_messagesService.GetChatMessages(m_viewModel, chatContext);
+            m_chatHistoryArmed = false;
+            m_viewModel.SelectedChatContext = chatContext;
+            await m_messagesService.GetChatMessages(m_viewModel, chatContext, preferCache: true);
+            if (!m_messagesService.IsCurrentChat(m_viewModel, chatContext)) return;
             ScrollToLatestMessage();
 #if !DEBUG
             await m_messagesService.SetReaded(m_viewModel, chatContext);
@@ -62,7 +79,7 @@ namespace BiliLite.Pages
 
         private void ScrollToLatestMessage()
         {
-            if (m_viewModel.ChatMessages.Count <= 0) return;
+            if (m_viewModel.ChatMessages == null || m_viewModel.ChatMessages.Count == 0) return;
             var lastItem = m_viewModel.ChatMessages.Last();
             ChatMessageListView.ScrollIntoView(lastItem);
         }
@@ -72,11 +89,18 @@ namespace BiliLite.Pages
             await m_messagesService.GetChatContexts(m_viewModel, true);
         }
 
+        private void AutoLoadOlderMessages_OnClick(object sender, RoutedEventArgs e)
+        {
+            if (m_chatHistoryArmed) LoadMoreMessages_OnClick(sender, e);
+        }
+
         private async void LoadMoreMessages_OnClick(object sender, RoutedEventArgs e)
         {
-            var currentMsg = m_viewModel.ChatMessages.First();
-            await m_messagesService.GetChatMessages(m_viewModel, m_viewModel.SelectedChatContext, true);
-            ChatMessageListView.ScrollIntoView(currentMsg);
+            var chat = m_viewModel.SelectedChatContext;
+            var currentMsg = m_viewModel.ChatMessages?.FirstOrDefault();
+            if (currentMsg == null || m_viewModel.ChatMessagesLoading) return;
+            await m_messagesService.GetChatMessages(m_viewModel, chat, true);
+            if (m_messagesService.IsCurrentChat(m_viewModel, chat)) ChatMessageListView.ScrollIntoView(currentMsg);
         }
 
         private async void RefreshContexts_OnClick(object sender, RoutedEventArgs e)
@@ -109,8 +133,9 @@ namespace BiliLite.Pages
         private async System.Threading.Tasks.Task RefreshMessagesAsync()
         {
             if (m_viewModel.ChatMessagesLoading || m_viewModel.SelectedChatContext == null) return;
-            await m_messagesService.GetChatMessages(m_viewModel, m_viewModel.SelectedChatContext);
-            ScrollToLatestMessage();
+            var chat = m_viewModel.SelectedChatContext;
+            await m_messagesService.GetChatMessages(m_viewModel, chat);
+            if (m_messagesService.IsCurrentChat(m_viewModel, chat)) ScrollToLatestMessage();
         }
 
         private async void OpenWeb_OnClick(object sender, RoutedEventArgs e)

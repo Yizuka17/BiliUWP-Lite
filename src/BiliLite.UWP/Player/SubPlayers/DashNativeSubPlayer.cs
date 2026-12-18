@@ -108,6 +108,9 @@ namespace BiliLite.Player.SubPlayers
         }
 
         public override bool IsBuffering => m_isBuffering;
+        internal bool IsPlaybackAlreadyRunning
+            => m_mediaPlayer?.PlaybackSession?.PlaybackState == MediaPlaybackState.Playing &&
+               (m_timelineController == null || m_timelineController.State == MediaTimelineControllerState.Running);
 
         public override double BufferCache => m_bufferCache;
 

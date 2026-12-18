@@ -88,8 +88,9 @@
                     </Grid.ColumnDefinitions>
                     <Grid>
                         <muxc:RefreshContainer RefreshRequested="PullContextsRequested">
-                        <ScrollViewer Width="320" VerticalScrollBarVisibility="Auto">
-                            <ListView  ItemsSource="{x:Bind m_viewModel.ChatContexts,Mode=OneWay}"
+                            <ListView Width="320" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  IsItemClickEnabled="True" ItemClick="ChatContext_ItemClick"
+                                  ItemsSource="{x:Bind m_viewModel.ChatContexts,Mode=OneWay}"
                                   SelectionChanged="ChatContextListView_OnSelectionChanged"
                                   SelectedItem="{x:Bind m_viewModel.SelectedChatContext,Mode=TwoWay}"
                                   x:Name="ChatContextListView">
@@ -138,7 +139,6 @@
                                     </StackPanel>
                                 </ListView.Footer>
                             </ListView>
-                        </ScrollViewer>
                         </muxc:RefreshContainer>
 
                         <Button Visibility="{x:Bind Path=m_viewModel.ChatContextLoading,Mode=OneWay,Converter={StaticResource DisplayConvert}}"
@@ -162,12 +162,18 @@
 
                         <!-- 聊天消息列表 -->
                         <muxc:RefreshContainer Grid.Row="1" RefreshRequested="PullMessagesRequested">
-                        <ListView  x:Name="ChatMessageListView"
+                        <ListView x:Name="ChatMessageListView" SelectionMode="None"
               ItemTemplateSelector="{StaticResource ChatMessageDataTemplateSelector}"
               ItemsSource="{x:Bind m_viewModel.ChatMessages,Mode=OneWay}">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Padding" Value="0"/>
+                                </Style>
+                            </ListView.ItemContainerStyle>
                             <ListView.Header>
                                 <StackPanel>
-                                    <controls:AutoLoadMoreButton Click="LoadMoreMessages_OnClick" AutomaticLoad="LoadMoreMessages_OnClick"  Visibility="{x:Bind Path=m_viewModel.HasMoreMessages,Mode=OneWay}" Foreground="Gray" HorizontalAlignment="Center" >
+                                    <controls:AutoLoadMoreButton Click="LoadMoreMessages_OnClick" AutomaticLoad="AutoLoadOlderMessages_OnClick" Loading="{x:Bind m_viewModel.ChatMessagesLoading,Mode=OneWay}"  Visibility="{x:Bind Path=m_viewModel.HasMoreMessages,Mode=OneWay}" Foreground="Gray" HorizontalAlignment="Center" >
                                         <TextBlock>加载更多</TextBlock>
                                     </controls:AutoLoadMoreButton>
                                     <muxc:ProgressRing Width="50" Height="50" IsActive="True" HorizontalAlignment="Center" Visibility="{x:Bind Path=m_viewModel.ChatMessagesLoading,Mode=OneWay}"></muxc:ProgressRing>

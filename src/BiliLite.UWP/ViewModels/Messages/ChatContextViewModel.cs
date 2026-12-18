@@ -26,7 +26,7 @@ public class ChatContextViewModel : BaseViewModel
         set
         {
             m_chatMessage = value;
-            m_chatMessage.UpdateContent();
+            m_chatMessage?.UpdateContent();
         }
     }
 

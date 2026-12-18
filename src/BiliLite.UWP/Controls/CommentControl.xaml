@@ -372,9 +372,8 @@
                         VerticalAlignment="Center"
                         FontSize="14"
                         Foreground="{StaticResource SystemAccentColor}"
-                        Visibility="{x:Bind ShowTop}">
-                        [置顶]
-                    </TextBlock>
+                        Visibility="{Binding PinnedBadgeVisibility, Mode=OneWay, FallbackValue=Collapsed}"
+                        Text="{Binding PinnedBadgeText, Mode=OneWay}" />
                     <TextBlock
                         VerticalAlignment="Center"
                         Text="{x:Bind Path=Member.Uname}"
