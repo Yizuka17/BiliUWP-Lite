@@ -27,9 +27,15 @@ namespace BiliLite.Controls
     // owns its pages, selection, data templates and swipe behavior.
     public static class PivotIndicatorAnimation
     {
+        private const float MarkerWidth = 18;
+        private const float MarkerHeight = 3;
+        private static readonly Vector2 MarkerSize = new Vector2(MarkerWidth, MarkerHeight);
+
         private sealed class IndicatorState
         {
-            public SpriteVisual Visual;
+            public ShapeVisual Visual;
+            public CompositionRoundedRectangleGeometry Geometry;
+            public CompositionSpriteShape Shape;
             public CompositionColorBrush Brush;
             public Vector3 Target;
             public bool HasTarget;
@@ -50,10 +56,18 @@ namespace BiliLite.Controls
         {
             if (Indicators.TryGetValue(navigation, out _)) return;
             var compositor = ElementCompositionPreview.GetElementVisual(navigation).Compositor;
-            var state = new IndicatorState { Visual = compositor.CreateSpriteVisual() };
-            state.Brush = compositor.CreateColorBrush(Colors.Transparent);
-            state.Visual.Brush = state.Brush;
-            state.Visual.Size = new Vector2(18, 3);
+            var state = new IndicatorState
+            {
+                Visual = compositor.CreateShapeVisual(),
+                Geometry = compositor.CreateRoundedRectangleGeometry(),
+                Brush = compositor.CreateColorBrush(Colors.Transparent)
+            };
+            state.Geometry.Size = MarkerSize;
+            state.Geometry.CornerRadius = new Vector2(MarkerHeight / 2);
+            state.Shape = compositor.CreateSpriteShape(state.Geometry);
+            state.Shape.FillBrush = state.Brush;
+            state.Visual.Shapes.Add(state.Shape);
+            state.Visual.Size = new Vector2(Math.Max(MarkerWidth, (float)navigation.ActualWidth), MarkerHeight);
             state.Visual.Opacity = 0;
             Indicators.Add(navigation, state);
             navigation.Resources["NavigationViewSelectionIndicatorForeground"] = new SolidColorBrush(Colors.Transparent);
@@ -91,7 +105,10 @@ namespace BiliLite.Controls
             }
             navigation.Resources.Remove("NavigationViewSelectionIndicatorForeground");
             ElementCompositionPreview.SetElementChildVisual(navigation, null);
+            state.Visual.Shapes.Clear();
             state.Visual.Dispose();
+            state.Shape.Dispose();
+            state.Geometry.Dispose();
             state.Brush.Dispose();
             Indicators.Remove(navigation);
         }
@@ -166,8 +183,11 @@ namespace BiliLite.Controls
                     }
                 }
                 var point = container.TransformToVisual(navigation).TransformPoint(new Point());
-                var target = new Vector3((float)(point.X + (container.ActualWidth - 18) / 2),
-                    (float)(point.Y + container.ActualHeight - 3), 0);
+                // The drawing surface accommodates a spanning marker while its geometry
+                // animates independently, preserving circular caps at every width.
+                state.Visual.Size = new Vector2(Math.Max(MarkerWidth, (float)navigation.ActualWidth), MarkerHeight);
+                var target = new Vector3((float)(point.X + (container.ActualWidth - MarkerWidth) / 2),
+                    (float)(point.Y + container.ActualHeight - MarkerHeight), 0);
                 var resources = App.ServiceProvider.GetService<ThemeService>()?.AccentThemeResource;
                 var accent = resources != null && resources.ContainsKey("SystemAccentColor") &&
                     resources["SystemAccentColor"] is Color custom ? custom : new UISettings().GetColorValue(UIColorType.Accent);
@@ -180,9 +200,9 @@ namespace BiliLite.Controls
                 if (!state.HasTarget || !changed || !new UISettings().AnimationsEnabled)
                 {
                     state.Visual.StopAnimation(nameof(Visual.Offset));
-                    state.Visual.StopAnimation(nameof(Visual.Scale));
+                    state.Geometry.StopAnimation(nameof(CompositionRoundedRectangleGeometry.Size));
                     state.Visual.Offset = target;
-                    state.Visual.Scale = Vector3.One;
+                    state.Geometry.Size = MarkerSize;
                 }
                 else
                 {
@@ -197,13 +217,13 @@ namespace BiliLite.Controls
                     offset.InsertExpressionKeyFrame(0f, "this.StartingValue");
                     offset.InsertKeyFrame(bridge, new Vector3(Math.Min(state.Target.X, target.X), target.Y, 0), stretch);
                     offset.InsertKeyFrame(1, target, settle);
-                    var scale = compositor.CreateVector3KeyFrameAnimation();
-                    scale.Duration = offset.Duration;
-                    scale.InsertExpressionKeyFrame(0f, "this.StartingValue");
-                    scale.InsertKeyFrame(bridge, new Vector3(1 + Math.Abs(target.X - state.Target.X) / 18, 1, 1), stretch);
-                    scale.InsertKeyFrame(1, Vector3.One, settle);
+                    var size = compositor.CreateVector2KeyFrameAnimation();
+                    size.Duration = offset.Duration;
+                    size.InsertExpressionKeyFrame(0f, "this.StartingValue");
+                    size.InsertKeyFrame(bridge, new Vector2(MarkerWidth + Math.Abs(target.X - state.Target.X), MarkerHeight), stretch);
+                    size.InsertKeyFrame(1, MarkerSize, settle);
                     state.Visual.StartAnimation(nameof(Visual.Offset), offset);
-                    state.Visual.StartAnimation(nameof(Visual.Scale), scale);
+                    state.Geometry.StartAnimation(nameof(CompositionRoundedRectangleGeometry.Size), size);
                 }
                 state.Target = target;
                 state.Selection = selected;

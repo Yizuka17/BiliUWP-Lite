@@ -120,6 +120,8 @@ namespace BiliLite.Services
                 return appKey;
             }
 
+            internal static void ResetLoginAppKeyCache() => _loginAppKey = null;
+
             public static void SetLoginAppKeySecret(ApiKeyInfo appKeySecret)
             {
                 var keySecretPair = $"{appKeySecret.Appkey}:{appKeySecret.Secret}";

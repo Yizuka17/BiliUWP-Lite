@@ -1,4 +1,4 @@
-﻿using BiliLite.Extensions;
+using BiliLite.Extensions;
 using BiliLite.Models.Common;
 using BiliLite.Services;
 using Microsoft.Toolkit.Uwp.Helpers;
@@ -38,11 +38,17 @@ namespace BiliLite.Controls.Settings
                             var service = App.ServiceProvider.GetRequiredService<SettingsImportExportService>();
                             if ((string)button.Tag == "exportJson")
                             {
-                                if (await service.ExportJsonSettings())
+                                if (await service.ExportJsonSettings(IncludeAccount.IsChecked == true))
                                     NotificationShowExtensions.ShowMessageToast("设置备份成功");
                             }
                             else if (await service.ImportJsonSettings())
                             {
+                                if (service.RestoredAccount)
+                                {
+                                    await CoreApplication.RequestRestartAsync(string.Empty);
+                                    NotificationShowExtensions.ShowMessageToast("账户已恢复，请重新启动应用以完成登录");
+                                    return;
+                                }
                                 var restart = new ContentDialog
                                 {
                                     Title = "设置恢复成功",

@@ -2,6 +2,8 @@ using ArtisanCode.SimpleAesEncryption;
 using BiliLite.Extensions;
 using BiliLite.Extensions.Notifications;
 using BiliLite.Models.Attributes;
+using BiliLite.Models;
+using Microsoft.Extensions.DependencyInjection;
 using BiliLite.Models.Common;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -287,10 +289,103 @@ namespace BiliLite.Services
                 !field.Name.Contains("SECRET") && !field.Name.Contains("COOKIE");
         }
 
-        public async Task<bool> ExportJsonSettings()
+        private sealed class AccountBackup
+        {
+            [JsonProperty("accessKey")] public string AccessKey { get; set; }
+            [JsonProperty("refreshKey")] public string RefreshKey { get; set; }
+            [JsonProperty("expires")] public DateTime Expires { get; set; }
+            [JsonProperty("userId")] public long UserId { get; set; }
+            [JsonProperty("profile")] public MyProfileModel Profile { get; set; }
+            [JsonProperty("webLogin")] public bool IsWebLogin { get; set; }
+            [JsonProperty("cookies")] public List<HttpCookieItem> Cookies { get; set; }
+            [JsonProperty("appKeySecret")] public string AppKeySecret { get; set; }
+        }
+
+        public bool RestoredAccount { get; private set; }
+
+        private static AccountBackup CaptureAccount()
+        {
+            var cookies = App.ServiceProvider.GetRequiredService<CookieService>();
+            return new AccountBackup
+            {
+                AccessKey = SettingService.Account.AccessKey,
+                RefreshKey = SettingService.GetValue(SettingConstants.Account.REFRESH_KEY, ""),
+                Expires = SettingService.GetValue(SettingConstants.Account.ACCESS_KEY_EXPIRE_DATE, DateTime.MinValue),
+                UserId = SettingService.Account.UserID,
+                Profile = SettingService.GetValue<MyProfileModel>(SettingConstants.Account.USER_PROFILE, null),
+                IsWebLogin = SettingService.GetValue(SettingConstants.Account.IS_WEB_LOGIN, false),
+                Cookies = cookies.Cookies ?? new List<HttpCookieItem>(),
+                AppKeySecret = SettingService.GetValue(SettingConstants.Account.LOGIN_APP_KEY_SECRET, "")
+            };
+        }
+
+        private static AccountBackup ReadAccount(JObject account)
+        {
+            // Do not include credential values from malformed JSON in exception logs.
+            try
+            {
+                var result = account.ToObject<AccountBackup>();
+                if (result == null || result.UserId <= 0 || string.IsNullOrWhiteSpace(result.AccessKey) ||
+                    result.Profile?.mid > 0 && result.Profile.mid != result.UserId ||
+                    !string.IsNullOrEmpty(result.AppKeySecret) && result.AppKeySecret.Split(':').Length != 2 ||
+                    result.Cookies?.Any(cookie => cookie == null || string.IsNullOrEmpty(cookie.Name)) == true)
+                    throw new FormatException();
+                return result;
+            }
+            catch (Exception)
+            {
+                throw new FormatException("备份中的账户登录信息无效");
+            }
+        }
+
+        private static void RestoreAccount(AccountBackup account)
+        {
+            var previous = CaptureAccount();
+            try
+            {
+                ApplyAccount(account);
+            }
+            catch
+            {
+                // Keep the prior session usable if persistence fails during restoration.
+                try { ApplyAccount(previous); }
+                catch { _logger.Error("恢复原登录状态失败"); }
+                throw;
+            }
+        }
+
+        private static void ApplyAccount(AccountBackup account)
+        {
+            var cookies = App.ServiceProvider.GetRequiredService<CookieService>();
+            cookies.Cookies = account.Cookies ?? new List<HttpCookieItem>();
+            cookies.BiliTicket = null;
+            SettingService.SetValue(SettingConstants.Account.BILI_TICKET, "");
+            SettingService.SetValue(SettingConstants.Account.WBI_KEY_TIME, 0L);
+            SettingService.SetValue(SettingConstants.Account.LOGIN_APP_KEY_SECRET, account.AppKeySecret ?? "");
+            SettingService.Account.ResetLoginAppKeyCache();
+            SettingService.SetValue(SettingConstants.Account.IS_WEB_LOGIN, account.IsWebLogin);
+            SettingService.SetValue(SettingConstants.Account.REFRESH_KEY, account.RefreshKey ?? "");
+            SettingService.SetValue(SettingConstants.Account.ACCESS_KEY_EXPIRE_DATE, account.Expires);
+            SettingService.SetValue(SettingConstants.Account.USER_PROFILE,
+                account.Profile ?? (account.UserId > 0 ? new MyProfileModel { mid = account.UserId } : null));
+            SettingService.SetValue(SettingConstants.Account.USER_ID, account.UserId);
+            SettingService.SetValue(SettingConstants.Account.ACCESS_KEY, account.AccessKey);
+        }
+
+        public async Task<bool> ExportJsonSettings(bool includeAccount = false)
         {
             try
             {
+                AccountBackup account = null;
+                if (includeAccount)
+                {
+                    if (!SettingService.Account.Logined || SettingService.Account.UserID <= 0)
+                    {
+                        NotificationShowExtensions.ShowMessageToast("请先登录账户，再备份登录信息");
+                        return false;
+                    }
+                    account = CaptureAccount();
+                }
                 var file = await FileExtensions.GetExportFile("哔哩哔哩设置备份", ".json",
                     $"BiliUWP-settings-{DateTime.Now:yyyy-MM-dd-HHmmss}");
                 if (file == null) return false;
@@ -312,12 +407,14 @@ namespace BiliLite.Services
                     }
                 }
                 var backup = new JObject { ["format"] = "BiliUWP-Lite-settings", ["version"] = 1, ["settings"] = values };
+                if (account != null) backup["account"] = JObject.FromObject(account);
                 await FileIO.WriteTextAsync(file, backup.ToString(Formatting.Indented));
                 return true;
             }
             catch (Exception ex)
             {
-                _logger.Error("JSON 设置备份失败", ex);
+                if (includeAccount) _logger.Error("包含账户的 JSON 设置备份失败");
+                else _logger.Error("JSON 设置备份失败", ex);
                 NotificationShowExtensions.ShowMessageToast("设置备份失败");
                 return false;
             }
@@ -325,6 +422,7 @@ namespace BiliLite.Services
 
         public async Task<bool> ImportJsonSettings()
         {
+            RestoredAccount = false;
             try
             {
                 var picker = new FileOpenPicker();
@@ -336,7 +434,8 @@ namespace BiliLite.Services
                     backup.Value<int>("version") != 1 || !(backup["settings"] is JObject values))
                     throw new FormatException("无效的设置备份");
                 var changes = new List<(SettingKeyAttribute Attribute, string Key, TomlTable Value)>();
-                foreach (var field in JsonSettingsTypes.SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static)).Where(IsJsonSetting))
+                foreach (var field in JsonSettingsTypes.SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static))
+                    .Where(IsJsonSetting).GroupBy(field => (string)field.GetRawConstantValue()).Select(group => group.First()))
                 {
                     var key = (string)field.GetRawConstantValue();
                     if (!values.TryGetValue(key, out var token) || token.Type == JTokenType.Null) continue;
@@ -344,25 +443,47 @@ namespace BiliLite.Services
                     var value = attr.Type == typeof(object) ? (object)token.ToString(Formatting.None) : token.ToObject(attr.Type);
                     changes.Add((attr, key, new TomlTable { [key] = value }));
                 }
-                if (changes.Count == 0) throw new FormatException("备份中没有可恢复的设置");
+                var accountData = backup["account"] as JObject;
+                if (backup["account"] != null && accountData == null) throw new FormatException("无效的账户备份");
+                if (changes.Count == 0 && accountData == null) throw new FormatException("备份中没有可恢复的设置");
+                var content = new StackPanel { Spacing = 12 };
+                content.Children.Add(new TextBlock
+                {
+                    Text = $"将恢复 {changes.Count} 项应用设置，覆盖对应的当前值。",
+                    TextWrapping = Windows.UI.Xaml.TextWrapping.Wrap
+                });
+                var restoreAccount = new CheckBox
+                {
+                    Content = "同时恢复账户登录（会替换当前登录并重启应用）",
+                    IsChecked = accountData != null
+                };
+                if (accountData != null) content.Children.Add(restoreAccount);
                 var dialog = new ContentDialog
                 {
                     Title = "恢复设置",
-                    Content = $"将恢复 {changes.Count} 项应用设置，覆盖对应的当前值。",
+                    Content = content,
                     PrimaryButtonText = "恢复",
                     CloseButtonText = "取消"
                 };
                 if (await dialog.ShowAsync() != ContentDialogResult.Primary) return false;
+                var account = accountData != null && restoreAccount.IsChecked == true ? ReadAccount(accountData) : null;
+                if (changes.Count == 0 && account == null) return false;
                 foreach (var change in changes)
                 {
                     if (change.Attribute.UseSqlDb) SetSettingValueSqlCore(change.Attribute, change.Key, change.Value);
                     else SetSettingValueCore(change.Attribute, change.Key, change.Value);
                 }
+                if (account != null)
+                {
+                    RestoreAccount(account);
+                    RestoredAccount = true;
+                }
                 return true;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                _logger.Error("JSON 设置恢复失败", ex);
+                // A backup can contain account credentials. Avoid logging input values.
+                _logger.Error("JSON 设置恢复失败");
                 NotificationShowExtensions.ShowMessageToast("设置恢复失败，请检查备份文件");
                 return false;
             }
