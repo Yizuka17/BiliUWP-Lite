@@ -296,6 +296,8 @@ namespace BiliLite.Controls
                     {
                         var part = new TextBlock { FontSize = run.FontSize, VerticalAlignment = VerticalAlignment.Center };
                         part.SetBinding(TextBlock.TextProperty, new Binding { Source = run, Path = new PropertyPath(nameof(Run.Text)), Mode = BindingMode.OneWay });
+                        if (run.ReadLocalValue(TextElement.ForegroundProperty) != DependencyProperty.UnsetValue)
+                            part.SetBinding(TextBlock.ForegroundProperty, new Binding { Source = run, Path = new PropertyPath(nameof(Run.Foreground)), Mode = BindingMode.OneWay });
                         content.Children.Add(part);
                     }
                     item.Content = content;

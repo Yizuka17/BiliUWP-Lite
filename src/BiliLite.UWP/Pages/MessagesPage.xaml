@@ -79,7 +79,7 @@
         <Pivot xmlns:pivotfx="using:BiliLite.Controls" pivotfx:PivotIndicatorAnimation.Enabled="True" x:Name="pivot">
             <PivotItem Margin="0" >
                 <PivotItem.Header>
-                    <TextBlock FontSize="15">我的消息</TextBlock>
+                    <TextBlock FontSize="15"><Run Text="我的消息"/><Run Text="{x:Bind m_viewModel.PrivateUnreadLabel, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource SystemAccentColor}"/></TextBlock>
                 </PivotItem.Header>
                 <Grid Padding="12 0" x:Name="MyMsgGrid" Loaded="MyMsgGrid_OnLoaded">
                     <Grid.ColumnDefinitions>
@@ -229,7 +229,7 @@
             </PivotItem>
             <PivotItem Margin="0">
                 <PivotItem.Header>
-                    <TextBlock FontSize="15">回复我的</TextBlock>
+                    <TextBlock FontSize="15"><Run Text="回复我的"/><Run Text="{x:Bind m_viewModel.ReplyUnreadLabel, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource SystemAccentColor}"/></TextBlock>
                 </PivotItem.Header>
                 <Grid Padding="12 0" x:Name="ReplyMeGrid" Loaded="ReplyMeGrid_OnLoaded">
                     <muxc:RefreshContainer RefreshRequested="PullRepliesRequested">
@@ -321,7 +321,7 @@
             </PivotItem>
             <PivotItem Margin="0">
                 <PivotItem.Header>
-                    <TextBlock FontSize="15">AT我的</TextBlock>
+                    <TextBlock FontSize="15"><Run Text="AT我的"/><Run Text="{x:Bind m_viewModel.AtUnreadLabel, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource SystemAccentColor}"/></TextBlock>
                 </PivotItem.Header>
                 <Grid x:Name="AtMeGrid" Padding="12,0" Loaded="AtMeGrid_OnLoaded">
                     <muxc:RefreshContainer RefreshRequested="PullAtRequested">
@@ -337,7 +337,7 @@
                 </Grid>
             </PivotItem>
             <PivotItem Margin="0">
-                <PivotItem.Header><TextBlock FontSize="15">收到的赞</TextBlock></PivotItem.Header>
+                <PivotItem.Header><TextBlock FontSize="15"><Run Text="收到的赞"/><Run Text="{x:Bind m_viewModel.LikeUnreadLabel, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource SystemAccentColor}"/></TextBlock></PivotItem.Header>
                 <Grid Padding="12,0" Loaded="LikeMeGrid_OnLoaded">
                     <muxc:RefreshContainer RefreshRequested="PullLikesRequested">
                         <ListView ItemsSource="{x:Bind m_viewModel.LikeMessages,Mode=OneWay}" ItemTemplate="{StaticResource NotificationItemTemplate}"

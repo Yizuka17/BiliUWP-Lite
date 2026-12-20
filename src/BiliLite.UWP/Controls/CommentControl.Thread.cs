@@ -69,15 +69,16 @@ namespace BiliLite.Controls
                             rootId = info.Root;
                         }
                     }
-                    if (root == null)
+                }
+                if (root?.Member?.HasAvatar != true)
+                {
+                    var rest = await m_commentApi.Reply(context.Oid, rootId.ToString(), 1, context.CommentMode).Request();
+                    if (rest.status)
                     {
-                        var rest = await m_commentApi.Reply(context.Oid, rootId.ToString(), 1, context.CommentMode).Request();
-                        if (rest.status)
-                        {
-                            var data = JObject.Parse(rest.results);
-                            var dto = data["data"]?["root"]?.ToObject<CommentItem>();
-                            if (dto != null) root = m_mapper.Map<CommentViewModel>(dto);
-                        }
+                        var data = JObject.Parse(rest.results);
+                        var dto = data["data"]?["root"]?.ToObject<CommentItem>();
+                        if (dto != null && (root == null || dto.Member?.HasAvatar == true))
+                            root = m_mapper.Map<CommentViewModel>(dto);
                     }
                 }
                 if (context != m_loadCommentInfo || generation != m_commentGeneration || threadGeneration != m_threadGeneration) return;
@@ -318,13 +319,16 @@ namespace BiliLite.Controls
             var emotes = new JObject();
             if (reply.Content != null)
                 foreach (var emote in reply.Content.Emote) emotes[emote.Key] = new JObject { ["url"] = emote.Value.Url, ["meta"] = new JObject { ["size"] = 1 } };
+            var basic = reply.MemberV2?.Basic;
+            var name = !string.IsNullOrWhiteSpace(basic?.Name) ? basic.Name : reply.Member?.Name;
+            var face = !string.IsNullOrWhiteSpace(basic?.Face) ? basic.Face : reply.Member?.Face;
             var dto = new CommentItem {
                 RpId = reply.Id, RpidStr = reply.Id.ToString(), Root = reply.Root, Parent = reply.Parent,
                 Oid = reply.Oid, Type = (int)reply.Type, Mid = reply.Mid, Ctime = reply.Ctime, Like = (int)reply.Like,
                 Count = (int)Math.Min(reply.Count, int.MaxValue), Rcount = (int)Math.Min(reply.Count, int.MaxValue),
-                Member = new CommentMemberModel { Mid = reply.Mid.ToString(), Uname = reply.Member?.Name ?? "用户", Avatar = reply.Member?.Face,
-                    LevelInfo = new CommentMemberModel { CurrentLevel = (int)(reply.Member?.Level ?? 0) },
-                    Vip = new CommentMemberModel { VipType = (int)(reply.Member?.VipType ?? 0) } },
+                Member = new CommentMemberModel { Mid = reply.Mid.ToString(), Uname = string.IsNullOrWhiteSpace(name) ? "用户" : name, Avatar = face,
+                    LevelInfo = new CommentMemberModel { CurrentLevel = (int)(basic?.Level ?? reply.Member?.Level ?? 0) },
+                    Vip = new CommentMemberModel { VipType = (int)(reply.MemberV2?.Vip?.Type ?? reply.Member?.VipType ?? 0) } },
                 Content = new CommentContentModel { Message = reply.Content?.Message ?? "", Emote = emotes,
                     Pictures = reply.Content?.Pictures.Select(x => JObject.FromObject(new { img_src=x.ImgSrc, img_width=x.ImgWidth, img_height=x.ImgHeight }).ToObject<NotePicture>()).ToList() ?? new List<NotePicture>() },
                 ReplyControl = new CommentReplyControlModel { Location = reply.ReplyControl?.Location }, UpAction = new CommentUPActionModel()

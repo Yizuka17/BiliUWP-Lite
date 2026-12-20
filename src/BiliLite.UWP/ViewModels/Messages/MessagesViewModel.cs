@@ -40,11 +40,39 @@ namespace BiliLite.ViewModels.Messages
 
         public bool HasMoreReplyMe { get; set; }
         public int UnreadCount { get; set; }
+        public int PrivateUnreadCount { get; set; }
+        public int ReplyUnreadCount { get; set; }
+        public int AtUnreadCount { get; set; }
+        public int LikeUnreadCount { get; set; }
+        public int SystemUnreadCount { get; set; }
+
+        [DependsOn(nameof(PrivateUnreadCount))]
+        public string PrivateUnreadLabel => FormatUnread(PrivateUnreadCount);
+        [DependsOn(nameof(ReplyUnreadCount))]
+        public string ReplyUnreadLabel => FormatUnread(ReplyUnreadCount);
+        [DependsOn(nameof(AtUnreadCount))]
+        public string AtUnreadLabel => FormatUnread(AtUnreadCount);
+        [DependsOn(nameof(LikeUnreadCount))]
+        public string LikeUnreadLabel => FormatUnread(LikeUnreadCount);
+
+        private static string FormatUnread(int count) => count > 0 ? $" ({count})" : "";
+
+        public void ResetUnreadCounts()
+        {
+            PrivateUnreadCount = ReplyUnreadCount = AtUnreadCount = LikeUnreadCount = SystemUnreadCount = UnreadCount = 0;
+        }
+
+        public void UpdateUnreadTotal()
+        {
+            UnreadCount = (int)Math.Min(int.MaxValue,
+                (long)PrivateUnreadCount + ReplyUnreadCount + AtUnreadCount + LikeUnreadCount + SystemUnreadCount);
+        }
         [DependsOn(nameof(UnreadCount))]
         public bool HasUnread => UnreadCount > 0;
         [DependsOn(nameof(UnreadCount))]
         public string UnreadLabel => UnreadCount > 99 ? "99+" : UnreadCount.ToString();
         public bool UnreadLoading { get; set; }
+        [DoNotNotify] public bool UnreadRefreshPending { get; set; }
         [DoNotNotify] public DateTime ReplyUpdatedAt { get; set; }
         [DoNotNotify] public DateTime AtUpdatedAt { get; set; }
         [DoNotNotify] public DateTime LikeUpdatedAt { get; set; }

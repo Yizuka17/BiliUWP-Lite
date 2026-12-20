@@ -361,29 +361,46 @@ namespace BiliLite.Services.Biz
             return response.success ? response.data : null;
         }
 
+        private static int GetUnreadCount(JObject data, params string[] keys)
+            => (int)Math.Min(int.MaxValue, keys.Sum(key => Math.Max(0, data.Value<long?>(key) ?? 0)));
+
         public async Task RefreshUnreadAsync(MessagesViewModel viewModel)
         {
             if (!SettingService.Account.Logined)
             {
-                viewModel.UnreadCount = 0;
+                viewModel.ResetUnreadCounts();
                 return;
             }
-            if (viewModel.UnreadLoading) return;
+            if (viewModel.UnreadLoading)
+            {
+                viewModel.UnreadRefreshPending = true;
+                return;
+            }
             viewModel.UnreadLoading = true;
             var account = SettingService.Account.UserID;
             try
             {
-                var feedTask = GetNotificationData(m_messageApi.NotificationUnread());
-                var privateTask = GetNotificationData(m_messageApi.PrivateMessageUnread());
-                await Task.WhenAll(feedTask, privateTask);
-                var feed = await feedTask;
-                var chat = await privateTask;
-                if (!SettingService.Account.Logined || SettingService.Account.UserID != account || feed == null || chat == null) return;
-                long total = new[] { "at", "like", "reply", "sys_msg" }
-                    .Sum(key => Math.Max(0, feed.Value<long?>(key) ?? 0));
-                total += new[] { "follow_unread", "unfollow_unread", "unfollow_push_msg", "biz_msg_follow_unread", "biz_msg_unfollow_unread", "custom_unread" }
-                    .Sum(key => Math.Max(0, chat.Value<long?>(key) ?? 0));
-                viewModel.UnreadCount = (int)Math.Min(int.MaxValue, total);
+                do
+                {
+                    viewModel.UnreadRefreshPending = false;
+                    var feedTask = GetNotificationData(m_messageApi.NotificationUnread());
+                    var privateTask = GetNotificationData(m_messageApi.PrivateMessageUnread());
+                    await Task.WhenAll(feedTask, privateTask);
+                    var feed = await feedTask;
+                    var chat = await privateTask;
+                    if (!SettingService.Account.Logined || SettingService.Account.UserID != account) return;
+                    if (feed != null)
+                    {
+                        viewModel.ReplyUnreadCount = GetUnreadCount(feed, "reply");
+                        viewModel.AtUnreadCount = GetUnreadCount(feed, "at");
+                        viewModel.LikeUnreadCount = GetUnreadCount(feed, "like");
+                        viewModel.SystemUnreadCount = GetUnreadCount(feed, "sys_msg");
+                    }
+                    if (chat != null)
+                        viewModel.PrivateUnreadCount = GetUnreadCount(chat, "follow_unread", "unfollow_unread",
+                            "unfollow_push_msg", "biz_msg_follow_unread", "biz_msg_unfollow_unread", "custom_unread");
+                    viewModel.UpdateUnreadTotal();
+                } while (viewModel.UnreadRefreshPending);
             }
             catch (Exception ex) { _logger.Debug($"获取未读消息数失败: {ex.Message}"); }
             finally { viewModel.UnreadLoading = false; }

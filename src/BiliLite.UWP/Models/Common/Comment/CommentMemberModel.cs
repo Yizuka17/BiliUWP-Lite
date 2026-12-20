@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 
 namespace BiliLite.Models.Common.Comment
 {
@@ -10,8 +10,22 @@ namespace BiliLite.Models.Common.Comment
         public string Sign { get; set; }
 
         //public string avatar { get; set; }
+        private const string DefaultAvatar = "ms-appx:///Assets/Thumbnails/Placeholde.png";
         private string m_avatar;
-        public string Avatar { get { return m_avatar; } set { m_avatar = value + "@64w_64h.jpg"; } }
+        public bool HasAvatar => !string.IsNullOrWhiteSpace(m_avatar);
+        public string Avatar
+        {
+            get => HasAvatar ? m_avatar : DefaultAvatar;
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value) || value == DefaultAvatar)
+                {
+                    m_avatar = null;
+                    return;
+                }
+                m_avatar = value.Contains("@") || value.Contains("?") ? value : value + "@64w_64h.jpg";
+            }
+        }
 
         [JsonProperty("level_info")]
         public CommentMemberModel LevelInfo { get; set; }

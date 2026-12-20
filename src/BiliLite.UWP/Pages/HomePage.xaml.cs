@@ -138,7 +138,7 @@ namespace BiliLite.Pages
             else
             {
                 m_viewModel.IsLogin = false;
-                m_messagesViewModel.UnreadCount = 0;
+                m_messagesViewModel.ResetUnreadCounts();
                 foreach (var item in m_viewModel.HomeNavItems)
                 {
                     if (item.Show && item.NeedLogin) item.Show = false;

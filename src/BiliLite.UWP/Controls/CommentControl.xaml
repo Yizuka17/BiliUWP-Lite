@@ -289,24 +289,24 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Top"
                     Click="BtnUser_Click"
-                    Tag="{x:Bind Mid}">
+                    Tag="{Binding Mid}">
                     <Grid>
                         <Ellipse Width="36" Height="36">
                             <Ellipse.Fill>
-                                <ImageBrush ImageSource="{x:Bind Path=Member.Avatar}" Stretch="UniformToFill" />
+                                <ImageBrush ImageSource="{Binding Member.Avatar, Mode=OneWay}" Stretch="UniformToFill" />
                             </Ellipse.Fill>
                         </Ellipse>
                         <Image
                             Width="56"
                             Height="56"
-                            Source="{x:Bind Path=Member.PendantStr}" />
+                            Source="{Binding Member.PendantStr}" />
                         <Image
                             Width="16"
                             Height="16"
                             Margin="8"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Bottom"
-                            Source="{x:Bind Path=Member.Verify}" />
+                            Source="{Binding Member.Verify}" />
                     </Grid>
                 </HyperlinkButton>
                 <!--  粉丝牌  -->

@@ -30,6 +30,7 @@ namespace BiliLite.Pages
         private readonly MessagesViewModel m_viewModel;
         private readonly EmoteViewModel m_emoteViewModel;
         private bool m_chatHistoryArmed;
+        private readonly DispatcherTimer m_unreadTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
 
         public MessagesPage()
         {
@@ -38,6 +39,9 @@ namespace BiliLite.Pages
             m_messagesService = App.ServiceProvider.GetRequiredService<MessagesService>();
             this.InitializeComponent();
             pivot.SelectionChanged += MessagePivot_SelectionChanged;
+            Loaded += (_, _) => { m_unreadTimer.Start(); _ = m_messagesService.RefreshUnreadAsync(m_viewModel); };
+            Unloaded += (_, _) => m_unreadTimer.Stop();
+            m_unreadTimer.Tick += (_, _) => _ = m_messagesService.RefreshUnreadAsync(m_viewModel);
             ChatMessageListView.AddHandler(UIElement.PointerPressedEvent,
                 new Windows.UI.Xaml.Input.PointerEventHandler((_, _) => m_chatHistoryArmed = true), true);
             ChatMessageListView.AddHandler(UIElement.PointerWheelChangedEvent,
@@ -49,11 +53,11 @@ namespace BiliLite.Pages
             // Loading a notification feed can mark it read on the server. Fetch it only when its tab is selected.
             switch (pivot.SelectedIndex)
             {
-                case 1 when m_viewModel.ReplyMeMessages == null || (DateTime.UtcNow - m_viewModel.ReplyUpdatedAt).TotalSeconds >= 60:
+                case 1 when m_viewModel.ReplyUnreadCount > 0 || m_viewModel.ReplyMeMessages == null || (DateTime.UtcNow - m_viewModel.ReplyUpdatedAt).TotalSeconds >= 60:
                     await m_messagesService.GetReplyMeMsgs(m_viewModel); break;
-                case 2 when m_viewModel.AtMessages == null || (DateTime.UtcNow - m_viewModel.AtUpdatedAt).TotalSeconds >= 60:
+                case 2 when m_viewModel.AtUnreadCount > 0 || m_viewModel.AtMessages == null || (DateTime.UtcNow - m_viewModel.AtUpdatedAt).TotalSeconds >= 60:
                     await m_messagesService.GetNotificationsAsync(m_viewModel, false); break;
-                case 3 when m_viewModel.LikeMessages == null || (DateTime.UtcNow - m_viewModel.LikeUpdatedAt).TotalSeconds >= 60:
+                case 3 when m_viewModel.LikeUnreadCount > 0 || m_viewModel.LikeMessages == null || (DateTime.UtcNow - m_viewModel.LikeUpdatedAt).TotalSeconds >= 60:
                     await m_messagesService.GetNotificationsAsync(m_viewModel, true); break;
             }
         }
