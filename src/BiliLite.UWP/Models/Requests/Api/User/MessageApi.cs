@@ -116,6 +116,18 @@ namespace BiliLite.Models.Requests.Api.User
             return api;
         }
 
+        public ApiModel SystemNotifications() => new ApiModel
+        {
+            method = HttpMethods.Get, baseUrl = "https://message.bilibili.com/x/sys-msg/query_notify_list",
+            parameter = "page_size=20&build=0&mobi_app=web", need_cookie = true,
+        };
+
+        public ApiModel ReadSystemNotifications(long cursor) => new ApiModel
+        {
+            method = HttpMethods.Get, baseUrl = "https://message.bilibili.com/x/sys-msg/update_cursor",
+            parameter = $"cursor={cursor}&csrf={m_cookieService.GetCSRFToken()}&build=0&mobi_app=web", need_cookie = true,
+        };
+
         public ApiModel NotificationUnread() => new ApiModel
         {
             method = HttpMethods.Get, baseUrl = "https://api.bilibili.com/x/msgfeed/unread",

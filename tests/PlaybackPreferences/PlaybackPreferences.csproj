@@ -13,6 +13,7 @@
     <Compile Include="../../src/BiliLite.UWP/Modules/Player/HasSubtitleItemModel.cs" Link="HasSubtitleItemModel.cs" />
     <Compile Include="../../src/BiliLite.UWP/Models/Common/Player/PlaybackPreferenceRules.cs" Link="PlaybackPreferenceRules.cs" />
     <Compile Include="../../src/BiliLite.UWP/Models/Common/Player/SponsorBlockPreferences.cs" Link="SponsorBlockPreferences.cs" />
+    <Compile Include="../../src/BiliLite.UWP/Models/Attributes/SettingKeyAttribute.cs" Link="SettingKeyAttribute.cs" />
     <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll</HintPath></Reference>
     <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll</HintPath></Reference>
   </ItemGroup>

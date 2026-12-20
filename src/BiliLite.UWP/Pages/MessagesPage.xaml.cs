@@ -142,6 +142,11 @@ namespace BiliLite.Pages
             if (m_messagesService.IsCurrentChat(m_viewModel, chat)) ScrollToLatestMessage();
         }
 
+        private async void MarkAllRead_OnClick(object sender, RoutedEventArgs e)
+        {
+            await m_messagesService.MarkAllReadAsync(m_viewModel);
+        }
+
         private async void OpenWeb_OnClick(object sender, RoutedEventArgs e)
         {
             await LauncherExtensions.OpenInBrowserAsync("https://message.bilibili.com/");

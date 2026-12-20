@@ -3,6 +3,9 @@ using BiliLite.Models.Common;
 using BiliLite.Services;
 using Microsoft.Toolkit.Uwp.Helpers;
 using System;
+using BiliLite.Extensions.Notifications;
+using Microsoft.Extensions.DependencyInjection;
+using Windows.ApplicationModel.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -24,6 +27,35 @@ namespace BiliLite.Controls.Settings
             {
                 case "btnCheckUpdate":
                     await BiliExtensions.CheckVersion();
+                    break;
+                case "exportJson":
+                case "importJson":
+                    if (button is Button action)
+                    {
+                        action.IsEnabled = false;
+                        try
+                        {
+                            var service = App.ServiceProvider.GetRequiredService<SettingsImportExportService>();
+                            if ((string)button.Tag == "exportJson")
+                            {
+                                if (await service.ExportJsonSettings())
+                                    NotificationShowExtensions.ShowMessageToast("设置备份成功");
+                            }
+                            else if (await service.ImportJsonSettings())
+                            {
+                                var restart = new ContentDialog
+                                {
+                                    Title = "设置恢复成功",
+                                    Content = "重新启动应用以应用所有设置。",
+                                    PrimaryButtonText = "立即重启",
+                                    CloseButtonText = "稍后"
+                                };
+                                if (await restart.ShowAsync() == ContentDialogResult.Primary)
+                                    await CoreApplication.RequestRestartAsync(string.Empty);
+                            }
+                        }
+                        finally { action.IsEnabled = true; }
+                    }
                     break;
                 case "btnCleanUpdateIgnore":
                     SettingService.SetValue(SettingConstants.Other.IGNORE_VERSION, "");

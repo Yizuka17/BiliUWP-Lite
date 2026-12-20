@@ -66,10 +66,19 @@ namespace BiliLite.Pages
                 return;
             }
 
-            if (FindName(item.Name + "Content") is FrameworkElement content)
-                m_themeService.PrepareTypographyBranch(content);
-            else
+            try
+            {
+                if (FindName(item.Name + "Content") is FrameworkElement content)
+                    m_themeService.PrepareTypographyBranch(content);
+                else
+                    m_initializedSettings.Remove(item);
+            }
+            catch (System.Runtime.InteropServices.COMException ex)
+            {
                 m_initializedSettings.Remove(item);
+                GlobalLogger.FromCurrentType().Warn($"设置页加载失败：{item.Name}", ex);
+                NotificationShowExtensions.ShowMessageToast("设置页加载失败，请重试");
+            }
         }
 
         private async Task LoadHelpAsync()

@@ -43,6 +43,7 @@ namespace BiliLite.Pages
             m_messagesViewModel = App.ServiceProvider.GetRequiredService<MessagesViewModel>();
             m_messagesService = App.ServiceProvider.GetRequiredService<MessagesService>();
             this.InitializeComponent();
+            Loaded += (_, _) => BiliLite.Controls.PivotIndicatorAnimation.AttachIndicator(navView);
             Loaded += (_, _) => { m_unreadTimer.Start(); _ = m_messagesService.RefreshUnreadAsync(m_messagesViewModel); };
             Unloaded += (_, _) => m_unreadTimer.Stop();
             m_unreadTimer.Tick += (_, _) => { if (Visibility == Visibility.Visible) _ = m_messagesService.RefreshUnreadAsync(m_messagesViewModel); };

@@ -1,5 +1,13 @@
 using System;
 using System.Linq;
+using System.Numerics;
+using Windows.Foundation;
+using Windows.UI;
+using Windows.UI.Composition;
+using Windows.UI.ViewManagement;
+using Windows.UI.Xaml.Hosting;
+using BiliLite.Services;
+using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Windows.Foundation.Collections;
@@ -19,6 +27,195 @@ namespace BiliLite.Controls
     // owns its pages, selection, data templates and swipe behavior.
     public static class PivotIndicatorAnimation
     {
+        private sealed class IndicatorState
+        {
+            public SpriteVisual Visual;
+            public CompositionColorBrush Brush;
+            public Vector3 Target;
+            public bool HasTarget;
+            public object Selection;
+            public NavigationViewItem Container;
+            public FrameworkElement NativeIndicator;
+            public readonly Dictionary<FrameworkElement, (DependencyProperty Property, object Original)> HiddenMarkers =
+                new Dictionary<FrameworkElement, (DependencyProperty, object)>();
+            public EventHandler<object> LayoutUpdated;
+            public SizeChangedEventHandler SizeChanged;
+            public bool LayoutPending;
+        }
+
+        private static readonly ConditionalWeakTable<NavigationView, IndicatorState> Indicators =
+            new ConditionalWeakTable<NavigationView, IndicatorState>();
+
+        internal static void AttachIndicator(NavigationView navigation)
+        {
+            if (Indicators.TryGetValue(navigation, out _)) return;
+            var compositor = ElementCompositionPreview.GetElementVisual(navigation).Compositor;
+            var state = new IndicatorState { Visual = compositor.CreateSpriteVisual() };
+            state.Brush = compositor.CreateColorBrush(Colors.Transparent);
+            state.Visual.Brush = state.Brush;
+            state.Visual.Size = new Vector2(18, 3);
+            state.Visual.Opacity = 0;
+            Indicators.Add(navigation, state);
+            navigation.Resources["NavigationViewSelectionIndicatorForeground"] = new SolidColorBrush(Colors.Transparent);
+            ElementCompositionPreview.SetElementChildVisual(navigation, state.Visual);
+            navigation.SelectionChanged += IndicatorSelectionChanged;
+            state.LayoutUpdated = (_, _) =>
+            {
+                UpdateIndicator(navigation, state);
+                if (navigation.SelectedItem == null || state.HasTarget && ReferenceEquals(state.Selection, navigation.SelectedItem))
+                {
+                    navigation.LayoutUpdated -= state.LayoutUpdated;
+                    state.LayoutPending = false;
+                }
+            };
+            state.SizeChanged = (_, _) => QueueIndicatorLayout(navigation, state);
+            navigation.SizeChanged += state.SizeChanged;
+            navigation.ActualThemeChanged += IndicatorThemeChanged;
+            QueueIndicatorLayout(navigation, state);
+        }
+
+        internal static void DetachIndicator(NavigationView navigation)
+        {
+            if (!Indicators.TryGetValue(navigation, out var state)) return;
+            navigation.SelectionChanged -= IndicatorSelectionChanged;
+            navigation.LayoutUpdated -= state.LayoutUpdated;
+            navigation.SizeChanged -= state.SizeChanged;
+            navigation.ActualThemeChanged -= IndicatorThemeChanged;
+            if (state.Container != null) state.Container.SizeChanged -= state.SizeChanged;
+            foreach (var entry in state.HiddenMarkers)
+            {
+                if (entry.Value.Original == DependencyProperty.UnsetValue)
+                    entry.Key.ClearValue(entry.Value.Property);
+                else
+                    entry.Key.SetValue(entry.Value.Property, entry.Value.Original);
+            }
+            navigation.Resources.Remove("NavigationViewSelectionIndicatorForeground");
+            ElementCompositionPreview.SetElementChildVisual(navigation, null);
+            state.Visual.Dispose();
+            state.Brush.Dispose();
+            Indicators.Remove(navigation);
+        }
+
+        private static void IndicatorSelectionChanged(NavigationView sender, Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs args)
+        {
+            if (Indicators.TryGetValue(sender, out var state))
+            {
+                UpdateIndicator(sender, state, args.SelectedItemContainer as NavigationViewItem);
+                QueueIndicatorLayout(sender, state);
+            }
+        }
+
+        private static void IndicatorThemeChanged(FrameworkElement sender, object args)
+        {
+            if (sender is NavigationView navigation && Indicators.TryGetValue(navigation, out var state))
+                QueueIndicatorLayout(navigation, state);
+        }
+
+        private static void QueueIndicatorLayout(NavigationView navigation, IndicatorState state)
+        {
+            if (state.LayoutPending) return;
+            state.LayoutPending = true;
+            navigation.LayoutUpdated += state.LayoutUpdated;
+        }
+
+        private static FrameworkElement FindMarker(DependencyObject root)
+        {
+            if (root is FrameworkElement element && element.Name == "SelectionIndicator") return element;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var marker = FindMarker(VisualTreeHelper.GetChild(root, i));
+                if (marker != null) return marker;
+            }
+            return null;
+        }
+
+        private static void UpdateIndicator(NavigationView navigation, IndicatorState state, NavigationViewItem container = null)
+        {
+            var selected = navigation.SelectedItem;
+            if (selected == null)
+            {
+                state.Visual.Opacity = 0;
+                state.HasTarget = false;
+                state.Selection = null;
+                return;
+            }
+            bool changed = !ReferenceEquals(selected, state.Selection);
+            if (container == null)
+                container = !changed && state.Container?.IsLoaded == true ? state.Container :
+                    selected as NavigationViewItem ?? navigation.ContainerFromMenuItem(selected) as NavigationViewItem;
+            if (container == null || !container.IsLoaded || container.ActualWidth <= 0) return;
+            try
+            {
+                if (state.Container != container || state.NativeIndicator == null)
+                {
+                    if (state.Container != container)
+                    {
+                        if (state.Container != null) state.Container.SizeChanged -= state.SizeChanged;
+                        state.Container = container;
+                        container.SizeChanged += state.SizeChanged;
+                    }
+                    state.NativeIndicator = FindMarker(container);
+                    if (state.NativeIndicator != null && !state.HiddenMarkers.ContainsKey(state.NativeIndicator))
+                    {
+                        var property = state.NativeIndicator is Windows.UI.Xaml.Shapes.Shape
+                            ? Windows.UI.Xaml.Shapes.Shape.FillProperty
+                            : state.NativeIndicator is Border ? Border.BackgroundProperty : UIElement.OpacityProperty;
+                        state.HiddenMarkers.Add(state.NativeIndicator, (property, state.NativeIndicator.ReadLocalValue(property)));
+                        if (property == UIElement.OpacityProperty) state.NativeIndicator.Opacity = 0;
+                        else state.NativeIndicator.SetValue(property, new SolidColorBrush(Colors.Transparent));
+                    }
+                }
+                var point = container.TransformToVisual(navigation).TransformPoint(new Point());
+                var target = new Vector3((float)(point.X + (container.ActualWidth - 18) / 2),
+                    (float)(point.Y + container.ActualHeight - 3), 0);
+                var resources = App.ServiceProvider.GetService<ThemeService>()?.AccentThemeResource;
+                var accent = resources != null && resources.ContainsKey("SystemAccentColor") &&
+                    resources["SystemAccentColor"] is Color custom ? custom : new UISettings().GetColorValue(UIColorType.Accent);
+                if (state.Brush.Color != accent) state.Brush.Color = accent;
+                if (state.HasTarget && Vector3.DistanceSquared(target, state.Target) < 0.25f)
+                {
+                    state.Selection = selected;
+                    return;
+                }
+                if (!state.HasTarget || !changed || !new UISettings().AnimationsEnabled)
+                {
+                    state.Visual.StopAnimation(nameof(Visual.Offset));
+                    state.Visual.StopAnimation(nameof(Visual.Scale));
+                    state.Visual.Offset = target;
+                    state.Visual.Scale = Vector3.One;
+                }
+                else
+                {
+                    // NetEaseNEXT FluentMotion: extend toward the destination,
+                    // then contract into it. Composition retains the interrupted value.
+                    const float bridge = 1f / 3f;
+                    var compositor = state.Visual.Compositor;
+                    var stretch = compositor.CreateCubicBezierEasingFunction(new Vector2(.9f, .1f), new Vector2(1f, .2f));
+                    var settle = compositor.CreateCubicBezierEasingFunction(new Vector2(.1f, .9f), new Vector2(.2f, 1f));
+                    var offset = compositor.CreateVector3KeyFrameAnimation();
+                    offset.Duration = TimeSpan.FromMilliseconds(480);
+                    offset.InsertExpressionKeyFrame(0f, "this.StartingValue");
+                    offset.InsertKeyFrame(bridge, new Vector3(Math.Min(state.Target.X, target.X), target.Y, 0), stretch);
+                    offset.InsertKeyFrame(1, target, settle);
+                    var scale = compositor.CreateVector3KeyFrameAnimation();
+                    scale.Duration = offset.Duration;
+                    scale.InsertExpressionKeyFrame(0f, "this.StartingValue");
+                    scale.InsertKeyFrame(bridge, new Vector3(1 + Math.Abs(target.X - state.Target.X) / 18, 1, 1), stretch);
+                    scale.InsertKeyFrame(1, Vector3.One, settle);
+                    state.Visual.StartAnimation(nameof(Visual.Offset), offset);
+                    state.Visual.StartAnimation(nameof(Visual.Scale), scale);
+                }
+                state.Target = target;
+                state.Selection = selected;
+                state.HasTarget = true;
+                state.Visual.Opacity = 1;
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                // A virtualized navigation item may be detached during layout.
+            }
+        }
+
         private sealed class HeaderState
         {
             public NavigationView Navigation;
@@ -105,6 +302,7 @@ namespace BiliLite.Controls
             };
             var state = new HeaderState { Navigation = navigation, External = external != null };
             States.Add(pivot, state);
+            AttachIndicator(navigation);
             SyncItems(pivot, state);
             navigation.ItemInvoked += NavigationItemInvoked;
             navigation.Tag = pivot;
@@ -332,6 +530,7 @@ namespace BiliLite.Controls
         private static void Detach(Pivot pivot)
         {
             if (!States.TryGetValue(pivot, out var state)) return;
+            DetachIndicator(state.Navigation);
             state.Navigation.ItemInvoked -= NavigationItemInvoked;
             state.Navigation.Tag = null;
             pivot.UnregisterPropertyChangedCallback(Pivot.SelectedIndexProperty, state.SelectionToken);

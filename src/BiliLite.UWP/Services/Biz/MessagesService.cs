@@ -364,6 +364,64 @@ namespace BiliLite.Services.Biz
         private static int GetUnreadCount(JObject data, params string[] keys)
             => (int)Math.Min(int.MaxValue, keys.Sum(key => Math.Max(0, data.Value<long?>(key) ?? 0)));
 
+        public async Task MarkAllReadAsync(MessagesViewModel viewModel)
+        {
+            if (viewModel.MarkAllReadLoading || !SettingService.Account.Logined) return;
+            viewModel.MarkAllReadLoading = true;
+            var account = SettingService.Account.UserID;
+            try
+            {
+                var notifications = new[]
+                {
+                    GetNotificationData(m_messageApi.ReplyMe(null, null)),
+                    GetNotificationData(m_messageApi.NotificationFeed(false, null, null)),
+                    GetNotificationData(m_messageApi.NotificationFeed(true, null, null))
+                };
+                var privateRead = ClearPrivateUnreadAsync();
+                var systemRead = ClearSystemUnreadAsync();
+                await Task.WhenAll(notifications.Cast<Task>().Append(privateRead).Append(systemRead));
+                if (SettingService.Account.UserID != account) return;
+                if (await privateRead && viewModel.ChatContexts != null)
+                    foreach (var context in viewModel.ChatContexts) context.UnreadMsgCount = 0;
+                viewModel.ReplyUpdatedAt = viewModel.AtUpdatedAt = viewModel.LikeUpdatedAt = DateTime.MinValue;
+                await RefreshUnreadAsync(viewModel);
+                var complete = notifications.All(task => task.Result != null) && await privateRead && await systemRead && viewModel.UnreadCount == 0;
+                NotificationShowExtensions.ShowMessageToast(complete ? "消息已读状态已更新" : "部分消息已读失败，请重试");
+            }
+            catch (Exception ex) { HandleError(ex); }
+            finally { viewModel.MarkAllReadLoading = false; }
+        }
+
+        private async Task<bool> ClearSystemUnreadAsync()
+        {
+            var result = await m_messageApi.SystemNotifications().Request();
+            if (!result.status) return false;
+            var response = await result.GetData<JArray>();
+            if (response?.success != true) return false;
+            var cursor = response.data?.FirstOrDefault()?.Value<long?>("cursor") ?? 0;
+            if (cursor == 0) return true;
+            var ack = await m_messageApi.ReadSystemNotifications(cursor).Request();
+            return ack.status && (await ack.GetData<JToken>())?.success == true;
+        }
+
+        private async Task<bool> ClearPrivateUnreadAsync()
+        {
+            var user = new BiliLite.gRPC.Api.GrpcBiliUserInfo(SettingService.Account.AccessKey,
+                SettingService.Account.UserID, SettingService.Account.GetLoginAppKeySecret().Appkey);
+            var success = true;
+            foreach (var pageType in new[] { 1, 2, 3, 5 })
+            {
+                var result = await BiliLite.gRPC.Api.GrpcRequest.Instance.SendMessage(
+                    "https://app.bilibili.com/bilibili.app.im.v1.im/ClearUnread",
+                    new Bilibili.App.Im.V1.ClearUnreadReq { PageType = pageType }, user);
+                // ClearUnread has an empty acknowledgement; a valid empty gRPC frame is success.
+                success &= result.statusCode == 200 &&
+                    (result.grpcStatus == "0" || string.IsNullOrEmpty(result.grpcStatus)) &&
+                    (result.status || (result.dataLength == 5 && result.frameLength == 0));
+            }
+            return success;
+        }
+
         public async Task RefreshUnreadAsync(MessagesViewModel viewModel)
         {
             if (!SettingService.Account.Logined)

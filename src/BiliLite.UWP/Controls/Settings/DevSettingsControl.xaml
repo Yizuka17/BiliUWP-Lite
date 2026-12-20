@@ -151,23 +151,8 @@
             </StackPanel>
         </controls:SettingsCard>
 
-        <controls:SettingsCard Header="更新 JSON 请求地址">
-            <controls:SettingsCard.Description>
-                <StackPanel>
-                    <TextBlock>用于解决 Github 在国内访问不佳的问题</TextBlock>
-                    <TextBlock x:Name="mirrorDonateText"><Hyperlink x:Name="mirrorDonateUrl">第三方公益镜像捐赠地址 - 赠人玫瑰，手有余香🌹</Hyperlink></TextBlock>
-                </StackPanel>
-            </controls:SettingsCard.Description>
-            <controls:SettingsCard.HeaderIcon>
-                <font:FontAwesome Icon="Solid_Wrench" />
-            </controls:SettingsCard.HeaderIcon>
-            <ComboBox
-                x:Name="updateJsonAddress"
-                MinWidth="200"
-                Margin="0,8"
-                DisplayMemberPath="Name"
-                ItemsSource="{x:Bind common:UpdateJsonAddressOptions.Options}"
-                SelectedValuePath="Value" />
+        <controls:SettingsCard Header="更新来源" Description="通过本仓库的 GitHub Releases 检查最新正式版本">
+            <HyperlinkButton NavigateUri="https://github.com/Yizuka17/BiliUWP-Lite/releases">Yizuka17/BiliUWP-Lite</HyperlinkButton>
         </controls:SettingsCard>
 
         <ContentDialog

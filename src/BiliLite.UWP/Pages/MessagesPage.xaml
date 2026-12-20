@@ -352,6 +352,9 @@
                 </Grid>
             </PivotItem>
         </Pivot>
-        <Button Click="OpenWeb_OnClick" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8 16" FontSize="12">浏览器打开</Button>
+        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8,16" Orientation="Horizontal" Spacing="8">
+            <Button Content="全部已读" FontSize="12" IsEnabled="{x:Bind m_viewModel.CanMarkAllRead,Mode=OneWay}" Click="MarkAllRead_OnClick"/>
+            <Button Click="OpenWeb_OnClick" FontSize="12">浏览器打开</Button>
+        </StackPanel>
     </Grid>
 </local:BasePage>

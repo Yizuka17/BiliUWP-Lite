@@ -1,9 +1,12 @@
-﻿using ArtisanCode.SimpleAesEncryption;
+using ArtisanCode.SimpleAesEncryption;
 using BiliLite.Extensions;
 using BiliLite.Extensions.Notifications;
 using BiliLite.Models.Attributes;
 using BiliLite.Models.Common;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Windows.UI.Xaml.Controls;
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Linq;
@@ -266,6 +269,103 @@ namespace BiliLite.Services
         {
             return await FileExtensions.GetExportFile("bililite设置文件", ".bililiteSettings",
                 $"{DateTime.Now.ToString("yyyy-M-d-HH_mm_ss")}");
+        }
+
+        private static readonly Type[] JsonSettingsTypes =
+        {
+            typeof(SettingConstants.UI), typeof(SettingConstants.Player), typeof(SettingConstants.VideoDanmaku),
+            typeof(SettingConstants.Live), typeof(SettingConstants.Download), typeof(SettingConstants.Filter),
+            typeof(SettingConstants.ShortcutKey), typeof(SettingConstants.Other), typeof(FontCatalog),
+            typeof(BiliLite.Models.Common.Player.SponsorBlockPreferences)
+        };
+
+        private static bool IsJsonSetting(FieldInfo field)
+        {
+            return field.IsLiteral && field.FieldType == typeof(string) &&
+                field.GetCustomAttribute<SettingKeyAttribute>() != null &&
+                !field.Name.Contains("TOKEN") && !field.Name.Contains("USER_ID") &&
+                !field.Name.Contains("SECRET") && !field.Name.Contains("COOKIE");
+        }
+
+        public async Task<bool> ExportJsonSettings()
+        {
+            try
+            {
+                var file = await FileExtensions.GetExportFile("哔哩哔哩设置备份", ".json",
+                    $"BiliUWP-settings-{DateTime.Now:yyyy-MM-dd-HHmmss}");
+                if (file == null) return false;
+                var values = new JObject();
+                foreach (var field in JsonSettingsTypes.SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static)).Where(IsJsonSetting))
+                {
+                    var attr = field.GetCustomAttribute<SettingKeyAttribute>();
+                    var key = (string)field.GetRawConstantValue();
+                    if (attr.UseSqlDb ? !m_settingSqlService.HasValue(key) : !SettingService.HasValue(key)) continue;
+                    try
+                    {
+                        var value = attr.UseSqlDb ? GetSettingSqlValueCore(attr, key) : GetSettingValueCore(attr, key);
+                        values[key] = value == null ? JValue.CreateNull() :
+                            attr.Type == typeof(object) ? JToken.Parse((string)value) : JToken.FromObject(value);
+                    }
+                    catch (Exception ex)
+                    {
+                        throw new InvalidOperationException($"设置项 {key} 无法备份", ex);
+                    }
+                }
+                var backup = new JObject { ["format"] = "BiliUWP-Lite-settings", ["version"] = 1, ["settings"] = values };
+                await FileIO.WriteTextAsync(file, backup.ToString(Formatting.Indented));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("JSON 设置备份失败", ex);
+                NotificationShowExtensions.ShowMessageToast("设置备份失败");
+                return false;
+            }
+        }
+
+        public async Task<bool> ImportJsonSettings()
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                var file = await picker.PickSingleFileAsync();
+                if (file == null) return false;
+                var backup = JObject.Parse(await FileIO.ReadTextAsync(file));
+                if (backup.Value<string>("format") != "BiliUWP-Lite-settings" ||
+                    backup.Value<int>("version") != 1 || !(backup["settings"] is JObject values))
+                    throw new FormatException("无效的设置备份");
+                var changes = new List<(SettingKeyAttribute Attribute, string Key, TomlTable Value)>();
+                foreach (var field in JsonSettingsTypes.SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static)).Where(IsJsonSetting))
+                {
+                    var key = (string)field.GetRawConstantValue();
+                    if (!values.TryGetValue(key, out var token) || token.Type == JTokenType.Null) continue;
+                    var attr = field.GetCustomAttribute<SettingKeyAttribute>();
+                    var value = attr.Type == typeof(object) ? (object)token.ToString(Formatting.None) : token.ToObject(attr.Type);
+                    changes.Add((attr, key, new TomlTable { [key] = value }));
+                }
+                if (changes.Count == 0) throw new FormatException("备份中没有可恢复的设置");
+                var dialog = new ContentDialog
+                {
+                    Title = "恢复设置",
+                    Content = $"将恢复 {changes.Count} 项应用设置，覆盖对应的当前值。",
+                    PrimaryButtonText = "恢复",
+                    CloseButtonText = "取消"
+                };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return false;
+                foreach (var change in changes)
+                {
+                    if (change.Attribute.UseSqlDb) SetSettingValueSqlCore(change.Attribute, change.Key, change.Value);
+                    else SetSettingValueCore(change.Attribute, change.Key, change.Value);
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("JSON 设置恢复失败", ex);
+                NotificationShowExtensions.ShowMessageToast("设置恢复失败，请检查备份文件");
+                return false;
+            }
         }
 
         public async Task<bool> ExportSettings()

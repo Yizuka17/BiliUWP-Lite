@@ -72,6 +72,9 @@ namespace BiliLite.ViewModels.Messages
         [DependsOn(nameof(UnreadCount))]
         public string UnreadLabel => UnreadCount > 99 ? "99+" : UnreadCount.ToString();
         public bool UnreadLoading { get; set; }
+        public bool MarkAllReadLoading { get; set; }
+        [DependsOn(nameof(MarkAllReadLoading))]
+        public bool CanMarkAllRead => !MarkAllReadLoading;
         [DoNotNotify] public bool UnreadRefreshPending { get; set; }
         [DoNotNotify] public DateTime ReplyUpdatedAt { get; set; }
         [DoNotNotify] public DateTime AtUpdatedAt { get; set; }

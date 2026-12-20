@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using BiliLite.Models.Attributes;
 using System.Collections.Generic;
 using BiliLite.Services;
 using Windows.UI;
@@ -14,8 +15,11 @@ namespace BiliLite.Models.Common.Player
     }
     public static class SponsorBlockPreferences
     {
+        [SettingKey(typeof(double))]
         public const string MinDuration = "SponsorMinimumDuration";
+        [SettingKey(typeof(bool))]
         public const string ShowToast = "SponsorShowToast";
+        [SettingKey(typeof(bool))]
         public const string TrackSkips = "SponsorTrackSkips";
         public static readonly string[] Policies = { "总是跳过", "跳过一次", "手动跳过", "仅显示", "禁用" };
         public static readonly SponsorCategory[] Categories = {

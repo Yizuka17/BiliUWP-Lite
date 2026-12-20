@@ -48,6 +48,16 @@
             </StackPanel>
         </controls:SettingsCard>
 
+        <controls:SettingsCard Header="设置备份" Description="导出或恢复 JSON 格式的应用设置（不含登录信息）">
+            <controls:SettingsCard.HeaderIcon>
+                <font:FontAwesome Icon="Solid_Save" />
+            </controls:SettingsCard.HeaderIcon>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="备份 JSON" Click="Button_Click" Tag="exportJson" />
+                <Button Content="恢复 JSON" Click="Button_Click" Tag="importJson" />
+            </StackPanel>
+        </controls:SettingsCard>
+
         <controls:SettingsExpander Header="开发" IsExpanded="True">
             <controls:SettingsExpander.HeaderIcon>
                 <font:FontAwesome Icon="Brands_Dev" />

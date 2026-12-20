@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using BiliLite.Models.Attributes;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -15,8 +16,11 @@ namespace BiliLite.Services
     }
     public static class FontCatalog
     {
+        [SettingKey(typeof(int))]
         public const string UiWeightKey = "UIFontWeight";
+        [SettingKey(typeof(int))]
         public const string VideoWeightKey = "VideoDanmakuFontWeight";
+        [SettingKey(typeof(int))]
         public const string LiveWeightKey = "LiveDanmakuFontWeight";
         private const string ImportedKey = "ImportedFontSources";
         private static readonly Lazy<List<FontOption>> s_system = new Lazy<List<FontOption>>(() =>

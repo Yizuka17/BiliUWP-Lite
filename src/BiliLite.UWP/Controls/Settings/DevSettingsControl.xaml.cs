@@ -71,21 +71,7 @@ namespace BiliLite.Controls.Settings
             RequestBuildTextBox.Text = SettingService.GetValue(SettingConstants.Other.REQUEST_BUILD,
                 SettingConstants.Other.DEFAULT_REQUEST_BUILD);
 
-            // 更新json来源
-            var selectedValue = SettingService.GetValue(SettingConstants.Other.UPDATE_JSON_ADDRESS,
-                UpdateJsonAddressOptions.DEFAULT_UPDATE_JSON_ADDRESS);
-            selectedValue = selectedValue.Replace("\"", ""); // 解决取出的值有奇怪的转义符
-            updateJsonAddress.SelectedItem = UpdateJsonAddressOptions.GetOption(selectedValue);
-            MirrorComboboxSelectAction(selectedValue);
-            updateJsonAddress.Loaded += (sender, e) =>
-            {
-                updateJsonAddress.SelectionChanged += (obj, args) =>
-                {
-                    SettingService.SetValue(SettingConstants.Other.UPDATE_JSON_ADDRESS,
-                        updateJsonAddress.SelectedValue);
-                    MirrorComboboxSelectAction(updateJsonAddress.SelectedValue);
-                };
-            };
+
         }
 
         private void RequestBuildSaveBtn_OnClick(object sender, RoutedEventArgs e)
@@ -107,36 +93,6 @@ namespace BiliLite.Controls.Settings
             SettingService.SetValue(SettingConstants.Other.REQUEST_BUILD, build);
             RequestBuildTextBox.Text = build;
             NotificationShowExtensions.ShowMessageToast("已恢复默认");
-        }
-
-        private void MirrorComboboxSelectAction(object selectedValue)
-        {
-            switch (selectedValue)
-            {
-                case ApiHelper.GHPROXY_GIT_RAW_URL:
-                    {
-                        mirrorDonateText.Visibility = Visibility.Visible;
-                        mirrorDonateUrl.NavigateUri = new Uri("https://ghfast.top/donate");
-                        break;
-                    }
-                case ApiHelper.KGITHUB_GIT_RAW_URL:
-                    {
-                        mirrorDonateText.Visibility = Visibility.Visible;
-                        mirrorDonateUrl.NavigateUri = new Uri("https://help.kkgithub.com/donate");
-                        break;
-                    }
-                case ApiHelper.JSDELIVR_GIT_RAW_URL:
-                    {
-                        mirrorDonateText.Visibility = Visibility.Visible;
-                        mirrorDonateUrl.NavigateUri = new Uri("https://www.jsdelivr.com/become-a-sponsor");
-                        break;
-                    }
-                default:
-                    {
-                        mirrorDonateText.Visibility = Visibility.Collapsed;
-                        break;
-                    }
-            }
         }
 
         private async void BtnExportSettings_OnClick(object sender, RoutedEventArgs e)

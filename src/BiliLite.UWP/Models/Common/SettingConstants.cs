@@ -1,4 +1,4 @@
-﻿using BiliLite.Models.Attributes;
+using BiliLite.Models.Attributes;
 using BiliLite.Models.Common.Player;
 using BiliLite.Services;
 using System.Collections.Generic;
@@ -613,6 +613,7 @@ namespace BiliLite.Models.Common
             [SettingKey(typeof(object))]
             public const string SHOW = "VideoDanmuShow";
 
+            [SettingKey(typeof(bool))]
             public const string SHOW_VOTE_CAPSULE = "VideoDanmakuShowVoteCapsule";
 
             /// <summary>
@@ -1519,6 +1520,7 @@ namespace BiliLite.Models.Common
             /// <summary>
             /// WebPlayer开发模式
             /// </summary>
+            [SettingKey(typeof(bool))]
             public const string WEB_PLAYER_ENABLE_DEV_MODE = "WebPlayerEnableDevMode";
 
             /// <summary>
@@ -1877,21 +1879,25 @@ namespace BiliLite.Models.Common
             /// <summary>
             /// 自动清理日志文件
             /// </summary>
+            [SettingKey(typeof(bool))]
             public const string AUTO_CLEAR_LOG_FILE = "autoClearLogFile";
 
             /// <summary>
             /// 自动清理多少天前的日志文件
             /// </summary>
+            [SettingKey(typeof(int))]
             public const string AUTO_CLEAR_LOG_FILE_DAY = "autoClearLogFileDay";
 
             /// <summary>
             /// 保护日志敏感信息
             /// </summary>
+            [SettingKey(typeof(bool))]
             public const string PROTECT_LOG_INFO = "protectLogInfo";
 
             /// <summary>
             /// 日志级别
             /// </summary>
+            [SettingKey(typeof(int))]
             public const string LOG_LEVEL = "LogLevel";
 
             /// <summary>
@@ -1907,6 +1913,7 @@ namespace BiliLite.Models.Common
             /// <summary>
             /// 发起请求时使用的 Build 值
             /// </summary>
+            [SettingKey(typeof(string))]
             public const string REQUEST_BUILD = "RequestBuild";
 
             /// <summary>

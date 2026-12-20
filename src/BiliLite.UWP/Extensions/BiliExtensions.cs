@@ -102,15 +102,24 @@ namespace BiliLite.Extensions
         {
             try
             {
-                var num = $"{SystemInformation.ApplicationVersion.Major}{SystemInformation.ApplicationVersion.Minor.ToString("00")}{SystemInformation.ApplicationVersion.Build.ToString("00")}";
-                _logger.Log($"BiliLite.UWP version: {num}", LogType.Necessary);
-                var result = await new GitApi().CheckUpdate().Request();
-                if (result == null || string.IsNullOrEmpty(result.results)) throw new Exception("请求更新信息失败");
-                var ver = JsonConvert.DeserializeObject<NewVersionResponse>(result.results);
+                var installed = SystemInformation.ApplicationVersion;
+                var current = new Version(installed.Major, installed.Minor, installed.Build, installed.Revision);
+                using var client = new HttpClient();
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("BiliUWP-Lite/" + current);
+                var json = Newtonsoft.Json.Linq.JObject.Parse(await client.GetStringAsync(
+                    "https://api.github.com/repos/Yizuka17/BiliUWP-Lite/releases/latest"));
+                var tag = json.Value<string>("tag_name");
+                if (string.IsNullOrEmpty(tag) || !Version.TryParse(tag.TrimStart('v', 'V'), out var latest))
+                    throw new Exception("无法识别发布版本");
+                var ver = new NewVersionResponse
+                {
+                    Version = latest.ToString(),
+                    VersionDesc = json.Value<string>("body") ?? "",
+                    Url = json.Value<string>("html_url"),
+                };
                 var ignoreVersion = SettingService.GetValue(SettingConstants.Other.IGNORE_VERSION, "");
                 if (ignoreVersion.Equals(ver.Version)) return;
-                var v = int.Parse(num);
-                if (ver.VersionNum > v)
+                if (latest > current)
                 {
                     var dialog = new ContentDialog();
 

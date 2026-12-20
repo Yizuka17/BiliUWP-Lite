@@ -163,7 +163,6 @@ namespace BiliLite.Models.Common.Settings
             { "自动清理日志文件", "DevSettings:swAutoClearLogFile" },
             { "自动清理几天前的日志", "DevSettings:numAutoClearLogDay" },
             { "发起请求时使用的 Build 值", "DevSettings:RequestBuildTextBox" },
-            { "更新 JSON 请求地址", "DevSettings:updateJsonAddress" },
 
             // Filter Settings
             { "过滤推荐页直播", "FilterSettings:FilterRecommendLiveSwitch" },

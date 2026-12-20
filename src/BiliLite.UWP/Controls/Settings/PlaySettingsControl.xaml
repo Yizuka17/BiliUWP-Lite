@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="BiliLite.Controls.Settings.PlaySettingsControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -15,12 +15,6 @@
     mc:Ignorable="d">
 
     <StackPanel MaxWidth="1200">
-        <StackPanel.ChildrenTransitions>
-            <TransitionCollection>
-                <RepositionThemeTransition />
-            </TransitionCollection>
-        </StackPanel.ChildrenTransitions>
-
         <controls:SettingsCard x:Name="SCDefaultQuality" Header="默认画质" Description="优先使用所选画质；不可用时选择可播放的较低画质">
             <ComboBox x:Name="cbDefaultQuality" MinWidth="200" DisplayMemberPath="Value" SelectedValuePath="Key" />
         </controls:SettingsCard>
@@ -28,16 +22,16 @@
             <ComboBox x:Name="cbDefaultSoundQuality" MinWidth="200" DisplayMemberPath="Value" SelectedValuePath="Key" />
         </controls:SettingsCard>
         <controls:SettingsCard x:Name="SCAutoNextVideo" Header="自动播放下一条视频" Description="当前视频播放完毕后，继续播放列表或推荐的下一条视频">
-            <ToggleSwitch x:Name="swAutoNextVideo" Style="{StaticResource DefaultToggleSwitchStyle}" />
+            <ToggleSwitch x:Name="swAutoNextVideo" />
         </controls:SettingsCard>
         <controls:SettingsCard x:Name="SCPauseInactiveTab" Header="离开视频标签页时自动暂停" Description="默认开启；切换到其他标签页时暂停视频，返回后可手动继续播放">
-            <ToggleSwitch x:Name="swPauseInactiveTab" Style="{StaticResource DefaultToggleSwitchStyle}" />
+            <ToggleSwitch x:Name="swPauseInactiveTab" />
         </controls:SettingsCard>
         <controls:SettingsCard x:Name="SCCodecPriority" Header="视频编码回退顺序" Description="按所选顺序尝试编码；选择“跟随优先视频编码”时沿用下方设置。播放器自动回落控制播放引擎的切换">
             <ComboBox x:Name="cbCodecPriority" MinWidth="200" />
         </controls:SettingsCard>
         <controls:SettingsCard Header="编码自动回退" Description="当前编码在播放器重试后仍无法解码时，按回退顺序尝试其他编码；每种编码只尝试一次">
-            <ToggleSwitch x:Name="swCodecAutoFallback" Style="{StaticResource DefaultToggleSwitchStyle}" />
+            <ToggleSwitch x:Name="swCodecAutoFallback" />
         </controls:SettingsCard>
 
         <controls:SettingsCard Header="优先视频编码">
@@ -104,7 +98,7 @@
                     <ToggleSwitch
                         x:Name="swPlayerAutoFallback"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="切换播放方式、自动回落已关闭时是否提示，提示中的 × 可单次关闭" Header="自动回落提示">
@@ -114,7 +108,7 @@
                     <ToggleSwitch
                         x:Name="swPlayerAutoFallbackTip"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard>
@@ -167,13 +161,13 @@
                     <ToggleSwitch
                         x:Name="SwitchEnableWebPlayerDebugMode"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="取消挂载播放器 html 文件，并以 http://www.bilibili.com 作为播放器进行使用。播放器前端开发时使用，普通用户请勿开启。" Header="启用开发模式">
                     <ToggleSwitch
                         x:Name="SwitchEnableWebPlayerDevMode"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="当音视频进度偏差大于此阈值时调整音频播放速度，随后恢复" Header="WebPlayer 音视频进度同步阈值1">
                     <controls1:NumberBox x:Name="NumberBoxWebPlayerAVPositionSyncThreshold1" MinWidth="200" />
@@ -185,13 +179,13 @@
                     <ToggleSwitch
                         x:Name="SwitchEnableWebPlayerDashMode"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="把播放器页面（WebView）的 console 输出和未捕获异常写进应用日志，排查播放器问题时打开。下次播放时生效" Header="转发 WebView 日志">
                     <ToggleSwitch
                         x:Name="SwitchEnableWebPlayerLogForward"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -206,7 +200,7 @@
             <ToggleSwitch
                 x:Name="SwitchMultiThreadDownload"
                 Margin="0,-5,-88,-5"
-                Style="{StaticResource DefaultToggleSwitchStyle}" />
+                />
 
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="同时下载的连接数，设备或网络较弱时调低" Header="线程数">
@@ -308,7 +302,7 @@
                     <ToggleSwitch
                         x:Name="swAutoNext"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -318,7 +312,7 @@
                     <ToggleSwitch
                         x:Name="swAutoPlay"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="默认自动跳过片头/片尾" Header="自动跳过番剧 OP/ED">
@@ -328,7 +322,7 @@
                     <ToggleSwitch
                         x:Name="SwSkipOpEd"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="默认自动全屏" Header="自动全屏播放">
@@ -338,7 +332,7 @@
                     <ToggleSwitch
                         x:Name="swPlayerSettingAutoFullScreen"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="默认自动铺满可用窗口" Header="自动隐藏视频信息">
@@ -348,7 +342,7 @@
                     <ToggleSwitch
                         x:Name="swPlayerSettingAutoFullWindows"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="不指定音质或找不到指定音质时，默认使用最大音质" Header="默认最大音质">
@@ -358,7 +352,7 @@
                     <ToggleSwitch
                         x:Name="SwitchEnableDefaultMaxSoundQuality"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -375,7 +369,7 @@
                     <ToggleSwitch
                         x:Name="swPreloadFullAudio"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="开发中，暂不开放" Header="音量均衡">
@@ -386,7 +380,7 @@
                         x:Name="swVolumeNormalization"
                         IsEnabled="False"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="开发中，暂不开放" Header="音量均衡响度">
@@ -419,7 +413,7 @@
                     <ToggleSwitch
                         x:Name="SwLockPlayerVolume"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -440,7 +434,7 @@
                     <ToggleSwitch
                         x:Name="SwLockPlayerBrightness"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -455,14 +449,14 @@
                     <ToggleSwitch
                         x:Name="swPlayerSettingAutoToPosition"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Header="上报历史记录">
                     <ToggleSwitch
                         x:Name="SwitchPlayerReportHistory"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -472,7 +466,7 @@
                     <ToggleSwitch
                         x:Name="SwitchReportHistoryZeroWhenVideoEnd"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="单位秒，默认-3，当未播放长度小于设定值时，从头播放视频而不是从历史记录位置播放，负数为关闭该功能" Header="从头播放完播视频">
@@ -494,7 +488,7 @@
                     <ToggleSwitch
                         x:Name="SwitchAutoRefreshPlayUrl"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -520,14 +514,14 @@
                     <ToggleSwitch
                         x:Name="SwAlwaysShowVideoProgress"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Header="自动最小化到播放窗口底部">
                     <ToggleSwitch
                         x:Name="SwShowVideoBottomProgress"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -548,7 +542,7 @@
                     <ToggleSwitch
                         x:Name="RoamingSettingToSimplified"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -571,7 +565,7 @@
                     <ToggleSwitch
                         x:Name="swPlayerHoldingGestureCanCancel"
                         Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -605,7 +599,7 @@
             <ToggleSwitch
                 x:Name="swPlayerSettingDoubleClickFullScreen"
                 Margin="0,-5,-88,-5"
-                Style="{StaticResource DefaultToggleSwitchStyle}" />
+                />
         </controls:SettingsCard>
 
         <controls:SettingsExpander Description="实验性解决关闭播放器后仍在播放问题" Header="重试关闭播放器">
@@ -615,7 +609,7 @@
             <ToggleSwitch
                 x:Name="SwRetryClosePlayer"
                 Margin="0,-5,-88,-5"
-                Style="{StaticResource DefaultToggleSwitchStyle}" />
+                />
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="单位毫秒" Header="重试关闭播放器延迟时间">
                     <controls1:NumberBox x:Name="NumberBoxRetryClosePlayerDelay" MinWidth="200" />

@@ -1,0 +1,6 @@
+syntax = "proto3";
+package bilibili.app.im.v1;
+
+message ClearUnreadReq {
+  int32 page_type = 1;
+}
