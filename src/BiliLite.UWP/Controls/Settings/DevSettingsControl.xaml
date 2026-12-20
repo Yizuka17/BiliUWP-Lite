@@ -9,6 +9,7 @@
     xmlns:font="using:FontAwesome5"
     xmlns:local="using:BiliLite.Controls.Settings"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkit="using:Microsoft.Toolkit.Uwp.UI.Controls"
     xmlns:plugins="using:BiliLite.ViewModels.Plugins"
     d:DesignHeight="300"
     d:DesignWidth="400"
@@ -56,9 +57,7 @@
                         <font:FontAwesome Icon="Solid_UserShield" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="swProtectLogInfo"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="swProtectLogInfo" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="建议开启" Header="自动清理日志文件">
@@ -66,9 +65,7 @@
                         <font:FontAwesome Icon="Solid_Broom" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="swAutoClearLogFile"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="swAutoClearLogFile" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Header="自动清理几天前的日志" IsEnabled="{Binding IsOn, ElementName=swAutoClearLogFile, Mode=OneWay}">
@@ -89,30 +86,27 @@
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
 
-        <controls:SettingsCard Header="配置管理">
+        <controls:SettingsCard Header="配置管理" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
             <controls:SettingsCard.HeaderIcon>
                 <font:FontAwesome Margin="1,0" Icon="Solid_Cog" />
             </controls:SettingsCard.HeaderIcon>
-            <StackPanel Orientation="Horizontal">
+            <toolkit:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" Orientation="Horizontal">
                 <Button
                     x:Name="BtnExportSettings"
-                    Margin="0,0,8,0"
                     Click="BtnExportSettings_OnClick">
                     导出设置
                 </Button>
                 <Button
                     x:Name="BtnExportSettingsWithAccount"
-                    Margin="0,0,8,0"
                     Click="BtnExportSettingsWithAccount_OnClick">
                     导出设置与登录信息
                 </Button>
                 <Button
                     x:Name="BtnImportSettings"
-                    Margin="0,0,0,0"
                     Click="BtnImportSettings_OnClick">
                     导入设置
                 </Button>
-            </StackPanel>
+            </toolkit:WrapPanel>
         </controls:SettingsCard>
 
         <!--<controls:SettingsExpander Header="外置插件">
@@ -134,21 +128,20 @@
             <controls:SettingsCard.HeaderIcon>
                 <font:FontAwesome Margin="3,0" Icon="Solid_CodeBranch" />
             </controls:SettingsCard.HeaderIcon>
-            <StackPanel Orientation="Horizontal">
+            <toolkit:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" Orientation="Horizontal">
                 <TextBox
                     x:Name="RequestBuildTextBox"
                     Width="200"
                     PlaceholderText="请输入要使用的build值" />
                 <Button
                     x:Name="RequestBuildSaveBtn"
-                    Margin="10,0"
                     Click="RequestBuildSaveBtn_OnClick">
                     保存
                 </Button>
                 <Button x:Name="RequestBuildDefaultBtn" Click="RequestBuildDefaultBtn_OnClick">
                     恢复默认
                 </Button>
-            </StackPanel>
+            </toolkit:WrapPanel>
         </controls:SettingsCard>
 
         <controls:SettingsCard Header="更新来源" Description="通过本仓库的 GitHub Releases 检查最新正式版本">

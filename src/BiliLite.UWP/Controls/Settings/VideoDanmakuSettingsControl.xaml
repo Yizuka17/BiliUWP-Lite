@@ -51,14 +51,11 @@
                 <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xEC87;" />
             </controls:SettingsCard.HeaderIcon>
             <ToggleSwitch
-                x:Name="DanmuSettingState"
-                Margin="0,0,-68,0"
-                Style="{StaticResource DefaultToggleSwitchStyle}" />
+                x:Name="DanmuSettingState" />
         </controls:SettingsCard>
 
         <controls:SettingsCard Header="投票弹幕胶囊" Description="在对应播放时间显示胶囊，点击后展开投票">
-            <ToggleSwitch x:Name="VoteCapsuleSetting" AutomationProperties.AutomationId="Settings.VoteCapsule"
-                          Margin="0,0,-68,0" Style="{StaticResource DefaultToggleSwitchStyle}" />
+            <ToggleSwitch x:Name="VoteCapsuleSetting" AutomationProperties.AutomationId="Settings.VoteCapsule" />
         </controls:SettingsCard>
 
         <controls:SettingsCard Description="弹幕和画面顶部的距离" Header="弹幕顶部距离">
@@ -96,9 +93,7 @@
                 <font:FontAwesome Icon="Solid_ListOl" />
             </controls:SettingsCard.HeaderIcon>
             <ToggleSwitch
-                x:Name="SwitchDanmakuDebugMode"
-                Margin="0,0,-68,0"
-                Style="{StaticResource DefaultToggleSwitchStyle}" />
+                x:Name="SwitchDanmakuDebugMode" />
         </controls:SettingsCard>
 
         <controls:SettingsExpander Header="弹幕屏蔽" IsExpanded="True">

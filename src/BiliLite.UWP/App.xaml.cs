@@ -194,7 +194,7 @@ namespace BiliLite
                 SYEngine.Core.Initialize();
             }
 
-            await WebView2UserAgentProvider.InitializeAsync();
+            WebView2UserAgentProvider.Initialize();
 
             try
             {

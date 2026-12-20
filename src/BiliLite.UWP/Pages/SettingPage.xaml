@@ -17,6 +17,7 @@
     <Page.Resources>
         <SolidColorBrush x:Key="PivotHeaderBackground" Color="Transparent" />
         <SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="White" />
+        <x:Double x:Key="SettingsCardWrapThreshold">640</x:Double>
     </Page.Resources>
     <Grid>
         <muxc:NavigationView

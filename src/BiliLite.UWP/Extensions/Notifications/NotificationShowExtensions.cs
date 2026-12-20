@@ -82,7 +82,7 @@ namespace BiliLite.Extensions.Notifications
             await ShowMessageDialog($@"播放失败:{message}
 你可以进行以下尝试:
 1、切换视频清晰度
-2、到⌈设置⌋-⌈播放⌋中修改⌈优先视频编码⌋选项
+2、到⌈设置⌋-⌈播放⌋中修改⌈视频编码回退顺序⌋选项
 3、到⌈设置⌋-⌈播放⌋中打开或关闭⌈替换PCDN链接⌋选项
 4、到⌈设置⌋-⌈代理⌋中打开或关闭⌈尝试替换视频的CDN⌋选项
 5、如果视频编码选择了HEVC，请检查是否安装了HEVC扩展

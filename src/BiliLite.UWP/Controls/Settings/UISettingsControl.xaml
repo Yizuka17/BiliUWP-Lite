@@ -14,6 +14,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     xmlns:theme="using:BiliLite.Models.Common.Settings"
+    xmlns:toolkit="using:Microsoft.Toolkit.Uwp.UI.Controls"
     x:Name="rootPanel"
     d:DesignHeight="300"
     d:DesignWidth="400"
@@ -58,7 +59,7 @@
             <shared:FontPicker x:Name="PageFontPicker" />
         </controls:SettingsCard>
         <controls:SettingsCard x:Name="SCKeepRecommend" Header="下拉刷新时保留推荐列表" Description="开启后将新推荐插入列表前方，并用空位标出上次刷新位置；关闭时重新加载列表">
-            <ToggleSwitch x:Name="SwitchKeepRecommend" Style="{StaticResource DefaultToggleSwitchStyle}" />
+            <ToggleSwitch x:Name="SwitchKeepRecommend" />
         </controls:SettingsCard>
 
         <controls:SettingsExpander Header="主题" IsExpanded="True">
@@ -73,8 +74,7 @@
                     </controls:SettingsCard.HeaderIcon>
                     <ComboBox
                         x:Name="cbTheme"
-                        MinWidth="200"
-                        Margin="0,0,-4,0">
+                        MinWidth="200">
                         <ComboBox.Items>
                             <ComboBoxItem>跟随系统</ComboBoxItem>
                             <ComboBoxItem>浅色</ComboBoxItem>
@@ -90,7 +90,6 @@
                     <ComboBox
                         x:Name="cbStyle"
                         MinWidth="200"
-                        Margin="0,0,-4,0"
                         IsEnabled="False"
                         SelectedIndex="0">
                         <ComboBox.Items>
@@ -113,12 +112,11 @@
                             <TextBlock>更改应用背景的透明材质</TextBlock>
                         </StackPanel>
                     </controls:SettingsCard.Description>
-                    <StackPanel Margin="0,0,-4,0" Orientation="Horizontal">
+                    <toolkit:WrapPanel HorizontalSpacing="10" VerticalSpacing="8" Orientation="Horizontal">
                         <ToggleSwitch
                             x:Name="SwitchMicaTransparent"
-                            Margin="0,-5,-58,-5"
+                            MinWidth="0" VerticalAlignment="Center"
                             IsOn="{x:Bind m_UISettingsControlViewModel.EnableMicaBackground, Mode=TwoWay}"
-                            Style="{StaticResource DefaultToggleSwitchStyle}"
                             Toggled="UpdateMicaSettings" />
                         <ComboBox
                             x:Name="CbMicaBackgroundSource"
@@ -128,7 +126,7 @@
                             SelectedValue="{x:Bind m_UISettingsControlViewModel.MicaBackgroundSource, Mode=TwoWay}"
                             SelectedValuePath="Value"
                             SelectionChanged="UpdateMicaSettings" />
-                    </StackPanel>
+                    </toolkit:WrapPanel>
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -190,14 +188,13 @@
                         </StackPanel>
                     </controls:SettingsCard.Header>
                     <controls:SettingsCard.Description>
-                        <Grid Margin="0,6,-28,0">
+                        <Grid Margin="0,6,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <GridView
                                 x:Name="gvColor"
-                                Margin="0,0,0,-4"
                                 Padding="0"
                                 ItemContainerStyle="{StaticResource DefaultGridViewItemStyle}"
                                 ItemTemplate="{StaticResource ColorItemTemplate}"
@@ -324,18 +321,15 @@
 
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="重启应用生效" Header="固定标签页宽度">
-                    <StackPanel Orientation="Horizontal">
+                    <toolkit:WrapPanel HorizontalSpacing="10" VerticalSpacing="8" Orientation="Horizontal">
                         <ToggleSwitch
-                            x:Name="SwitchTabItemFixedWidth"
-                            Margin="0,-5,-88,-5"
-                            Style="{StaticResource DefaultToggleSwitchStyle}" />
+                            x:Name="SwitchTabItemFixedWidth" MinWidth="0" VerticalAlignment="Center" />
                         <muxc:NumberBox
                             x:Name="NumTabItemFixedWidth"
                             MinWidth="200"
-                            Margin="30,5,0,5"
                             IsEnabled="{Binding IsOn, ElementName=SwitchTabItemFixedWidth}"
                             Minimum="200" />
-                    </StackPanel>
+                    </toolkit:WrapPanel>
                 </controls:SettingsCard>
                 <controls:SettingsCard
                     Description="重启应用生效"
@@ -390,7 +384,7 @@
                                         <Grid
                                             MinWidth="158"
                                             MinHeight="42"
-                                            Padding="-50,0"
+                                            Padding="8,0"
                                             Background="{ThemeResource CardBackground}">
                                             <StackPanel
                                                 HorizontalAlignment="Center"
@@ -477,16 +471,12 @@
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Header="启用推荐页横幅">
                     <ToggleSwitch
-                        x:Name="SwitchDisplayRecommendBanner"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="SwitchDisplayRecommendBanner" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Header="启用直播页横幅">
                     <ToggleSwitch
-                        x:Name="SwitchDisplayLiveBanner"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="SwitchDisplayLiveBanner" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -502,9 +492,7 @@
                         <font:FontAwesome Icon="Solid_WindowRestore" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="swPreviewImageNavigateToPage"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="swPreviewImageNavigateToPage" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -513,9 +501,7 @@
                     HeaderIcon="FullScreen"
                     IsEnabled="{Binding IsOn, ElementName=swPreviewImageNavigateToPage, Mode=OneWay}">
                     <ToggleSwitch
-                        x:Name="swPreviewImageNavigateToPageFully"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="swPreviewImageNavigateToPageFully" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -579,11 +565,9 @@
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="评论过长时自动折叠，需要点击展开按钮显示全部评论" Header="文字折叠长度">
-                    <StackPanel Orientation="Horizontal">
+                    <toolkit:WrapPanel HorizontalSpacing="10" VerticalSpacing="8" Orientation="Horizontal">
                         <ToggleSwitch
-                            x:Name="swEnableCommentShrink"
-                            Margin="0,-5,-58,-5"
-                            Style="{StaticResource DefaultToggleSwitchStyle}" />
+                            x:Name="swEnableCommentShrink" MinWidth="0" VerticalAlignment="Center" />
                         <muxc:NumberBox
                             x:Name="numCommentShrinkLength"
                             Width="200"
@@ -592,28 +576,22 @@
                             SmallChange="1"
                             SpinButtonPlacementMode="Compact"
                             Value="0" />
-                    </StackPanel>
+                    </toolkit:WrapPanel>
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="连续在评论下显示热门回复" Header="展示评论热门回复">
                     <ToggleSwitch
-                        x:Name="swShowHotReplies"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="swShowHotReplies" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="是否显示网页链接原文，重启应用生效" Header="显示网页链接原文">
                     <ToggleSwitch
-                        x:Name="SwDisplayLinkSource"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="SwDisplayLinkSource" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="发送评论8秒后提示发评反诈结果" Header="发评反诈（实验性）">
                     <ToggleSwitch
-                        x:Name="SwCommAntifraud"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="SwCommAntifraud" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -625,17 +603,13 @@
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Header="关闭推荐直播">
                     <ToggleSwitch
-                        x:Name="SwitchDisplayLivePageRecommendLive"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="SwitchDisplayLivePageRecommendLive" />
                 </controls:SettingsCard>
                 <controls:SettingsCard
                     Description="以游客身份进房，不显示自己的进房提示和观众榜单；历史弹幕仍按登录状态加载"
                     Header="隐身进房">
                     <ToggleSwitch
-                        x:Name="SwitchLiveStealthEnter"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="SwitchLiveStealthEnter" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -653,9 +627,7 @@
                     Header="启用分隔栏"
                     HeaderIcon="DockLeft">
                     <ToggleSwitch
-                        x:Name="swRightWidthChangeable"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="swRightWidthChangeable" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -677,9 +649,7 @@
                     Header="右侧栏响应式收起"
                     HeaderIcon="FullScreen">
                     <ToggleSwitch
-                        x:Name="swDetailRightInfoResponsive"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="swDetailRightInfoResponsive" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -708,9 +678,7 @@
 
                 <controls:SettingsCard Header="显示封面" HeaderIcon="DockRight">
                     <ToggleSwitch
-                        x:Name="swVideoDetailShowCover"
-                        Margin="0,-5,-88,-5"
-                        Style="{StaticResource DefaultToggleSwitchStyle}" />
+                        x:Name="swVideoDetailShowCover" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -719,16 +687,14 @@
             Description="无需确认，立即收藏视频到指定收藏夹"
             Header="快速收藏"
             HeaderIcon="Favorite">
-            <StackPanel Orientation="Horizontal">
+            <toolkit:WrapPanel HorizontalSpacing="10" VerticalSpacing="8" Orientation="Horizontal">
                 <ToggleSwitch
-                    x:Name="SwitchQuickDoFav"
-                    Margin="0,-5,-58,-5"
-                    Style="{StaticResource DefaultToggleSwitchStyle}" />
+                    x:Name="SwitchQuickDoFav" MinWidth="0" VerticalAlignment="Center" />
                 <TextBox
                     x:Name="DefaultUseFav"
                     MinWidth="200"
                     IsEnabled="{Binding IsOn, ElementName=SwitchQuickDoFav, Mode=OneWay}" />
-            </StackPanel>
+            </toolkit:WrapPanel>
         </controls:SettingsCard>
 
         <controls:SettingsCard
@@ -736,9 +702,7 @@
             Header="动态磁贴（实验性功能，未完成）"
             HeaderIcon="ViewAll">
             <ToggleSwitch
-                x:Name="SwitchTile"
-                Margin="0,-5,-88,-5"
-                Style="{StaticResource DefaultToggleSwitchStyle}" />
+                x:Name="SwitchTile" />
         </controls:SettingsCard>
         </StackPanel>
     </StackPanel>

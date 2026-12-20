@@ -62,7 +62,7 @@ namespace BiliLite.Models.Common.Settings
 
 
             // Play Settings
-            { "优先视频编码", "PlaySettings:cbVideoType" },
+            { "优先视频编码", "PlaySettings:SCCodecPriority" },
             { "优先播放器类型", "PlaySettings:ComboBoxUseRealPlayerType" },
             { "FFMpegInteropX 额外播放参数", "PlaySettings:m_viewModel.FFmpegInteropXOptions:SEPlayerType" },
             { "WebView2 环境变量", "PlaySettings:TxtWebView2EnvironmentVariables:SEPlayerType" },

@@ -28,6 +28,9 @@ namespace BiliLite.Player.SubPlayers
         private double m_bufferCache;
         private double m_volume = 1;
         private bool m_isMuted;
+        private bool m_videoReady;
+        private bool m_audioReady;
+        private bool m_openReported;
 
         public DashFFmpegInteropSubPlayer(Panel playerHost, MediaPlayerElement sharedPlayerElement = null)
         {
@@ -161,6 +164,11 @@ namespace BiliLite.Player.SubPlayers
             m_videoPlayer.MediaOpened += MediaPlayerOnMediaOpened;
             m_videoPlayer.MediaEnded += MediaPlayerOnMediaEnded;
             m_videoPlayer.MediaFailed += MediaPlayerOnMediaFailed;
+            await RunOnUiThreadAsync(() =>
+            {
+                m_playerElement.SetMediaPlayer(m_videoPlayer);
+                m_playerElement.Visibility = m_realPlayInfo.AudioOnly ? Visibility.Collapsed : Visibility.Visible;
+            });
 
             if (m_audioMediaSource != null)
             {
@@ -168,21 +176,22 @@ namespace BiliLite.Player.SubPlayers
                 m_audioPlayer.CommandManager.IsEnabled = false;
                 m_audioPlayer.AutoPlay = false;
                 m_audioPlayer.MediaFailed += AudioPlayerOnMediaFailed;
+                m_audioPlayer.MediaOpened += AudioPlayerOnMediaOpened;
 
                 m_timelineController = new MediaTimelineController();
                 m_timelineController.PositionChanged += TimelineControllerOnPositionChanged;
                 m_videoPlayer.TimelineController = m_timelineController;
                 m_audioPlayer.TimelineController = m_timelineController;
 
-                m_audioPlayer.Source = await VideoPlayer.ApplySystemMediaDisplayPropertiesAsync(
-                    m_audioMediaSource.CreateMediaPlaybackItem(), m_realPlayInfo);
-
                 m_audioPlayer.PlaybackSession.BufferingStarted += PlaybackSessionOnBufferingStarted;
                 m_audioPlayer.PlaybackSession.BufferingProgressChanged += PlaybackSessionOnBufferingProgressChanged;
                 m_audioPlayer.PlaybackSession.BufferingEnded += PlaybackSessionOnBufferingEnded;
+                m_audioPlayer.Source = await VideoPlayer.ApplySystemMediaDisplayPropertiesAsync(
+                    m_audioMediaSource.CreateMediaPlaybackItem(), m_realPlayInfo);
             }
             else
             {
+                m_audioReady = true;
                 m_videoPlayer.PlaybackSession.PositionChanged += PlaybackSessionOnPositionChanged;
                 m_videoPlayer.PlaybackSession.BufferingStarted += PlaybackSessionOnBufferingStarted;
                 m_videoPlayer.PlaybackSession.BufferingProgressChanged += PlaybackSessionOnBufferingProgressChanged;
@@ -326,6 +335,10 @@ namespace BiliLite.Player.SubPlayers
 
         private async Task StopCore()
         {
+            m_videoReady = false;
+            m_audioReady = false;
+            m_openReported = false;
+            await RunOnUiThreadAsync(() => m_playerElement?.SetMediaPlayer(null));
             var hasTimelineController = m_timelineController != null;
             if (m_timelineController != null)
             {
@@ -345,6 +358,7 @@ namespace BiliLite.Player.SubPlayers
 
                 m_audioPlayer.Source = null;
                 m_audioPlayer.MediaFailed -= AudioPlayerOnMediaFailed;
+                m_audioPlayer.MediaOpened -= AudioPlayerOnMediaOpened;
                 m_audioPlayer.PlaybackSession.BufferingStarted -= PlaybackSessionOnBufferingStarted;
                 m_audioPlayer.PlaybackSession.BufferingProgressChanged -= PlaybackSessionOnBufferingProgressChanged;
                 m_audioPlayer.PlaybackSession.BufferingEnded -= PlaybackSessionOnBufferingEnded;
@@ -400,7 +414,6 @@ namespace BiliLite.Player.SubPlayers
                     return;
                 }
 
-                m_playerElement.SetMediaPlayer(null);
                 if (!m_useSharedPlayerElement)
                 {
                     m_playerHost?.Children.Remove(m_playerElement);
@@ -472,6 +485,12 @@ namespace BiliLite.Player.SubPlayers
         private MediaSourceConfig CreateMediaSourceConfig()
         {
             var config = new MediaSourceConfig { FastSeek = false };
+            // Windows 10 的系统解码器失败后，回落到 FFmpeg 时必须实际使用独立的软件解码器。
+            if (m_realPlayInfo.PreferredPlayerType != RealPlayerType.FFmpegInterop &&
+                !Windows.Foundation.Metadata.ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 14))
+            {
+                config.VideoDecoderMode = VideoDecoderMode.ForceFFmpegSoftwareDecoder;
+            }
             if (!string.IsNullOrWhiteSpace(m_realPlayInfo.UserAgent))
             {
                 config.FFmpegOptions.Add("user_agent", m_realPlayInfo.UserAgent);
@@ -615,7 +634,34 @@ namespace BiliLite.Player.SubPlayers
 
         private void MediaPlayerOnMediaOpened(MediaPlayer sender, object args)
         {
+            _ = RunOnUiThreadAsync(() =>
+            {
+                if (sender != m_videoPlayer) return;
+                m_videoReady = true;
+                ReportMediaReady();
+            });
+        }
+
+        private void AudioPlayerOnMediaOpened(MediaPlayer sender, object args)
+        {
+            _ = RunOnUiThreadAsync(() =>
+            {
+                if (sender != m_audioPlayer) return;
+                m_audioReady = true;
+                ReportMediaReady();
+            });
+        }
+
+        private async void ReportMediaReady()
+        {
+            if (!m_videoReady || !m_audioReady || m_openReported) return;
+            m_openReported = true;
+            var player = m_videoPlayer;
             MediaOpened?.Invoke(this, EventArgs.Empty);
+            // 暂停起播时两路 MediaOpened 后可能没有 BufferingEnded，补齐初始就绪状态。
+            await Task.Delay(100);
+            if (player != m_videoPlayer || !m_openReported) return;
+            PlaybackSessionOnBufferingEnded(player.PlaybackSession, EventArgs.Empty);
         }
     }
 }

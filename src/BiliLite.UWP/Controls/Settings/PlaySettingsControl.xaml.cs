@@ -164,26 +164,14 @@ namespace BiliLite.Controls.Settings
             swAutoNextVideo.Toggled += (_, _) => SettingService.SetValue(SettingConstants.Player.AUTO_NEXT_VIDEO, swAutoNextVideo.IsOn);
             swPauseInactiveTab.IsOn = SettingService.GetValue(SettingConstants.Player.PAUSE_WHEN_TAB_INACTIVE, true);
             swPauseInactiveTab.Toggled += (_, _) => SettingService.SetValue(SettingConstants.Player.PAUSE_WHEN_TAB_INACTIVE, swPauseInactiveTab.IsOn);
-            cbCodecPriority.ItemsSource = new[] { "跟随优先视频编码" }.Concat(DefaultVideoTypeOptions.FallbackOrders).ToArray();
+            cbCodecPriority.ItemsSource = DefaultVideoTypeOptions.FallbackOrders;
             swCodecAutoFallback.IsOn = SettingService.GetValue(SettingConstants.Player.CODEC_AUTO_FALLBACK, true);
             swCodecAutoFallback.Toggled += (_, _) => SettingService.SetValue(SettingConstants.Player.CODEC_AUTO_FALLBACK, swCodecAutoFallback.IsOn);
-            var savedPriority = SettingService.GetValue(SettingConstants.Player.CODEC_PRIORITY, "");
-            cbCodecPriority.SelectedItem = DefaultVideoTypeOptions.FallbackOrders.Contains(savedPriority) ? savedPriority : "跟随优先视频编码";
+            cbCodecPriority.SelectedItem = DefaultVideoTypeOptions.GetPlaybackCodecOrder();
             cbCodecPriority.SelectionChanged += (_, _) =>
             {
                 if (cbCodecPriority.SelectedItem is string value)
                     SettingService.SetValue(SettingConstants.Player.CODEC_PRIORITY, value);
-            };
-
-            //播放类型
-            var selectedValue = (PlayUrlCodecMode)SettingService.GetValue(SettingConstants.Player.DEFAULT_VIDEO_TYPE,
-                (int)DefaultVideoTypeOptions.DEFAULT_VIDEO_TYPE);
-            cbVideoType.SelectedItem = DefaultVideoTypeOptions.GetOption(selectedValue);
-            cbVideoType.SelectionChanged += (e, args) =>
-            {
-                if (cbVideoType.SelectedValue is PlayUrlCodecMode value)
-                    SettingService.SetValue(SettingConstants.Player.DEFAULT_VIDEO_TYPE, (int)value);
-
             };
 
             //优先播放器类型

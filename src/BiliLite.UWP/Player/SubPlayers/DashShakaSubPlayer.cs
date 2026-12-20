@@ -31,6 +31,7 @@ namespace BiliLite.Player.SubPlayers
         // 当前是否使用 DASH(MPD) 模式；该模式下播放失败需要回退到音视频分离模式
         private bool m_usingDashMode;
         private bool m_dashModeFallbackDone;
+        private bool m_reportingPlaybackFailure;
 
         public DashShakaSubPlayer(Panel playerHost, ShakaPlayerControl sharedPlayerControl = null)
         {
@@ -120,6 +121,7 @@ namespace BiliLite.Player.SubPlayers
             m_url = dashInfo.Video?.Url;
             m_dashModeFallbackDone = false;
             m_usingDashMode = false;
+            m_reportingPlaybackFailure = false;
 
             // Dash 模式优先：即使当前是仅音频起播，也把 MPD 一起下发，
             // 这样切回视频时仍回到单播放器 DASH 模式，而不是变成音视频分离。
@@ -421,20 +423,45 @@ namespace BiliLite.Player.SubPlayers
         /// </summary>
         private async void PlayerControlOnPlaybackFailed(object sender, string message)
         {
-            if (!m_usingDashMode || m_dashModeFallbackDone || m_playerControl == null)
+            if (sender != m_playerControl || !m_playerControlEventsBound || m_reportingPlaybackFailure)
             {
                 return;
             }
 
-            m_dashModeFallbackDone = true;
-            m_usingDashMode = false;
-            _logger.Warn($"Shaka: DASH(MPD) 模式播放失败，回退音视频分离模式：{message}");
+            m_reportingPlaybackFailure = true;
+            // 退出 WebView2 的消息回调后再切换播放器，避免关闭正在回调的原生控件。
+            await Task.Yield();
+            if (sender != m_playerControl || !m_playerControlEventsBound) return;
+            if (m_usingDashMode && !m_dashModeFallbackDone)
+            {
+                m_dashModeFallbackDone = true;
+                m_usingDashMode = false;
+                _logger.Warn($"Shaka: DASH(MPD) 模式播放失败，回退音视频分离模式：{message}");
+                try
+                {
+                    var position = m_position;
+                    m_resumeAfterLoad = m_isPlaying;
+                    var audioUrl = m_realPlayInfo?.DashInfo?.Audio?.Url ?? string.Empty;
+                    var isLocal = m_realPlayInfo?.IsLocal == true;
+                    // 旧文档的重复错误消息不能被当作新播放请求的错误。
+                    m_playerControl.Stop();
+                    await m_playerControl.LoadUrl(m_url, audioUrl, isLocal, m_realPlayInfo?.AudioOnly == true,
+                        ShakaExtensions.ResolveVideoContentType(isLocal, m_realPlayInfo?.DashInfo?.Video?.MimeType),
+                        ShakaExtensions.ResolveAudioContentType(audioUrl, isLocal, m_realPlayInfo?.DashInfo?.Audio?.MimeType));
+                    if (!m_playerControlEventsBound) return;
+                    m_reportingPlaybackFailure = false;
+                    await SetPosition(position);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warn("Shaka 回退音视频分离模式失败", ex);
+                }
+            }
 
-            var position = m_position;
-            m_resumeAfterLoad = m_isPlaying;
-            var audioUrl = m_realPlayInfo?.DashInfo?.Audio?.Url ?? string.Empty;
-            await m_playerControl.LoadUrl(m_url, audioUrl, m_realPlayInfo?.IsLocal == true);
-            await SetPosition(position);
+            if (sender == m_playerControl && m_playerControlEventsBound)
+                EmitError(PlayerError.PlayerErrorCode.NeedUseOtherPlayerError,
+                    $"Shaka 视频播放失败：{message}", PlayerError.RetryStrategy.NoRetry);
         }
 
         private void PlayerControlOnEnded(object sender, EventArgs e)

@@ -54,9 +54,14 @@ using (var compressed = new MemoryStream())
 SettingService.Reset();
 Check(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_AV1).SequenceEqual(new[] { 13, 12, 7 }), "Preserve legacy AV1 fallback order");
 Check(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_H265).SequenceEqual(new[] { 12, 7, 13 }), "HEVC preference retains AVC fallback");
+SettingService.SetValue(SettingConstants.Player.DEFAULT_VIDEO_TYPE, (int)PlayUrlCodecMode.DASH_H265);
+Check(DefaultVideoTypeOptions.GetPlaybackCodecOrder() == "HEVC → AVC → AV1", "Legacy preferred HEVC is represented by the unified setting");
+SettingService.SetValue(SettingConstants.Player.DEFAULT_VIDEO_TYPE, (int)PlayUrlCodecMode.DASH_AV1);
+Check(DefaultVideoTypeOptions.GetPlaybackCodecOrder() == "AV1 → HEVC → AVC", "Legacy preferred AV1 is represented by the unified setting");
 foreach (var order in DefaultVideoTypeOptions.FallbackOrders)
 {
     SettingService.SetValue(SettingConstants.Player.CODEC_PRIORITY, order);
+    Check(DefaultVideoTypeOptions.GetPlaybackCodecOrder() == order, "Unified setting preserves an explicit codec order");
     var result = DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_H264).ToArray();
     Check(result.Length == 3 && result.Distinct().Count() == 3, "Each codec attempted once");
     Check(result[0] == (order.StartsWith("AV1") ? 13 : order.StartsWith("HEVC") ? 12 : 7), "Custom priority must override the previous preferred codec");

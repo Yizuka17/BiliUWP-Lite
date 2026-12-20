@@ -17,6 +17,7 @@ namespace BiliLite.Models.Common
         public static class Player
         {
             public const string CODEC_PRIORITY = "PlayerCodecPriority";
+            public const string DEFAULT_VIDEO_TYPE = "PlayerDefaultVideoType";
             public const string ENABLE_DEFAULT_MAX_SOUND_QUALITY = "PlayerEnableDefaultMaxSoundQuality";
             public const bool DEFAULT_ENABLE_DEFAULT_MAX_SOUND_QUALITY = false;
         }

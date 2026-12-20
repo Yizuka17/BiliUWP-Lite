@@ -44,13 +44,28 @@ namespace BiliLite.Modules.Player.Playurl
         /// </summary>
         protected PlayUrlCodecMode CodecMode { get; set; }
         public ISet<int> ExcludedCodecs { get; set; } = new HashSet<int>();
+        private readonly int[] m_codecPriority;
 
         private DashItemModel SelectVideo(List<DashItemModel> videos, int qualityId)
         {
-            return DefaultVideoTypeOptions.GetCodecPriority(CodecMode, !IsDownload)
+            return m_codecPriority
                 .Where(codec => !ExcludedCodecs.Contains(codec))
                 .Select(codec => videos.FirstOrDefault(x => x.Id == qualityId && x.Codecid == codec))
                 .FirstOrDefault(x => x != null);
+        }
+
+        protected PlayUrlCodecMode GetGrpcCodecMode(bool supportsAv1)
+        {
+            if (IsDownload)
+                return CodecMode == PlayUrlCodecMode.DASH_H265 ? PlayUrlCodecMode.DASH_H265 : PlayUrlCodecMode.DASH_H264;
+
+            var codec = m_codecPriority.FirstOrDefault(x => !ExcludedCodecs.Contains(x) && (supportsAv1 || x != 13));
+            switch (codec)
+            {
+                case 12: return PlayUrlCodecMode.DASH_H265;
+                case 13: return PlayUrlCodecMode.DASH_AV1;
+                default: return PlayUrlCodecMode.DASH_H264;
+            }
         }
 
         /// <summary>
@@ -71,6 +86,7 @@ namespace BiliLite.Modules.Player.Playurl
             CDN = SettingService.GetValue<string>(SettingConstants.Roaming.CDN_SERVER, "upos-sz-mirrorhwo1.bilivideo.com");
             IsVIP = (SettingService.Account.Logined && SettingService.Account.Profile.vip != null && SettingService.Account.Profile.vip.status != 0);
             CodecMode = (PlayUrlCodecMode)SettingService.GetValue(IsDownload ? SettingConstants.Download.DEFAULT_VIDEO_TYPE : SettingConstants.Player.DEFAULT_VIDEO_TYPE, (int)DefaultVideoTypeOptions.DEFAULT_VIDEO_TYPE);
+            m_codecPriority = DefaultVideoTypeOptions.GetCodecPriority(CodecMode, !IsDownload).ToArray();
         }
         protected void AddMessage(string type, string msg)
         {
@@ -653,7 +669,7 @@ namespace BiliLite.Modules.Player.Playurl
         {
             try
             {
-                var webApiResult = await (playerAPI.VideoPlayUrl(aid: playInfo.avid, cid: playInfo.cid, qn: qualityID, dash: CodecMode != PlayUrlCodecMode.FLV, false, playInfo.area)).Request();
+                var webApiResult = await (playerAPI.VideoPlayUrl(aid: playInfo.avid, cid: playInfo.cid, qn: qualityID, dash: !IsDownload || CodecMode != PlayUrlCodecMode.FLV, false, playInfo.area)).Request();
                 if (!webApiResult.status)
                 {
                     return BiliPlayUrlQualitesInfo.Failure(webApiResult.message);
@@ -676,7 +692,7 @@ namespace BiliLite.Modules.Player.Playurl
         {
             try
             {
-                Bilibili.App.Playurl.V1.CodeType codec = CodecMode == PlayUrlCodecMode.DASH_H265 ? Bilibili.App.Playurl.V1.CodeType.Code265 : Bilibili.App.Playurl.V1.CodeType.Code264;
+                var codec = (Bilibili.App.Playurl.V1.CodeType)GetGrpcCodecMode(true);
 
                 var requestUserInfo = new GrpcBiliUserInfo(
                     SettingService.Account.AccessKey,
@@ -754,7 +770,7 @@ namespace BiliLite.Modules.Player.Playurl
         {
             try
             {
-                var webApiResult = await (playerAPI.SeasonPlayUrl(aid: playInfo.avid, cid: playInfo.cid, ep_id: playInfo.ep_id, qn: qualityID, season_type: playInfo.season_type, dash: CodecMode != PlayUrlCodecMode.FLV, area != "", area)).Request();
+                var webApiResult = await (playerAPI.SeasonPlayUrl(aid: playInfo.avid, cid: playInfo.cid, ep_id: playInfo.ep_id, qn: qualityID, season_type: playInfo.season_type, dash: !IsDownload || CodecMode != PlayUrlCodecMode.FLV, area != "", area)).Request();
                 if (!webApiResult.status)
                 {
                     return BiliPlayUrlQualitesInfo.Failure(webApiResult.message);
@@ -778,7 +794,7 @@ namespace BiliLite.Modules.Player.Playurl
             try
             {
 
-                CodeType codec = CodecMode == PlayUrlCodecMode.DASH_H265 ? CodeType.Code265 : CodeType.Code264;
+                var codec = (CodeType)GetGrpcCodecMode(false);
 
                 var requestUserInfo = new GrpcBiliUserInfo(
                     SettingService.Account.AccessKey,

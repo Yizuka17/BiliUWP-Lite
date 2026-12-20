@@ -2,7 +2,6 @@
     x:Class="BiliLite.Controls.Settings.PlaySettingsControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:common="using:BiliLite.Models.Common"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:controls1="using:Microsoft.UI.Xaml.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -10,6 +9,7 @@
     xmlns:local="using:BiliLite.Controls.Settings"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:settings="using:BiliLite.ViewModels.Settings"
+    xmlns:toolkit="using:Microsoft.Toolkit.Uwp.UI.Controls"
     d:DesignHeight="300"
     d:DesignWidth="400"
     mc:Ignorable="d">
@@ -27,16 +27,10 @@
         <controls:SettingsCard x:Name="SCPauseInactiveTab" Header="离开视频标签页时自动暂停" Description="默认开启；切换到其他标签页时暂停视频，返回后可手动继续播放">
             <ToggleSwitch x:Name="swPauseInactiveTab" />
         </controls:SettingsCard>
-        <controls:SettingsCard x:Name="SCCodecPriority" Header="视频编码回退顺序" Description="按所选顺序尝试编码；选择“跟随优先视频编码”时沿用下方设置。播放器自动回落控制播放引擎的切换">
-            <ComboBox x:Name="cbCodecPriority" MinWidth="200" />
-        </controls:SettingsCard>
-        <controls:SettingsCard Header="编码自动回退" Description="当前编码在播放器重试后仍无法解码时，按回退顺序尝试其他编码；每种编码只尝试一次">
-            <ToggleSwitch x:Name="swCodecAutoFallback" />
-        </controls:SettingsCard>
-
-        <controls:SettingsCard Header="优先视频编码">
+        <controls:SettingsCard x:Name="SCCodecPriority" Header="视频编码回退顺序">
             <controls:SettingsCard.Description>
                 <StackPanel>
+                    <TextBlock TextWrapping="Wrap" Text="优先选择顺序中可用的第一种编码，开启编码自动回退后将按顺序尝试其他编码。" />
                     <RichTextBlock>
                         <Paragraph>
                             <Run>视频编码为HEVC时系统需要</Run>
@@ -55,12 +49,10 @@
             <controls:SettingsCard.HeaderIcon>
                 <font:FontAwesome Icon="Solid_Film" />
             </controls:SettingsCard.HeaderIcon>
-            <ComboBox
-                x:Name="cbVideoType"
-                MinWidth="200"
-                DisplayMemberPath="Name"
-                ItemsSource="{x:Bind common:DefaultVideoTypeOptions.Options}"
-                SelectedValuePath="Value" />
+            <ComboBox x:Name="cbCodecPriority" MinWidth="200" />
+        </controls:SettingsCard>
+        <controls:SettingsCard Header="编码自动回退" Description="当前编码在播放器重试后仍无法解码时，按回退顺序尝试其他编码；每种编码只尝试一次">
+            <ToggleSwitch x:Name="swCodecAutoFallback" />
         </controls:SettingsCard>
 
         <controls:SettingsExpander
@@ -70,7 +62,7 @@
             <controls:SettingsExpander.HeaderIcon>
                 <font:FontAwesome Icon="Solid_PhotoVideo" />
             </controls:SettingsExpander.HeaderIcon>
-            <StackPanel Orientation="Horizontal">
+            <toolkit:WrapPanel HorizontalSpacing="10" VerticalSpacing="8" Orientation="Horizontal">
                 <ComboBox
                     x:Name="ComboBoxUseRealPlayerType"
                     MinWidth="200"
@@ -82,13 +74,12 @@
                 <ComboBox
                     x:Name="cbUseRealPlayerType"
                     MinWidth="200"
-                    Margin="10,0,0,0"
                     DisplayMemberPath="Content"
                     Header="直播"
                     ItemsSource="{x:Bind m_livePlayerTypes}"
                     SelectedIndex="0"
                     SelectedValuePath="Value" />
-            </StackPanel>
+            </toolkit:WrapPanel>
 
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="播放失败或当前播放器要求切换时，自动尝试回落链中的下一种播放器" Header="播放器自动回落">
@@ -96,9 +87,7 @@
                         <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE8D7;" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="swPlayerAutoFallback"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="swPlayerAutoFallback" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="切换播放方式、自动回落已关闭时是否提示，提示中的 × 可单次关闭" Header="自动回落提示">
@@ -106,9 +95,7 @@
                         <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE7BA;" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="swPlayerAutoFallbackTip"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="swPlayerAutoFallbackTip" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard>
@@ -116,58 +103,58 @@
                         <TextBlock HorizontalAlignment="Center">FFMpegInteropX 播放器设置</TextBlock>
                     </controls:SettingsCard.Description>
                 </controls:SettingsCard>
-                <controls:SettingsCard Header="FFMpegInteropX 额外播放参数">
-                    <StackPanel Orientation="Horizontal">
+                <controls:SettingsCard Header="FFMpegInteropX 额外播放参数" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBox
-                            Width="240"
                             Height="80"
-                            Margin="0,0,10,0"
                             AcceptsReturn="True"
                             PlaceholderText="key1:value1,key2:value2,..."
                             Text="{x:Bind m_viewModel.FFmpegInteropXOptions, Mode=TwoWay}"
                             TextWrapping="Wrap" />
-                        <Button Click="BtnSaveFfmpegInteropXOptions_OnClick">保存</Button>
-                    </StackPanel>
+                        <Button Grid.Column="1" VerticalAlignment="Center" Click="BtnSaveFfmpegInteropXOptions_OnClick">保存</Button>
+                    </Grid>
                 </controls:SettingsCard>
                 <controls:SettingsCard>
                     <controls:SettingsCard.Description>
                         <TextBlock HorizontalAlignment="Center">Web 播放器设置(ShakaPlayer/Mpegts)</TextBlock>
                     </controls:SettingsCard.Description>
                 </controls:SettingsCard>
-                <controls:SettingsCard Description="每行一个，格式为 名称=值，仅支持 WEBVIEW2_ 开头的变量，重启后生效。透明背景环境变量固定不可改；留空表示不设置额外环境变量；默认已启用 Media Foundation 直通，支持杜比视界（DV）与 DD+（Atmos）直通" Header="WebView2 环境变量">
-                    <StackPanel Orientation="Horizontal">
+                <controls:SettingsCard Description="每行一个，格式为 名称=值，仅支持 WEBVIEW2_ 开头的变量，重启后生效。透明背景环境变量固定不可改；留空表示不设置额外环境变量；默认已启用 Media Foundation 直通，支持杜比视界（DV）与 DD+（Atmos）直通" Header="WebView2 环境变量" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBox
                             x:Name="TxtWebView2EnvironmentVariables"
-                            Width="280"
                             Height="100"
-                            Margin="0,0,10,0"
                             AcceptsReturn="True"
                             PlaceholderText="WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=..."
                             Text="{x:Bind m_viewModel.WebView2EnvironmentVariables, Mode=TwoWay}"
                             TextWrapping="Wrap" />
-                        <StackPanel VerticalAlignment="Center" Orientation="Vertical">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Vertical">
                             <Button Click="BtnSaveWebView2EnvironmentVariables_OnClick" Content="保存" />
                             <Button
                                 Margin="0,8,0,0"
                                 Click="BtnResetWebView2EnvironmentVariables_OnClick"
                                 Content="恢复默认" />
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="选择本地 html 文件替代内置播放器 html 进行挂载" Header="挂载本地文件">
                     <Button x:Name="BtnSelectWebPlayerFile" IsEnabled="False">开发中，敬请期待</Button>
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="每次播放时打开控制台" Header="启用调试模式">
                     <ToggleSwitch
-                        x:Name="SwitchEnableWebPlayerDebugMode"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwitchEnableWebPlayerDebugMode" />
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="取消挂载播放器 html 文件，并以 http://www.bilibili.com 作为播放器进行使用。播放器前端开发时使用，普通用户请勿开启。" Header="启用开发模式">
                     <ToggleSwitch
-                        x:Name="SwitchEnableWebPlayerDevMode"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwitchEnableWebPlayerDevMode" />
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="当音视频进度偏差大于此阈值时调整音频播放速度，随后恢复" Header="WebPlayer 音视频进度同步阈值1">
                     <controls1:NumberBox x:Name="NumberBoxWebPlayerAVPositionSyncThreshold1" MinWidth="200" />
@@ -177,15 +164,11 @@
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="用生成的 MPD 让单个播放器同时承载音视频，音画同步交由播放器内核处理；播放失败会自动回退当前模式。下次播放时生效" Header="WebPlayer Dash(MPD) 模式">
                     <ToggleSwitch
-                        x:Name="SwitchEnableWebPlayerDashMode"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwitchEnableWebPlayerDashMode" />
                 </controls:SettingsCard>
                 <controls:SettingsCard Description="把播放器页面（WebView）的 console 输出和未捕获异常写进应用日志，排查播放器问题时打开。下次播放时生效" Header="转发 WebView 日志">
                     <ToggleSwitch
-                        x:Name="SwitchEnableWebPlayerLogForward"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwitchEnableWebPlayerLogForward" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -198,9 +181,7 @@
                 <font:FontAwesome Icon="Solid_Bolt" />
             </controls:SettingsExpander.HeaderIcon>
             <ToggleSwitch
-                x:Name="SwitchMultiThreadDownload"
-                Margin="0,-5,-88,-5"
-                />
+                x:Name="SwitchMultiThreadDownload" />
 
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="同时下载的连接数，设备或网络较弱时调低" Header="线程数">
@@ -300,9 +281,7 @@
                         <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xF8AD;" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="swAutoNext"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="swAutoNext" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -310,9 +289,7 @@
                     Header="自动播放加载完成的视频"
                     HeaderIcon="Play">
                     <ToggleSwitch
-                        x:Name="swAutoPlay"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="swAutoPlay" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="默认自动跳过片头/片尾" Header="自动跳过番剧 OP/ED">
@@ -320,9 +297,7 @@
                         <font:FontAwesome Icon="Solid_Music" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="SwSkipOpEd"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwSkipOpEd" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="默认自动全屏" Header="自动全屏播放">
@@ -330,9 +305,7 @@
                         <SymbolIcon Symbol="FullScreen" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="swPlayerSettingAutoFullScreen"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="swPlayerSettingAutoFullScreen" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="默认自动铺满可用窗口" Header="自动隐藏视频信息">
@@ -340,9 +313,7 @@
                         <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE89F;" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="swPlayerSettingAutoFullWindows"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="swPlayerSettingAutoFullWindows" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="不指定音质或找不到指定音质时，默认使用最大音质" Header="默认最大音质">
@@ -350,9 +321,7 @@
                         <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xEC4F;" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="SwitchEnableDefaultMaxSoundQuality"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwitchEnableDefaultMaxSoundQuality" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -367,9 +336,7 @@
                         <font:FontAwesome Icon="Solid_Download" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="swPreloadFullAudio"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="swPreloadFullAudio" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="开发中，暂不开放" Header="音量均衡">
@@ -378,9 +345,7 @@
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
                         x:Name="swVolumeNormalization"
-                        IsEnabled="False"
-                        Margin="0,-5,-88,-5"
-                        />
+                        IsEnabled="False" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="开发中，暂不开放" Header="音量均衡响度">
@@ -411,9 +376,7 @@
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="仅允许在这里修改默认音量" Header="锁定默认音量">
                     <ToggleSwitch
-                        x:Name="SwLockPlayerVolume"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwLockPlayerVolume" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -432,9 +395,7 @@
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="仅允许在这里修改默认亮度" Header="锁定默认亮度">
                     <ToggleSwitch
-                        x:Name="SwLockPlayerBrightness"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwLockPlayerBrightness" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -447,16 +408,12 @@
 
                 <controls:SettingsCard Header="从已有的记录位置继续观看">
                     <ToggleSwitch
-                        x:Name="swPlayerSettingAutoToPosition"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="swPlayerSettingAutoToPosition" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Header="上报历史记录">
                     <ToggleSwitch
-                        x:Name="SwitchPlayerReportHistory"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwitchPlayerReportHistory" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -464,9 +421,7 @@
                     Header="视频结束后不上报历史记录"
                     IsEnabled="{Binding IsOn, ElementName=SwitchPlayerReportHistory}">
                     <ToggleSwitch
-                        x:Name="SwitchReportHistoryZeroWhenVideoEnd"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwitchReportHistoryZeroWhenVideoEnd" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Description="单位秒，默认-3，当未播放长度小于设定值时，从头播放视频而不是从历史记录位置播放，负数为关闭该功能" Header="从头播放完播视频">
@@ -486,9 +441,7 @@
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="持续播放长视频时自动刷新播放地址并提示，下次打开视频生效" Header="自动刷新">
                     <ToggleSwitch
-                        x:Name="SwitchAutoRefreshPlayUrl"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwitchAutoRefreshPlayUrl" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
@@ -512,16 +465,12 @@
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Header="总是显示进度条">
                     <ToggleSwitch
-                        x:Name="SwAlwaysShowVideoProgress"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwAlwaysShowVideoProgress" />
                 </controls:SettingsCard>
 
                 <controls:SettingsCard Header="自动最小化到播放窗口底部">
                     <ToggleSwitch
-                        x:Name="SwShowVideoBottomProgress"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="SwShowVideoBottomProgress" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -540,9 +489,7 @@
                         <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE8D2;" />
                     </controls:SettingsCard.HeaderIcon>
                     <ToggleSwitch
-                        x:Name="RoamingSettingToSimplified"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="RoamingSettingToSimplified" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -563,9 +510,7 @@
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="可被其他手势取消，如按住时上划取消行为" Header="最低优先级">
                     <ToggleSwitch
-                        x:Name="swPlayerHoldingGestureCanCancel"
-                        Margin="0,-5,-88,-5"
-                        />
+                        x:Name="swPlayerHoldingGestureCanCancel" />
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
@@ -597,9 +542,7 @@
                 <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xF8AF;" />
             </controls:SettingsCard.HeaderIcon>
             <ToggleSwitch
-                x:Name="swPlayerSettingDoubleClickFullScreen"
-                Margin="0,-5,-88,-5"
-                />
+                x:Name="swPlayerSettingDoubleClickFullScreen" />
         </controls:SettingsCard>
 
         <controls:SettingsExpander Description="实验性解决关闭播放器后仍在播放问题" Header="重试关闭播放器">
@@ -607,9 +550,7 @@
                 <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE72C;" />
             </controls:SettingsExpander.HeaderIcon>
             <ToggleSwitch
-                x:Name="SwRetryClosePlayer"
-                Margin="0,-5,-88,-5"
-                />
+                x:Name="SwRetryClosePlayer" />
             <controls:SettingsExpander.Items>
                 <controls:SettingsCard Description="单位毫秒" Header="重试关闭播放器延迟时间">
                     <controls1:NumberBox x:Name="NumberBoxRetryClosePlayerDelay" MinWidth="200" />

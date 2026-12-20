@@ -755,15 +755,6 @@ namespace BiliLite.Controls
             _brightness = SettingService.GetValue<double>(SettingConstants.Player.PLAYER_BRIGHTNESS, SettingConstants.Player.DEFAULT_PLAYER_BRIGHTNESS);
             BrightnessShield.Opacity = _brightness;
 
-            //播放模式
-            var selectedValue = (PlayUrlCodecMode)SettingService.GetValue(SettingConstants.Player.DEFAULT_VIDEO_TYPE, (int)DefaultVideoTypeOptions.DEFAULT_VIDEO_TYPE);
-            PlayerSettingMode.SelectedItem = DefaultVideoTypeOptions.GetOption(selectedValue);
-            PlayerSettingMode.SelectionChanged += (e, args) =>
-            {
-                if (PlayerSettingMode.SelectedValue is PlayUrlCodecMode value)
-                    SettingService.SetValue(SettingConstants.Player.DEFAULT_VIDEO_TYPE, (int)value);
-
-            };
             //播放列表
             PlayerSettingPlayMode.SelectedIndex = SettingService.GetValue<int>(SettingConstants.Player.DEFAULT_PLAY_MODE, 0);
             PlayerSettingPlayMode.SelectionChanged += new SelectionChangedEventHandler((e, args) =>
@@ -3078,6 +3069,10 @@ namespace BiliLite.Controls
                     _ = UpdateDanmakuAsync();
                     break;
                 case PlayState.Pause:
+                    if (m_playerController?.PlayState?.IsLoading == false)
+                    {
+                        VideoLoading.Visibility = Visibility.Collapsed;
+                    }
                     KeepScreenOn(false);
                     if (OwnsSystemMediaTransportControls)
                     {
@@ -3372,6 +3367,8 @@ namespace BiliLite.Controls
             {
                 await RunOnUiThreadAsync(async () =>
                 {
+                    if (sender is not VideoPlayer previousPlayer || !ReferenceEquals(previousPlayer, m_videoPlayer)) return;
+                    var triedPlayers = previousPlayer.TriedPlayers.ToArray();
                     _logger.Warn($"VideoPlayer请求切换播放方式: from={m_videoPlayerConfig?.PlayerType}, to={e}");
 
                     if (m_videoPlayer != null)
@@ -3383,7 +3380,7 @@ namespace BiliLite.Controls
                     m_videoPlayerConfig.PlayerType = e;
                     UpdatePlayerHostVisibility(m_videoPlayerConfig.PlayerType);
                     m_videoPlayer = new VideoPlayer(m_videoPlayerConfig, PlayerHost, PlayerHostMediaPlayerElement, PlayerHostShakaPlayer, m_playerController);
-                    m_videoPlayer.SetRealPlayInfo(m_realPlayInfo);
+                    m_videoPlayer.SetRealPlayInfo(m_realPlayInfo, triedPlayers);
                     m_videoPlayer.PendingStartPosition = Math.Max(0, m_pendingSeekPosition >= 0 ? m_pendingSeekPosition : m_viewModel.Position);
                     UpdateCurrentCodecDisplay(current_quality_info);
                     m_playerController.SetPlayer(m_videoPlayer);

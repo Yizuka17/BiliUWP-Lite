@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="BiliLite.Controls.Settings.LiveSettingsControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -47,10 +47,8 @@
             </controls:SettingsCard.HeaderIcon>
             <ToggleSwitch
                 x:Name="LiveDanmuSettingState"
-                Margin="0,0,-68,0"
                 OffContent="关闭"
-                OnContent="打开"
-                Style="{StaticResource DefaultToggleSwitchStyle}" />
+                OnContent="打开" />
         </controls:SettingsCard>
 
         <controls:SettingsExpander

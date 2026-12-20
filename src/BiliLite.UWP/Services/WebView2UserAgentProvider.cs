@@ -1,57 +1,31 @@
-using Microsoft.UI.Xaml.Controls;
+using Microsoft.Web.WebView2.Core;
 using System;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace BiliLite.Services
 {
     public static class WebView2UserAgentProvider
     {
-        private static readonly SemaphoreSlim m_initializeLock = new SemaphoreSlim(1, 1);
         private static readonly ILogger m_logger = GlobalLogger.FromCurrentType();
-        private static bool m_initialized;
         private static string m_desktopUserAgent = FallbackDesktopUserAgent;
 
         public const string FallbackDesktopUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
 
         public static string DesktopUserAgent => m_desktopUserAgent;
 
-        public static async Task InitializeAsync()
+        public static void Initialize()
         {
-            if (m_initialized)
-            {
-                return;
-            }
-
-            await m_initializeLock.WaitAsync();
             try
             {
-                if (m_initialized)
+                // 启动阶段只查询运行时版本，避免在窗口尚未激活时创建和泄漏 XAML WebView2 控件。
+                var version = CoreWebView2Environment.GetAvailableBrowserVersionString();
+                if (Version.TryParse(version?.Split(' ')[0], out var browserVersion))
                 {
-                    return;
+                    m_desktopUserAgent = FallbackDesktopUserAgent.Replace("148.0.0.0", $"{browserVersion.Major}.0.0.0");
                 }
-
-                try
-                {
-                    var webView = new WebView2();
-                    await webView.EnsureCoreWebView2Async();
-
-                    var userAgent = webView.CoreWebView2?.Settings?.UserAgent;
-                    if (!string.IsNullOrWhiteSpace(userAgent))
-                    {
-                        m_desktopUserAgent = userAgent;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    m_logger.Warn("初始化 WebView2 User-Agent 失败，使用默认值", ex);
-                }
-
-                m_initialized = true;
             }
-            finally
+            catch (Exception ex)
             {
-                m_initializeLock.Release();
+                m_logger.Warn("查询 WebView2 版本失败，使用默认 User-Agent", ex);
             }
         }
     }

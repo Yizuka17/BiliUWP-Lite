@@ -209,7 +209,12 @@ public abstract class BaseWebPlayer : Grid, IDisposable
     {
         var webView = WebViewElement;
         _logger.Info($"WebPlayer.NavigationCompleted: engine={Type}, success={args.IsSuccess}, status={args.WebErrorStatus}");
-        if (!args.IsSuccess) return;
+        if (!args.IsSuccess)
+        {
+            if (args.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
+                PlaybackFailed?.Invoke(this, $"WebView2 页面加载失败：{args.WebErrorStatus}");
+            return;
+        }
         try
         {
             // Only log readiness and numeric media state; never log media URLs or signed query strings.
@@ -227,6 +232,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
         var json = args.WebMessageAsJson;
         if (json == null) return;
         var @event = JsonConvert.DeserializeObject<BaseShakaPlayerEventMessage>(json);
+        if (@event == null) return;
         if (@event.Event == ShakaPlayerEventLists.POSITION_CHANGED)
         {
             PositionChanged?.Invoke(this, Convert.ToDouble(@event.Data, System.Globalization.CultureInfo.InvariantCulture));
@@ -262,12 +268,7 @@ public abstract class BaseWebPlayer : Grid, IDisposable
         }
         else if (@event.Event == ShakaPlayerEventLists.VOLUME_CHANGED)
         {
-            if (@event.Data is int or long)
-            {
-                Volume = @event.Data.ToDouble();
-            }
-
-            Volume = (double)@event.Data;
+            Volume = Convert.ToDouble(@event.Data, System.Globalization.CultureInfo.InvariantCulture);
         }
         else if (@event.Event == ShakaPlayerEventLists.CAPTURE_IMAGE_DATA)
         {

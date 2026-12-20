@@ -8,6 +8,7 @@
     xmlns:font="using:FontAwesome5"
     xmlns:local="using:BiliLite.Controls.Settings"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkit="using:Microsoft.Toolkit.Uwp.UI.Controls"
     d:DesignHeight="300"
     d:DesignWidth="400"
     mc:Ignorable="d">
@@ -22,24 +23,24 @@
         <controls:SettingsCard Header="首选代理服务器">
             <controls:SettingsCard.Description>
                 <StackPanel>
-                    <TextBlock>
+                    <TextBlock TextWrapping="Wrap">
                         默认服务器不稳定，建议自定义服务器<Hyperlink NavigateUri="https://github.com/yujincheng08/BiliRoaming/wiki/%E5%85%AC%E5%85%B1%E8%A7%A3%E6%9E%90%E6%9C%8D%E5%8A%A1%E5%99%A8">查看公共服务器</Hyperlink>
                     </TextBlock>
-                    <TextBlock>部分解析服务器需要登录后才能使用，请选择自己信任的服务器</TextBlock>
+                    <TextBlock TextWrapping="Wrap">部分解析服务器需要登录后才能使用，请选择自己信任的服务器</TextBlock>
                 </StackPanel>
             </controls:SettingsCard.Description>
             <controls:SettingsCard.HeaderIcon>
                 <font:FontAwesome Icon="Solid_PaperPlane" />
             </controls:SettingsCard.HeaderIcon>
-            <StackPanel Orientation="Horizontal">
-                <Button x:Name="RoamingSettingSetDefault" Margin="0,0,10,0">恢复默认</Button>
+            <toolkit:WrapPanel HorizontalSpacing="10" VerticalSpacing="8" Orientation="Horizontal">
+                <Button x:Name="RoamingSettingSetDefault">恢复默认</Button>
                 <AutoSuggestBox
                     x:Name="RoamingSettingCustomServer"
                     Width="260"
                     HorizontalAlignment="Left"
                     PlaceholderText="https://example.com/"
                     QueryIcon="Accept" />
-            </StackPanel>
+            </toolkit:WrapPanel>
         </controls:SettingsCard>
 
         <controls:SettingsCard Header="自定义港澳代理服务器">
@@ -144,16 +145,15 @@
                 </controls:SettingsCard>
 
                 <controls:SettingsCard x:Name="RoamingSettingCustomCDNServerCard" Header="自定义CDN服务器" Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal">
+                    <toolkit:WrapPanel HorizontalSpacing="10" VerticalSpacing="8" Orientation="Horizontal">
                         <AutoSuggestBox
                             x:Name="RoamingSettingCustomCDNServer"
                             Width="260"
                             HorizontalAlignment="Left"
                             PlaceholderText="输入自定义CDN服务器地址"
                             QueryIcon="Accept" />
-                        <Button x:Name="RoamingSettingCustomCDNTest" 
-                                Click="RoamingSettingCustomCDNTest_Click"
-                                Margin="10,0,0,0">
+                        <Button x:Name="RoamingSettingCustomCDNTest"
+                                Click="RoamingSettingCustomCDNTest_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock>测试延迟</TextBlock>
 
@@ -173,11 +173,11 @@
             ms</TextBlock>
                             </StackPanel>
                         </Button>
-                    </StackPanel>
+                    </toolkit:WrapPanel>
                 </controls:SettingsCard>
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
 
-        <TextBlock Margin="16,16,0,8">如播放港澳台视频卡顿，建议打开替换CDN选项，并且选择延迟较低的CDN服务器</TextBlock>
+        <TextBlock Margin="16,16,16,8" TextWrapping="Wrap">如播放港澳台视频卡顿，建议打开替换CDN选项，并且选择延迟较低的CDN服务器</TextBlock>
     </StackPanel>
 </UserControl>

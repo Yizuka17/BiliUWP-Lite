@@ -37,6 +37,7 @@ namespace BiliLite.Player.SubPlayers
         private bool m_isMuted;
         private MediaPlaybackState m_lastPlaybackState = MediaPlaybackState.None;
         private bool m_waitingForPlayableStatePromotion;
+        private bool m_videoEnabled = true;
 
         // 多线程下载，未开启或地址不适用时为空
         private readonly List<MultiThreadRangeDownloader> m_rangeDownloaders = new List<MultiThreadRangeDownloader>();
@@ -146,6 +147,7 @@ namespace BiliLite.Player.SubPlayers
             _logger.Info(
                 $"DashNative.Load start: isLocal={m_realPlayInfo?.IsLocal}, videoUrl={SanitizeUrl(m_realPlayInfo?.DashInfo?.Video?.Url)}, audioUrl={SanitizeUrl(m_realPlayInfo?.DashInfo?.Audio?.Url)}");
             await StopCore(detachElement: false);
+            m_videoEnabled = m_realPlayInfo.AudioOnly != true;
 
             var audioUrl = m_realPlayInfo.DashInfo.Audio?.Url;
             var shouldUseDualPlayers = !string.IsNullOrWhiteSpace(audioUrl)
@@ -158,6 +160,7 @@ namespace BiliLite.Player.SubPlayers
             }
 
             m_mediaPlayer = CreateVideoPlayer(autoPlay: m_realPlayInfo?.IsAutoPlay == true, trackBuffering: true);
+            await BindVideoPlayerAsync();
 
             if (m_realPlayInfo.IsLocal)
             {
@@ -721,6 +724,7 @@ namespace BiliLite.Player.SubPlayers
 
         public override async Task SetVideoEnable(bool enable)
         {
+            m_videoEnabled = enable;
             await RunOnUiThreadAsync(() =>
             {
                 EnsurePlayerElement();
@@ -781,6 +785,18 @@ namespace BiliLite.Player.SubPlayers
                 Width = double.NaN,
                 Height = double.NaN,
             };
+        }
+
+        private Task BindVideoPlayerAsync()
+        {
+            return RunOnUiThreadAsync(() =>
+            {
+                if (AttachPlayerElement())
+                {
+                    m_playerElement.SetMediaPlayer(m_mediaPlayer);
+                    m_playerElement.Visibility = m_videoEnabled ? Visibility.Visible : Visibility.Collapsed;
+                }
+            });
         }
 
         private bool AttachPlayerElement()
@@ -864,6 +880,7 @@ namespace BiliLite.Player.SubPlayers
                 $"DashNative.Load dual source: videoUrl={SanitizeUrl(videoUrl)}, videoPath={(videoFile?.Path ?? "remote")}, videoType={(videoFile?.FileType ?? "remote")}, videoSize={(videoBasicProperties?.Size ?? 0)}, audioPath={audioFile.Path}, audioType={audioFile.FileType}, audioSize={audioBasicProperties.Size}");
 
             m_mediaPlayer = CreateVideoPlayer(autoPlay: false, trackBuffering: !isVideoLocal);
+            await BindVideoPlayerAsync();
             m_audioPlayer = new MediaPlayer();
             m_audioPlayer.CommandManager.IsEnabled = false;
             m_audioPlayer.AutoPlay = false;
@@ -1033,13 +1050,26 @@ namespace BiliLite.Player.SubPlayers
 
         private void MediaPlayerOnMediaOpened(MediaPlayer sender, object args)
         {
-            _ = RunOnUiThreadAsync(() =>
+            _ = RunOnUiThreadAsync(async () =>
             {
+                if (sender != m_mediaPlayer) return;
                 m_waitingForPlayableStatePromotion = true;
                 _logger.Info(
                 $"DashNative.MediaOpened: video={sender?.PlaybackSession?.NaturalVideoWidth}x{sender?.PlaybackSession?.NaturalVideoHeight}, duration={sender?.PlaybackSession?.NaturalDuration.TotalSeconds}, position={sender?.PlaybackSession?.Position.TotalSeconds}, elementVisibility={m_playerElement?.Visibility}, elementSize={m_playerElement?.ActualWidth}x{m_playerElement?.ActualHeight}");
                 MediaOpened?.Invoke(this, EventArgs.Empty);
                 SchedulePlayableStatePromotionAfterMediaOpened(sender?.PlaybackSession);
+
+                // 系统解码器有时只打开音轨，仍然触发 MediaOpened。给视频尺寸更新留出时间，
+                // 如果视频轨始终没有有效尺寸，则走既有的播放器回落机制。
+                await Task.Delay(TimeSpan.FromSeconds(3));
+                if (sender != m_mediaPlayer || !m_videoEnabled) return;
+                var session = sender.PlaybackSession;
+                if ((session.PlaybackState == MediaPlaybackState.Paused || session.PlaybackState == MediaPlaybackState.Playing)
+                    && (session.NaturalVideoWidth == 0 || session.NaturalVideoHeight == 0))
+                {
+                    EmitError(PlayerError.PlayerErrorCode.NeedUseOtherPlayerError,
+                        "Native DASH 未解码出有效视频画面", PlayerError.RetryStrategy.NoRetry);
+                }
             });
         }
     }

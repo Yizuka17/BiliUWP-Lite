@@ -135,8 +135,12 @@ namespace BiliLite.Player
         public event EventHandler<bool> BufferingChanged;
         public event EventHandler<double> BufferCacheChanged;
 
-        public void SetRealPlayInfo(RealPlayInfo realPlayInfo)
+        internal IReadOnlyList<RealPlayerType> TriedPlayers => m_triedPlayers.AsReadOnly();
+
+        public void SetRealPlayInfo(RealPlayInfo realPlayInfo, IEnumerable<RealPlayerType> triedPlayers = null)
         {
+            m_triedPlayers.Clear();
+            if (triedPlayers != null) m_triedPlayers.AddRange(triedPlayers);
             m_realPlayInfo = realPlayInfo;
             _logger.Info(
                 $"VideoPlayer.SetRealPlayInfo: mediaType={realPlayInfo?.PlayMediaType}, preferred={realPlayInfo?.PreferredPlayerType}, isLocal={realPlayInfo?.IsLocal}, singleUrl={SanitizeUrl(realPlayInfo?.SingleUrl)}, dashVideoUrl={SanitizeUrl(realPlayInfo?.DashInfo?.Video?.Url)}");
@@ -669,6 +673,7 @@ namespace BiliLite.Player
 
         private async void SubPlayerOnPlayerErrorOccurred(object sender, PlayerException e)
         {
+            if (!ReferenceEquals(sender, m_subPlayer)) return;
             if (Interlocked.Exchange(ref m_handlingPlayerError, 1) == 1)
             {
                 _logger.Warn($"忽略重复播放器错误事件: code={e?.Code}, desc={e?.Description}");
@@ -679,6 +684,7 @@ namespace BiliLite.Player
             {
                 try
                 {
+                    if (!ReferenceEquals(sender, m_subPlayer)) return;
                     _logger.Error($"播放器错误详情: {BuildPlayerErrorContext(e)}");
                     m_playerController.PushError(e);
 
