@@ -192,8 +192,9 @@ namespace BiliLite.Services
         {
             if (DanmakuViewModel.IsHide) return;
             var onBattery = PowerManager.PowerSupplyStatus == PowerSupplyStatus.NotPresent || PowerManager.EnergySaverStatus == EnergySaverStatus.On;
-            m_danmakuCanvas.TargetElapsedTime = TimeSpan.FromSeconds(1d / (onBattery ? 30 : 60));
-            m_danmakuCanvas.IsFixedTimeStep = true;
+            var target = TimeSpan.FromSeconds(1d / (onBattery ? 30 : 60));
+            if (m_danmakuCanvas.TargetElapsedTime != target) m_danmakuCanvas.TargetElapsedTime = target;
+            if (!m_danmakuCanvas.IsFixedTimeStep) m_danmakuCanvas.IsFixedTimeStep = true;
             m_danmakuMaster.Resume();
         }
 

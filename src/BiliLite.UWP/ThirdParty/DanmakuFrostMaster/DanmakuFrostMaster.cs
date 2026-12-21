@@ -2,8 +2,10 @@ using Microsoft.Graphics.Canvas.Text;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using BiliLite.Models.Common.Player;
 using Windows.Foundation;
 using Windows.Foundation.Diagnostics;
 using Windows.UI;
@@ -18,6 +20,7 @@ namespace BiliLite.DanmakuFrost
         private readonly Queue<uint> _updateTimeQueue = new Queue<uint>();
         private readonly AutoResetEvent _updateEvent = new AutoResetEvent(false);
         private readonly ManualResetEventSlim _pauseEvent = new ManualResetEventSlim(true);
+        private readonly object _danmakuSync = new object();
         private List<DanmakuItem> _danmakuList = new List<DanmakuItem>();
         private volatile bool _hasSubtitle;
         private volatile bool _isRenderEnabled;
@@ -26,6 +29,8 @@ namespace BiliLite.DanmakuFrost
         private volatile int _lastIndex;
         private volatile uint _lastTimeMs;
         private volatile int _subtitleIndexAfterSeek = -1;
+        private long _lastUpdateTimestamp;
+        private double _playbackRate = 1;
 
         public bool DebugMode
         {
@@ -129,7 +134,11 @@ namespace BiliLite.DanmakuFrost
             _render.SetNoOverlapSubtitle(value);
         }
 
-        public void SetPlaybackRate(double rate) => _render.SetPlaybackRate(rate);
+        public void SetPlaybackRate(double rate)
+        {
+            lock (_danmakuSync) _playbackRate = rate;
+            _render.SetPlaybackRate(rate);
+        }
 
         public void UpdateTime(uint currentMs)
         {
@@ -192,19 +201,11 @@ namespace BiliLite.DanmakuFrost
         {
             _isSeeking = true;
             Stop();
-            lock (_danmakuList)
+            lock (_danmakuSync)
             {
-                _lastIndex = 0;
+                _lastIndex = FindIndex(targetMs);
                 if (_danmakuList.Count > 0)
                 {
-                    while (_danmakuList[_lastIndex].StartMs < targetMs)
-                    {
-                        _lastIndex++;
-                        if (_lastIndex >= _danmakuList.Count)
-                        {
-                            break;
-                        }
-                    }
                     if (_hasSubtitle)
                     {
                         _render.ClearLayer(DanmakuDefaultLayerDef.SubtitleLayerId);
@@ -220,6 +221,7 @@ namespace BiliLite.DanmakuFrost
                     }
                 }
                 _lastTimeMs = targetMs;
+                _lastUpdateTimestamp = Stopwatch.GetTimestamp();
                 Resume();
                 _isSeeking = false;
             }
@@ -229,7 +231,15 @@ namespace BiliLite.DanmakuFrost
 
         public void Clear()
         {
-            _danmakuList?.Clear();
+            lock (_danmakuSync)
+            {
+                lock (_updateTimeQueue) _updateTimeQueue.Clear();
+                _danmakuList.Clear();
+                _lastIndex = 0;
+                _lastTimeMs = 0;
+                _lastUpdateTimestamp = 0;
+                _subtitleIndexAfterSeek = -1;
+            }
         }
 
         public void Close()
@@ -254,7 +264,7 @@ namespace BiliLite.DanmakuFrost
             _render.RenderDanmakuItem(layerId, item);
             if (insertToList)
             {
-                lock (_danmakuList)
+                lock (_danmakuSync)
                 {
                     bool added = false;
                     for (int i = 0; i < _danmakuList.Count; i++)
@@ -278,16 +288,31 @@ namespace BiliLite.DanmakuFrost
         /// <param name="danmakuList">Must be pre-ordered by StartMs</param>
         public void SetDanmakuList(List<DanmakuItem> danmakuList)
         {
-            Clear();
-            _lastIndex = 0;
-            _danmakuList = danmakuList ?? new List<DanmakuItem>();
+            lock (_danmakuSync)
+            {
+                _danmakuList = danmakuList?.OrderBy(item => item.StartMs).ToList() ?? new List<DanmakuItem>();
+                _lastIndex = FindIndex(_lastTimeMs);
+            }
+        }
+
+        private int FindIndex(uint targetMs)
+        {
+            var low = 0;
+            var high = _danmakuList.Count;
+            while (low < high)
+            {
+                var mid = low + (high - low) / 2;
+                if (_danmakuList[mid].StartMs < targetMs) low = mid + 1;
+                else high = mid;
+            }
+            return low;
         }
 
         /// <param name="subtitleList">Must be pre-ordered by StartMs</param>
         public void SetSubtitleList(IList<DanmakuItem> subtitleList)
         {
             _render.ClearLayer(DanmakuDefaultLayerDef.SubtitleLayerId);
-            lock (_danmakuList)
+            lock (_danmakuSync)
             {
                 for (int i = _danmakuList.Count - 1; i >= 0; i--)
                 {
@@ -351,34 +376,43 @@ namespace BiliLite.DanmakuFrost
                     _updateEvent.WaitOne();
                     _pauseEvent.Wait();
 
-                    uint currentTimeMs = 0;
+                    uint? timeSample = null;
                     lock (_updateTimeQueue)
                     {
                         if (_updateTimeQueue.Count > 0)
                         {
-                            currentTimeMs = _updateTimeQueue.Dequeue();
+                            timeSample = _updateTimeQueue.Dequeue();
                         }
                     }
-                    if (currentTimeMs == 0)
+                    if (!timeSample.HasValue)
                     {
                         continue;
                     }
 
-                    lock (_danmakuList)
+                    var currentTimeMs = timeSample.Value;
+                    lock (_danmakuSync)
                     {
-                        // Check if app/thread has been suspended for a while or danmaku engine has been restarted
-                        if (currentTimeMs < _lastTimeMs || currentTimeMs - _lastTimeMs > 5000)
+                        var now = Stopwatch.GetTimestamp();
+                        if (DanmakuPlaybackTiming.IsBackwardJitter(_lastTimeMs, currentTimeMs)) continue;
+                        if (currentTimeMs < _lastTimeMs)
                         {
-                            Logger.Log("Reseek after a long time suspension");
                             Seek(currentTimeMs);
                         }
-                        else
+                        else if (currentTimeMs - _lastTimeMs > 5000)
                         {
-                            _lastTimeMs = currentTimeMs;
+                            var elapsedMs = (now - _lastUpdateTimestamp) * 1000d / Stopwatch.Frequency;
+                            if (_lastUpdateTimestamp != 0 && DanmakuPlaybackTiming.IsContinuousAdvance(_lastTimeMs, currentTimeMs, elapsedMs, _playbackRate))
+                            {
+                                // 睡眠、调度阻塞等自然推进跳过过期弹幕，保留仍在屏上的弹幕。
+                                _lastIndex = FindIndex(currentTimeMs);
+                            }
+                            else Seek(currentTimeMs);
                         }
+                        _lastTimeMs = currentTimeMs;
+                        _lastUpdateTimestamp = now;
 
                         bool subtitleRendered = false;
-                        while (currentTimeMs > 0 && _lastIndex < _danmakuList.Count && _danmakuList[_lastIndex].StartMs <= currentTimeMs)
+                        while (_lastIndex < _danmakuList.Count && _danmakuList[_lastIndex].StartMs <= currentTimeMs)
                         {
                             if (_isClosing)
                             {

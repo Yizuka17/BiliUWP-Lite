@@ -37,6 +37,15 @@ namespace BiliLite.Models.Common.Player
             end > start && position >= start && position < end;
     }
 
+    public static class DanmakuPlaybackTiming
+    {
+        public static bool IsBackwardJitter(uint previousMs, uint currentMs) =>
+            currentMs < previousMs && previousMs - currentMs <= 250;
+
+        public static bool IsContinuousAdvance(uint previousMs, uint currentMs, double elapsedMs, double playbackRate) =>
+            currentMs >= previousMs && currentMs - previousMs <= elapsedMs * playbackRate + 500;
+    }
+
     public static class PlaybackResumePosition
     {
         public static double Resolve(double saved, double duration, double replayLastSeconds)

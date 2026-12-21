@@ -5,6 +5,7 @@ using Microsoft.Graphics.Canvas.Text;
 using Microsoft.Graphics.Canvas.UI;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
@@ -29,6 +30,8 @@ namespace BiliLite.DanmakuFrost
 
         private CanvasAnimatedControl _canvas;
         private CanvasDevice _device;
+        private readonly object _resourceSync = new object();
+        private readonly ConcurrentQueue<(uint LayerId, DanmakuItem Item)> _pendingItems = new ConcurrentQueue<(uint, DanmakuItem)>();
         private readonly RenderLayer[] _renderLayerList;
         private volatile bool _isStopped;
         private volatile bool _isDanmakuEnabled = true;
@@ -48,6 +51,7 @@ namespace BiliLite.DanmakuFrost
         private volatile int _subtitleFontSizeOffset = (int)DanmakuFontSize.Normal;
         private volatile float _rollingAreaRatio = 0.8f;
         private volatile float _playbackRate = 1f;
+        private double _elapsedSinceDrawMs;
         public void SetPlaybackRate(double value) => _playbackRate = (float)value;
 
         private volatile float _rollingSpeed = Default_Rolling_Speed; // 1 to 10
@@ -220,51 +224,68 @@ namespace BiliLite.DanmakuFrost
             return textFormat;
         }
 
-        private void RepaintTypography(DanmakuRenderItem item)
+        private bool RepaintTypography(DanmakuRenderItem item, bool preserveLayout = false)
         {
             // Keep animation timing, X/Y, pause state and slot ownership; replace only the glyph surface.
-            if (item.Mode == DanmakuMode.Advanced || item.Mode == DanmakuMode.Subtitle) return;
+            if (!preserveLayout && (item.Mode == DanmakuMode.Advanced || item.Mode == DanmakuMode.Subtitle)) return true;
             using (var format = CreateTextFormat(item))
             using (var layout = new CanvasTextLayout(_device, item.Text, format, Math.Max(1, CanvasWidth - 24), 0))
             {
                 var ink = layout.DrawBounds;
                 var padding = Math.Max(4f, item.HasOutline ? item.OutlineSize + 2 : 4);
-                var width = (float)Math.Ceiling(Math.Max(layout.LayoutBounds.Width, ink.Width) + padding * 2);
-                var height = (float)Math.Ceiling(Math.Max(layout.LayoutBounds.Height, ink.Height) + padding * 2);
-                if (width <= 0 || height <= 0 || (_maxDanmakuSize > 0 && (width >= _maxDanmakuSize || height >= _maxDanmakuSize))) return;
+                var width = preserveLayout ? item.Width : (float)Math.Ceiling(Math.Max(layout.LayoutBounds.Width, ink.Width) + padding * 2);
+                var height = preserveLayout ? item.Height : (float)Math.Ceiling(Math.Max(layout.LayoutBounds.Height, ink.Height) + padding * 2);
+                if (width <= 0 || height <= 0 || (_maxDanmakuSize > 0 && (width >= _maxDanmakuSize || height >= _maxDanmakuSize))) return false;
                 var surface = new CanvasRenderTarget(_device, width, height, _dpi);
-                using (var drawing = surface.CreateDrawingSession())
+                try
                 {
-                    drawing.Clear(Colors.Transparent);
-                    var x = padding - (float)ink.X;
-                    var y = padding - (float)ink.Y;
-                    if (item.HasOutline)
+                    using (var drawing = surface.CreateDrawingSession())
                     {
-                        var color = item.TextColor.R + item.TextColor.G + item.TextColor.B < 0x20 ? Colors.White : item.OutlineColor;
-                        color.A = item.TextColor.A;
-                        var radius = Math.Max(1f, item.OutlineSize / 2);
-                        for (int dx = -1; dx <= 1; dx++)
-                            for (int dy = -1; dy <= 1; dy++)
-                                if (dx != 0 || dy != 0) drawing.DrawTextLayout(layout, x + dx * radius, y + dy * radius, color);
+                        drawing.Clear(Colors.Transparent);
+                        var x = preserveLayout ? (width - (float)ink.Width) / 2 - (float)ink.X : padding - (float)ink.X;
+                        var y = preserveLayout ? (height - (float)ink.Height) / 2 - (float)ink.Y : padding - (float)ink.Y;
+                        if (item.HasOutline)
+                        {
+                            var color = item.TextColor.R + item.TextColor.G + item.TextColor.B < 0x20 ? Colors.White : item.OutlineColor;
+                            color.A = item.TextColor.A;
+                            var radius = Math.Max(1f, item.OutlineSize / 2);
+                            for (int dx = -1; dx <= 1; dx++)
+                                for (int dy = -1; dy <= 1; dy++)
+                                    if (dx != 0 || dy != 0) drawing.DrawTextLayout(layout, x + dx * radius, y + dy * radius, color);
+                        }
+                        drawing.DrawTextLayout(layout, x, y, item.TextColor);
+                        if (item.HasBorder || DebugMode) drawing.DrawRectangle(0, 0, width, height, _borderColor, 4);
                     }
-                    drawing.DrawTextLayout(layout, x, y, item.TextColor);
-                    if (item.HasBorder || DebugMode) drawing.DrawRectangle(0, 0, width, height, _borderColor, 4);
+                    if (item.TransformEffect != null)
+                    {
+                        item.TransformEffect.Source = surface;
+                        item.SourceRect = item.TransformEffect.GetBounds(surface);
+                    }
+                }
+                catch
+                {
+                    surface.Dispose();
+                    throw;
                 }
                 var oldSurface = item.RenderTarget;
                 item.RenderTarget = surface;
                 item.Width = width; item.Height = height;
-                if (item.Mode == DanmakuMode.Top || item.Mode == DanmakuMode.Bottom) item.X = (CanvasWidth - width) / 2;
+                if (!preserveLayout && (item.Mode == DanmakuMode.Top || item.Mode == DanmakuMode.Bottom)) item.X = (CanvasWidth - width) / 2;
                 oldSurface?.Dispose();
+                return true;
             }
         }
 
         private void InvalidateTypography()
         {
             System.Threading.Interlocked.Increment(ref _typographyVersion);
-            if (_device == null || _isStopped) return;
-            foreach (var layer in _renderLayerList)
-                lock (layer.RenderList)
-                    foreach (var item in layer.RenderList) RepaintTypography(item);
+            lock (_resourceSync)
+            {
+                if (_device == null || _isStopped) return;
+                foreach (var layer in _renderLayerList)
+                    lock (layer.RenderList)
+                        foreach (var item in layer.RenderList) RepaintTypography(item);
+            }
             _canvas?.Invalidate();
         }
         public void SetFontScale(double scale)
@@ -309,6 +330,13 @@ namespace BiliLite.DanmakuFrost
         /// <exception cref="System.ArgumentNullException">device is null</exception>
         public void RenderDanmakuItem(uint layerId, DanmakuItem danmakuItem)
         {
+            if (layerId >= _renderLayerList.Length) throw new ArgumentOutOfRangeException(nameof(layerId));
+            if (_isStopped || danmakuItem == null) return;
+            _pendingItems.Enqueue((layerId, danmakuItem));
+        }
+
+        private void RenderDanmakuItemCore(uint layerId, DanmakuItem danmakuItem)
+        {
             if (layerId >= _renderLayerList.Length)
             {
                 throw new ArgumentOutOfRangeException("layer", $"Max layer count: {_renderLayerList.Length}");
@@ -324,6 +352,8 @@ namespace BiliLite.DanmakuFrost
             }
 
             DanmakuYSlotManager ySlotManager = _renderLayerList[layerId].YSlotManager;
+            DanmakuRenderItem renderItem = null;
+            bool added = false;
 
             try
             {
@@ -332,7 +362,7 @@ namespace BiliLite.DanmakuFrost
                     danmakuItem.TextColor = Color.FromArgb((byte)(_textOpacity * byte.MaxValue), danmakuItem.TextColor.R, danmakuItem.TextColor.G, danmakuItem.TextColor.B);
                 }
                 var typographyVersion = _typographyVersion;
-                DanmakuRenderItem renderItem = new DanmakuRenderItem(danmakuItem);
+                renderItem = new DanmakuRenderItem(danmakuItem);
                 if (renderItem.Mode == DanmakuMode.Unknown)
                 {
                     Logger.Log($"Ignore unknown danmaku type ({renderItem.Mode}): {renderItem.Text}");
@@ -354,26 +384,19 @@ namespace BiliLite.DanmakuFrost
 
                     var padding = Math.Max(4f, renderItem.HasOutline ? renderItem.OutlineSize + 2f : 4f);
                     // Include ink overhangs, descenders and both sides of the outline in the bitmap.
-                    // Measure text size
-                    using (CanvasRenderTarget tempRenderTarget = new CanvasRenderTarget(_device, 0, 0, _dpi))
+                    // Measure text directly against the device instead of allocating a temporary bitmap.
+                    using (CanvasTextLayout textLayout = new CanvasTextLayout(_device, danmakuText, textFormat, Math.Max(1, CanvasWidth - 24f), 0))
                     {
-                        using (CanvasDrawingSession drawingSession = tempRenderTarget.CreateDrawingSession())
+                        var ink = textLayout.DrawBounds;
+                        renderItem.Width = (float)Math.Ceiling(Math.Max(textLayout.LayoutBounds.Width, ink.Width) + padding * 2);
+                        renderItem.Height = (float)Math.Ceiling(Math.Max(textLayout.LayoutBounds.Height, ink.Height) + padding * 2);
+                        if (renderItem.Width <= 0 || renderItem.Height <= 0)
                         {
-                            using (CanvasTextLayout textLayout = new CanvasTextLayout(drawingSession, danmakuText, textFormat, CanvasWidth - 24f, 0))
-                            {
-                                var ink = textLayout.DrawBounds;
-                                renderItem.Width = (float)Math.Ceiling(Math.Max(textLayout.LayoutBounds.Width, ink.Width) + padding * 2);
-                                renderItem.Height = (float)Math.Ceiling(Math.Max(textLayout.LayoutBounds.Height, ink.Height) + padding * 2);
-
-                                if (renderItem.Width <= 0 || renderItem.Height <= 0)
-                                {
-                                    return;
-                                }
-                                if (_maxDanmakuSize > 0 && (renderItem.Width >= _maxDanmakuSize || renderItem.Height >= _maxDanmakuSize))
-                                {
-                                    return;
-                                }
-                            }
+                            return;
+                        }
+                        if (_maxDanmakuSize > 0 && (renderItem.Width >= _maxDanmakuSize || renderItem.Height >= _maxDanmakuSize))
+                        {
+                            return;
                         }
                     }
 
@@ -585,19 +608,20 @@ namespace BiliLite.DanmakuFrost
                 {
                     if (typographyVersion != _typographyVersion) { renderItem.Dispose(); return; }
                     _renderLayerList[layerId].RenderList.Add(renderItem);
+                    added = true;
                 }
             }
             catch (Exception ex)
             {
                 Logger.Log(ex.Message);
-                if (_device.IsDeviceLost(ex.HResult))
+                if (_device?.IsDeviceLost(ex.HResult) == true) throw;
+            }
+            finally
+            {
+                if (!added && renderItem != null)
                 {
-                    _device.RaiseDeviceLost();
-                    // Remove all item referencing old device
-                    for (uint i = 0; i < _renderLayerList.Length; i++)
-                    {
-                        _renderLayerList[i].Clear();
-                    }
+                    if (renderItem.NeedToReleaseYSlot) ySlotManager.ReleaseYSlot(renderItem.Id, (uint)renderItem.StartY);
+                    renderItem.Dispose();
                 }
             }
         }
@@ -658,9 +682,10 @@ namespace BiliLite.DanmakuFrost
 
         public void Clear()
         {
-            for (int i = 0; i < _renderLayerList.Length; i++)
+            lock (_resourceSync)
             {
-                _renderLayerList[i].Clear();
+                while (_pendingItems.TryDequeue(out _)) { }
+                for (int i = 0; i < _renderLayerList.Length; i++) _renderLayerList[i].Clear();
             }
 
             Debug.WriteLine("DanmakuRender is cleared");
@@ -672,8 +697,9 @@ namespace BiliLite.DanmakuFrost
             {
                 Debug.WriteLine("DanmakuRender is started");
 
-                if (_canvas != null)
+                if (_canvas != null && _canvas.Paused)
                 {
+                    _canvas.ResetElapsedTime();
                     _canvas.Paused = false;
 
                 }
@@ -730,25 +756,52 @@ namespace BiliLite.DanmakuFrost
         private void CanvasAnimatedControl_CreateResources(CanvasAnimatedControl sender, CanvasCreateResourcesEventArgs args)
         {
             Logger.Log(args.Reason.ToString());
-            if (args.Reason == CanvasCreateResourcesReason.NewDevice)
+            lock (_resourceSync)
             {
-                try
+                _dpi = sender.Dpi;
+                _device = sender.Device;
+                _maxDanmakuSize = sender.Dpi > 0 ? (int)(_device.MaximumBitmapSizeInPixels / (sender.Dpi / 96)) : 0;
+                foreach (var layer in _renderLayerList)
                 {
-                    _device?.RaiseDeviceLost();
-                }
-                catch (Exception ex)
-                {
-                    Logger.Log($"RaiseDeviceLost() failed: {ex.Message}");
+                    lock (layer.RenderList)
+                    {
+                        for (var i = layer.RenderList.Count - 1; i >= 0; i--)
+                        {
+                            var item = layer.RenderList[i];
+                            try
+                            {
+                                if (RepaintTypography(item, preserveLayout: true)) continue;
+                            }
+                            catch (Exception ex)
+                            {
+                                if (_device.IsDeviceLost(ex.HResult)) throw;
+                                Logger.Log($"重建弹幕位图失败: {ex.Message}");
+                            }
+                            if (item.NeedToReleaseYSlot) layer.YSlotManager.ReleaseYSlot(item.Id, (uint)item.StartY);
+                            item.Dispose();
+                            layer.RenderList.RemoveAt(i);
+                        }
+                    }
                 }
             }
-            _dpi = sender.Dpi;
-            Clear();
-            _device = sender.Device;
-            _maxDanmakuSize = sender.Dpi > 0 ? (int)(_device.MaximumBitmapSizeInPixels / (sender.Dpi / 96)) : 0; // https://microsoft.github.io/Win2D/html/DPI.htm
+            sender.ResetElapsedTime();
         }
 
         private void CanvasAnimatedControl_Update(ICanvasAnimatedControl sender, CanvasAnimatedUpdateEventArgs args)
         {
+            // Fixed-step Win2D can issue several Update calls before drawing a frame after a stall.
+            // Keep the battery frame-rate limit, but don't let catch-up updates teleport comments.
+            var elapsed = Math.Max(0, Math.Min(100 - _elapsedSinceDrawMs, args.Timing.ElapsedTime.TotalMilliseconds));
+            _elapsedSinceDrawMs += elapsed;
+            if (args.Timing.IsRunningSlowly) sender.ResetElapsedTime();
+            // 确保文字位图创建和 SwapChain 绘制由同一个 Win2D 游戏循环线程执行。
+            // 密集弹幕分帧生成，避免一次分配几百个 GPU 位图阻塞一整帧。
+            lock (_resourceSync)
+            {
+                var budget = Stopwatch.StartNew();
+                while (!_isStopped && budget.Elapsed.TotalMilliseconds < 5 && _pendingItems.TryDequeue(out var pending))
+                    RenderDanmakuItemCore(pending.LayerId, pending.Item);
+            }
             for (uint layerId = 0; layerId < _renderLayerList.Length; layerId++)
             {
                 DanmakuYSlotManager ySlotManager = _renderLayerList[layerId].YSlotManager;
@@ -764,11 +817,14 @@ namespace BiliLite.DanmakuFrost
                         }
 
                         DanmakuRenderItem renderItem = renderList[i];
-                        float elapsedMs = (float)args.Timing.ElapsedTime.TotalMilliseconds * _playbackRate;
+                        // A stalled rendering thread or resource re-creation must not advance every
+                        // visible comment by several seconds in a single frame.
+                        float elapsedMs = (float)elapsed * _playbackRate;
                         if (!renderItem.IsFirstRenderTimeSet)
                         {
                             renderItem.FirstRenderTime = args.Timing.TotalTime;
                             renderItem.IsFirstRenderTimeSet = true;
+                            elapsedMs = 0;
                         }
                         else
                         {
@@ -899,6 +955,11 @@ namespace BiliLite.DanmakuFrost
         }
 
         private void CanvasAnimatedControl_Draw(ICanvasAnimatedControl sender, CanvasAnimatedDrawEventArgs args)
+        {
+            lock (_resourceSync) DrawFrame(args);
+        }
+
+        private void DrawFrame(CanvasAnimatedDrawEventArgs args)
         {
             try
             {
@@ -1034,13 +1095,15 @@ namespace BiliLite.DanmakuFrost
             catch (Exception ex)
             {
                 Logger.Log(ex.Message);
-                if (_device.IsDeviceLost(ex.HResult))
+                if (_device?.IsDeviceLost(ex.HResult) == true)
                 {
                     Logger.Log("Device is lost!");
+                    throw;
                 }
             }
             finally
             {
+                _elapsedSinceDrawMs = 0;
                 args.DrawingSession?.Dispose();
             }
         }

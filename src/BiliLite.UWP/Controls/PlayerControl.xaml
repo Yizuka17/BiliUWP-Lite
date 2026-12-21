@@ -521,11 +521,10 @@
                 </Grid>
             </SplitView.Pane>
             <Grid>
-                <Grid
+                <Grid x:Name="PlayerInteractionSurface"
                     DoubleTapped="Grid_DoubleTapped"
                     PointerEntered="Grid_PointerEntered"
                     PointerExited="Grid_PointerExited"
-                    PointerMoved="Grid_PointerMoved"
                     PointerPressed="Grid_PointerPressed"
                     PointerReleased="Grid_PointerReleased"
                     PointerWheelChanged="Grid_PointerWheelChanged">

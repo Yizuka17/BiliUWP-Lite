@@ -146,6 +146,11 @@ Check(PlaybackTiming.IsInsideSegment(19.999, 10, 20), "Skip includes the segment
 Check(!PlaybackTiming.IsInsideSegment(20, 10, 20), "Skip ends at segment end without repeated seeks");
 Check(!PlaybackTiming.IsInsideSegment(double.NaN, 10, 20), "Invalid player position cannot skip");
 Check(!PlaybackTiming.IsInsideSegment(0, 0, 0), "Full-video labels cannot become skip ranges");
+Check(DanmakuPlaybackTiming.IsBackwardJitter(10000, 9970), "Small playback-clock corrections must not clear danmaku");
+Check(!DanmakuPlaybackTiming.IsBackwardJitter(10000, 9000), "A genuine backward seek still realigns danmaku");
+Check(DanmakuPlaybackTiming.IsContinuousAdvance(1000, 7500, 6500, 1), "A delayed update during continuous playback is not a seek");
+Check(!DanmakuPlaybackTiming.IsContinuousAdvance(1000, 7500, 100, 1), "A real forward seek is recognized");
+Check(DanmakuPlaybackTiming.IsContinuousAdvance(1000, 7500, 3250, 2), "Continuity accounts for playback speed");
 var behaviorChecks = checks;
 var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 var sources = Path.Combine(root, "src/BiliLite.UWP");

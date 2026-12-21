@@ -178,6 +178,9 @@ namespace BiliLite.Controls
         private readonly HashSet<int> m_loadedNsSegments = new HashSet<int>();
         private int m_danmakuGeneration;
         private int m_loadedFrostSegment;
+        private int m_prefetchedFrostSegment = -1;
+        private List<DanmakuItem> m_prefetchedFrostItems;
+        private DateTime m_nextFrostPrefetchRequest;
         private int m_lastNsDanmakuSecond = -1;
         private bool m_danmakuSurfaceLoaded;
         DisplayRequest dispRequest;
@@ -247,6 +250,7 @@ namespace BiliLite.Controls
             m_themeService = App.ServiceProvider.GetRequiredService<ThemeService>();
             m_playerToastService.Init(this);
             InitializeComponent();
+            PlayerInteractionSurface.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(Grid_PointerMoved), true);
             Loaded += (_, _) => { SettingService.ValueChanged -= TypographySettingChanged; SettingService.ValueChanged += TypographySettingChanged; ApplyDanmakuTypography(); };
             Unloaded += (_, _) => SettingService.ValueChanged -= TypographySettingChanged;
 
@@ -291,7 +295,7 @@ namespace BiliLite.Controls
             }
 
             danmuTimer = new DispatcherTimer();
-            danmuTimer.Interval = TimeSpan.FromSeconds(1);
+            danmuTimer.Interval = TimeSpan.FromMilliseconds(500);
             danmuTimer.Tick += DanmuTimer_Tick;
 
             m_positionTimer = new DispatcherTimer() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -410,33 +414,46 @@ namespace BiliLite.Controls
         private bool m_alwaysShowProgress;
         private bool m_showCompactProgress;
         private readonly System.Diagnostics.Stopwatch m_controlIdle = System.Diagnostics.Stopwatch.StartNew();
+        private const double ControlIdleTimeoutSeconds = 3;
+        private bool m_controlVisibilityRequested = true;
+        private Point? m_lastMousePosition;
         bool runing = false;
         bool pointer_in_player = false;
         private async void ShowControl(bool show)
         {
             if (show) m_controlIdle.Restart();
+            m_controlVisibilityRequested = show;
             if (runing) return;
             runing = true;
-            if (show)
+            try
             {
-                BottomImageBtnPlay.Margin = new Thickness(24, 24, 24, 100);
-                control.Visibility = Visibility.Visible;
-                UpdateCompactProgressVisibility();
-                if (!UsePlaybackPowerSaving) await control.FadeInAsync(140);
-                else control.Opacity = 1;
-            }
-            else
-            {
-                if (pointer_in_player)
+                while (m_controlVisibilityRequested != (control.Visibility == Visibility.Visible))
                 {
-                    Window.Current.CoreWindow.PointerCursor = null;
+                    if (m_controlVisibilityRequested)
+                    {
+                        BottomImageBtnPlay.Margin = new Thickness(24, 24, 24, 100);
+                        control.Visibility = Visibility.Visible;
+                        UpdateCompactProgressVisibility();
+                        if (!UsePlaybackPowerSaving) await control.FadeInAsync(140);
+                        else control.Opacity = 1;
+                    }
+                    else
+                    {
+                        if (!UsePlaybackPowerSaving) await control.FadeOutAsync(140);
+                        // 鼠标可能在淡出期间再次移动，此时直接恢复控制栏。
+                        if (m_controlVisibilityRequested)
+                        {
+                            control.Opacity = 1;
+                            continue;
+                        }
+                        if (pointer_in_player) Window.Current.CoreWindow.PointerCursor = null;
+                        BottomImageBtnPlay.Margin = new Thickness(24, 24, 24, 24);
+                        control.Visibility = Visibility.Collapsed;
+                        UpdateCompactProgressVisibility();
+                    }
                 }
-                BottomImageBtnPlay.Margin = new Thickness(24, 24, 24, 24);
-                if (!UsePlaybackPowerSaving) await control.FadeOutAsync(140);
-                control.Visibility = Visibility.Collapsed;
-                UpdateCompactProgressVisibility();
             }
-            runing = false;
+            finally { runing = false; }
         }
         private void PlayerControl_Unloaded(object sender, RoutedEventArgs e)
         {
@@ -445,6 +462,7 @@ namespace BiliLite.Controls
             if (!keepBackgroundPlayback) ReleaseSystemMediaTransportControls();
 
             m_danmakuSurfaceLoaded = false;
+            m_lastMousePosition = null;
             SettingService.ValueChanged -= VoteCapsuleSettingChanged;
             SettingService.ValueChanged -= ProgressVisibilitySettingChanged;
             m_danmakuController.Pause();
@@ -1104,15 +1122,45 @@ namespace BiliLite.Controls
 
         private void DanmuTimer_Tick(object sender, object e)
         {
+            UpdateMouseHoverFromCoreWindow();
             var interval = TimeSpan.FromMilliseconds(UsePlaybackPowerSaving
                 ? (control.Visibility == Visibility.Visible ? 150 : 250)
                 : 100);
             if (m_positionTimer != null && m_positionTimer.Interval != interval) m_positionTimer.Interval = interval;
             if ((!m_alwaysShowProgress || m_showCompactProgress) && !runing &&
-                control.Visibility == Visibility.Visible && m_controlIdle.Elapsed.TotalSeconds >= 5 &&
+                control.Visibility == Visibility.Visible && m_controlIdle.Elapsed.TotalSeconds >= ControlIdleTimeoutSeconds &&
                 !HandlingGesture && !HandlingHolding && !BottomProgress.IsDragging && !IsPlayerTextInputFocused())
             {
                 ShowControl(false);
+            }
+        }
+
+        private void UpdateMouseHoverFromCoreWindow()
+        {
+            if (!m_danmakuSurfaceLoaded || !m_isTabActive || m_isDisposing) return;
+            var coreWindow = Window.Current?.CoreWindow;
+            if (coreWindow == null || !coreWindow.Visible) return;
+            try
+            {
+                // MediaPlayerElement/WebView 等原生子控件可能吞掉 XAML PointerMoved。
+                // 从当前窗口读取鼠标位置，作为已有闲置计时器的低频补充。
+                var position = coreWindow.PointerPosition;
+                var previous = m_lastMousePosition;
+                m_lastMousePosition = position;
+                if (!previous.HasValue || previous.Value.Equals(position)) return;
+                var transform = PlayerInteractionSurface.TransformToVisual(null).Inverse;
+                if (transform == null) return;
+                var local = transform.TransformPoint(position);
+                pointer_in_player = new Rect(0, 0, PlayerInteractionSurface.ActualWidth, PlayerInteractionSurface.ActualHeight).Contains(local);
+                if (!pointer_in_player || HandlingGesture || HandlingHolding || BottomProgress.IsDragging) return;
+                if (coreWindow.PointerCursor == null)
+                    coreWindow.PointerCursor = new Windows.UI.Core.CoreCursor(Windows.UI.Core.CoreCursorType.Arrow, 0);
+                ShowControl(true);
+            }
+            catch (Exception)
+            {
+                // 锁屏或窗口离开可视树时无法读取坐标，下一次计时器再尝试。
+                m_lastMousePosition = null;
             }
         }
 
@@ -1121,6 +1169,10 @@ namespace BiliLite.Controls
             if (!m_danmakuSurfaceLoaded || !IsPlaying || Buffering ||
                 m_danmakuController.DanmakuViewModel.IsHide || CurrentPlayItem == null || CurrentPlayItem.play_mode == VideoPlayType.LoaclFile || m_isDisposing) return;
 
+            // 寒霜使弹幕时间轴持续推进，即使后台还在下载下一段弹幕。
+            var isFrost = m_danmakuEngine == DanmakuEngineType.FrostDanmakuMaster;
+            var sampledPosition = Math.Max(0, GetCurrentPosition());
+            if (isFrost) m_danmakuController.UpdateTime(sampledPosition);
             if (m_updatingDanmaku) return;
             m_updatingDanmaku = true;
             try
@@ -1144,7 +1196,14 @@ namespace BiliLite.Controls
 
                 var currentPosition = Math.Max(0, GetCurrentPosition());
                 var currentSecond = (int)currentPosition;
-                m_danmakuController.UpdateTime(currentPosition);
+                if (!isFrost || currentPosition != sampledPosition) m_danmakuController.UpdateTime(currentPosition);
+                if (isFrost && !isDownloaded && m_loadedFrostSegment == segment &&
+                    currentPosition >= segment * 360d - 10 && GetCurrentDuration() > segment * 360d &&
+                    m_prefetchedFrostSegment != segment + 1 && DateTime.UtcNow >= m_nextFrostPrefetchRequest)
+                {
+                    m_nextFrostPrefetchRequest = DateTime.UtcNow.AddSeconds(2);
+                    _ = LoadDanmaku(segment + 1, prefetch: true);
+                }
                 if (!m_useNsDanmaku || !m_loadedNsSegments.Contains(segment) || m_lastNsDanmakuSecond == currentSecond) return;
 
                 var firstSecond = m_lastNsDanmakuSecond < 0 || currentSecond < m_lastNsDanmakuSecond
@@ -1635,6 +1694,9 @@ namespace BiliLite.Controls
             m_danmakuGeneration++;
             m_loadedNsSegments.Clear();
             m_loadedFrostSegment = -1;
+            m_prefetchedFrostSegment = -1;
+            m_prefetchedFrostItems = null;
+            m_nextFrostPrefetchRequest = DateTime.MinValue;
             m_lastNsDanmakuSecond = -1;
             danmakuPool.Clear();
             TxtDanmuCount.Text = "";
@@ -1698,7 +1760,7 @@ namespace BiliLite.Controls
             }
         }
 
-        private async Task LoadDanmaku(int segmentIndex)
+        private async Task LoadDanmaku(int segmentIndex, bool prefetch = false)
         {
             var cid = CurrentPlayItem?.cid;
             if (m_isDisposing || string.IsNullOrWhiteSpace(cid) ||
@@ -1724,15 +1786,35 @@ namespace BiliLite.Controls
                 }
                 else
                 {
-                    var items = await playerHelper.GetDanmakuForDanmakuFrostMaster(cid, key.Segment);
-                    if (key.Generation != m_danmakuGeneration || m_isDisposing ||
-                        key.Segment != (int)Math.Max(0, GetCurrentPosition()) / 360 + 1) return;
+                    List<DanmakuItem> items;
+                    if (!prefetch && m_prefetchedFrostSegment == key.Segment && m_prefetchedFrostItems != null)
+                    {
+                        items = m_prefetchedFrostItems;
+                        m_prefetchedFrostItems = null;
+                        m_prefetchedFrostSegment = -1;
+                    }
+                    else items = await playerHelper.GetDanmakuForDanmakuFrostMaster(cid, key.Segment);
+                    if (key.Generation != m_danmakuGeneration || m_isDisposing) return;
+
+                    var currentSegment = (int)Math.Max(0, GetCurrentPosition()) / 360 + 1;
+                    if (prefetch && key.Segment == currentSegment + 1)
+                    {
+                        m_prefetchedFrostSegment = key.Segment;
+                        m_prefetchedFrostItems = items;
+                        return;
+                    }
+                    if (key.Segment != currentSegment) return;
 
                     var filtered = FilterFrostDanmaku(items);
-                    m_danmakuController.Clear();
+                    // 相邻弹幕分段只替换待调度列表，已经在屏上的弹幕继续滚动。
+                    var continuousFrostSegment = m_danmakuEngine == DanmakuEngineType.FrostDanmakuMaster &&
+                        m_loadedFrostSegment >= 1 && key.Segment == m_loadedFrostSegment + 1;
+                    if (!continuousFrostSegment) m_danmakuController.Clear();
                     m_danmakuController.Load(filtered);
                     m_loadedFrostSegment = key.Segment;
                     TxtDanmuCount.Text = filtered.Count.ToString();
+                    if (m_danmakuEngine == DanmakuEngineType.FrostDanmakuMaster)
+                        _logger.Debug($"寒霜弹幕分段加载完成: segment={key.Segment}, 保留屏幕={continuousFrostSegment}, count={filtered.Count}");
                 }
             }
             catch (Exception ex)
@@ -2814,11 +2896,9 @@ namespace BiliLite.Controls
 
         private void Grid_PointerEntered(object sender, PointerRoutedEventArgs e)
         {
-            //ShowControl(true);
-            ////FadeIn.Begin();
-            ////control.Visibility = Visibility.Visible;
             pointer_in_player = true;
             m_controlIdle.Restart();
+            if (e.Pointer.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse) ShowControl(true);
         }
 
         private void Grid_PointerExited(object sender, PointerRoutedEventArgs e)
@@ -2830,8 +2910,6 @@ namespace BiliLite.Controls
         private void Grid_PointerMoved(object sender, PointerRoutedEventArgs e)
         {
             m_controlIdle.Restart();
-            //ShowControl(true);
-            ////control.Visibility = Visibility.Visible;
             if (Window.Current.CoreWindow.PointerCursor == null)
             {
                 Window.Current.CoreWindow.PointerCursor = new Windows.UI.Core.CoreCursor(Windows.UI.Core.CoreCursorType.Arrow, 0);
@@ -2839,6 +2917,11 @@ namespace BiliLite.Controls
 
             try
             {
+                var point = e.GetCurrentPoint(null);
+                if (e.Pointer.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse)
+                    ShowControl(true);
+                // 悬停无需送入手势识别器；已由子控件处理的移动也不重复处理。
+                if (!point.IsInContact || e.Handled) return;
                 var points = e.GetIntermediatePoints(null);
                 if (points == null || points.Count == 0)
                 {
