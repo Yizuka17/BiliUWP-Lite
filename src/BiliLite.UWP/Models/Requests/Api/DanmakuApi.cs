@@ -44,4 +44,15 @@ public class DanmakuApi : BaseApi
             body = $"aid={System.Uri.EscapeDataString(aid)}&cid={System.Uri.EscapeDataString(cid)}&vote_id={voteId}&cmd_id_str={commandId}&option_id={optionId}&progress={progress}&vote_type={voteType}&has_self_def=0&polaris_app_id=100&polaris_platform=5&spmid=333.788.0.0&from_spmid=333.788.0.0&csrf={m_cookieService.GetCSRFToken()}"
         };
     }
+
+    public ApiModel Grade(string aid, string cid, long gradeId, int score, int progress)
+    {
+        return new ApiModel
+        {
+            method = HttpMethods.Post,
+            baseUrl = $"{ApiHelper.API_BASE_URL}/x/v2/dm/command/grade/post",
+            need_cookie = true,
+            body = $"aid={System.Uri.EscapeDataString(aid)}&cid={System.Uri.EscapeDataString(cid)}&grade_id={gradeId}&grade_score={score}&progress={progress}&polaris_app_id=100&polaris_platform=5&spmid=333.788.0.0&from_spmid=333.788.0.0&csrf={System.Uri.EscapeDataString(m_cookieService.GetCSRFToken())}"
+        };
+    }
 }

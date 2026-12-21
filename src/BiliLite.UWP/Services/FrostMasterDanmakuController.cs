@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using Windows.System.Power;
 using System.Collections.Generic;
 using System.Linq;
 using Windows.UI;
@@ -191,11 +190,16 @@ namespace BiliLite.Services
         public override void Resume()
         {
             if (DanmakuViewModel.IsHide) return;
-            var onBattery = PowerManager.PowerSupplyStatus == PowerSupplyStatus.NotPresent || PowerManager.EnergySaverStatus == EnergySaverStatus.On;
-            var target = TimeSpan.FromSeconds(1d / (onBattery ? 30 : 60));
+            RefreshPowerMode();
+            m_danmakuMaster.Resume();
+        }
+
+        public override void RefreshPowerMode()
+        {
+            if (DanmakuViewModel.IsHide || m_danmakuCanvas == null) return;
+            var target = TimeSpan.FromSeconds(1d / DanmakuPowerMode.FrameRate);
             if (m_danmakuCanvas.TargetElapsedTime != target) m_danmakuCanvas.TargetElapsedTime = target;
             if (!m_danmakuCanvas.IsFixedTimeStep) m_danmakuCanvas.IsFixedTimeStep = true;
-            m_danmakuMaster.Resume();
         }
 
         public override void SetPlaybackRate(double rate)

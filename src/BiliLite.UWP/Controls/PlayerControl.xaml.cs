@@ -40,7 +40,6 @@ using Windows.Media;
 using Windows.Storage;
 using Windows.Storage.Streams;
 using Windows.System.Display;
-using Windows.System.Power;
 using Windows.UI;
 using Windows.UI.Input;
 using Windows.UI.Text;
@@ -1082,8 +1081,7 @@ namespace BiliLite.Controls
             }
         }
 
-        private static bool UsePlaybackPowerSaving =>
-            PowerManager.PowerSupplyStatus == PowerSupplyStatus.NotPresent || PowerManager.EnergySaverStatus == EnergySaverStatus.On;
+        private static bool UsePlaybackPowerSaving => DanmakuPowerMode.IsSavingPower;
 
         private void ProgressVisibilitySettingChanged(object sender, string key)
         {
@@ -1123,6 +1121,8 @@ namespace BiliLite.Controls
         private void DanmuTimer_Tick(object sender, object e)
         {
             UpdateMouseHoverFromCoreWindow();
+            if (m_danmakuSurfaceLoaded && IsPlaying && !m_isDisposing)
+                m_danmakuController.RefreshPowerMode();
             var interval = TimeSpan.FromMilliseconds(UsePlaybackPowerSaving
                 ? (control.Visibility == Visibility.Visible ? 150 : 250)
                 : 100);
@@ -2541,6 +2541,8 @@ namespace BiliLite.Controls
         private void TopBtnOpenDanmaku_Click(object sender, RoutedEventArgs e)
         {
             m_danmakuController.Show();
+            if (m_danmakuEngine == DanmakuEngineType.DirectX)
+                m_danmakuController.UpdateTime(Math.Max(0, GetCurrentPosition()));
             ResumeDanmakuIfVisible();
             EnsureInteractiveDanmakuLoaded();
             UpdateInteractiveDanmaku();
@@ -3166,6 +3168,7 @@ namespace BiliLite.Controls
                     BottomBtnPlay.Visibility = Visibility.Visible;
                     BottomBtnPause.Visibility = Visibility.Collapsed;
                     m_danmakuController.Pause();
+                    EnsureInteractiveDanmakuLoaded();
                     break;
                 case PlayState.End:
                     KeepScreenOn(false);

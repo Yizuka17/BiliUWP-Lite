@@ -169,7 +169,7 @@
                                             </ToggleSwitch.Header>
                                         </ToggleSwitch>-->
                                     </Grid>
-                                    <ToggleSwitch x:Name="VoteCapsuleSetting" Header="投票弹幕胶囊"
+                                    <ToggleSwitch x:Name="VoteCapsuleSetting" Header="互动弹幕胶囊"
                                                   AutomationProperties.AutomationId="Player.VoteCapsuleSetting" />
                                     <TextBlock Margin="0,4,0,0" Visibility="{x:Bind m_danmakuController.DanmakuViewModel.ShowAreaControl}">
                                         弹幕显示区域<Run Text="{x:Bind Path=m_danmakuController.DanmakuViewModel.Area, Mode=OneWay, Converter={StaticResource NumberToStringConvert}}" /></TextBlock>
@@ -1363,9 +1363,9 @@
                                 <TextBlock x:Name="InteractiveDanmakuCapsuleText" MaxWidth="204" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </Button>
-                        <ProgressBar x:Name="InteractiveDanmakuVoteTime" Height="2" Margin="12,1,12,0" Maximum="100" />
+                        <ProgressBar x:Name="InteractiveDanmakuRemainingTime" Height="2" Margin="12,1,12,0" Maximum="100" />
                     </StackPanel>
-                    <Border x:Name="InteractiveDanmakuCard" Width="300" MaxHeight="260" Margin="16,48,16,80" Padding="12"
+                    <Border x:Name="InteractiveDanmakuCard" Width="300" MaxHeight="260" Margin="16,48,16,80" Padding="12" RequestedTheme="Dark"
                             HorizontalAlignment="Right" VerticalAlignment="Center" Background="#E6222222" CornerRadius="8" Visibility="Collapsed" PointerPressed="InteractiveDanmakuCard_PointerPressed" Tapped="InteractiveDanmakuCard_Tapped">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>

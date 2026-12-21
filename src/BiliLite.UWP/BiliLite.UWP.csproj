@@ -183,6 +183,7 @@
     <Compile Include="Models\Common\WindowSize.cs" />
     <Compile Include="ViewModels\Common\DanmakuListViewModel.cs" />
     <Compile Include="Models\Common\Danmaku\DanmakuSimpleItem.cs" />
+    <Compile Include="Models\Common\Danmaku\InteractiveDanmaku.cs" />
     <Compile Include="Controls\Common\PieControl.xaml.cs">
       <DependentUpon>PieControl.xaml</DependentUpon>
     </Compile>
@@ -514,6 +515,12 @@
     <Compile Include="Services\CacheFolderService.cs" />
     <Compile Include="ThirdParty\DanmakuFrostMaster\*.cs" />
     <Content Include="ThirdParty\DanmakuFrostMaster\LICENSE.txt" />
+    <Content Include="..\ThirdParty\BiliLiteDanmaku\LICENSE">
+      <Link>ThirdParty\BiliLiteDanmaku\LICENSE</Link>
+    </Content>
+    <Content Include="..\ThirdParty\BiliLiteDanmaku\THIRD-PARTY-NOTICES.md">
+      <Link>ThirdParty\BiliLiteDanmaku\THIRD-PARTY-NOTICES.md</Link>
+    </Content>
     <Compile Include="Services\ThemeService.Typography.cs" />
     <Compile Include="Controls\FontPicker.xaml.cs"><DependentUpon>FontPicker.xaml</DependentUpon></Compile>
     <Page Include="Controls\FontPicker.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
@@ -819,6 +826,7 @@
     <Compile Include="Models\Common\Anime\AnimeRankModel.cs" />
     <Compile Include="Models\Common\Anime\AnimeFallModel.cs" />
     <Compile Include="Services\DirectXDanmakuController.cs" />
+    <Compile Include="Services\DanmakuPowerMode.cs" />
     <Compile Include="Services\FrostMasterDanmakuController.cs" />
     <Compile Include="Services\Interfaces\IDanmakuController.cs" />
     <Compile Include="Services\NsDanmakuController.cs" />
@@ -1770,9 +1778,6 @@
     <PackageReference Include="AutoMapper">
       <Version>10.1.1</Version>
     </PackageReference>
-    <PackageReference Include="BiliLite.Danmaku">
-      <Version>0.2.0</Version>
-    </PackageReference>
     <PackageReference Include="CommunityToolkit.Uwp.Controls.ColorPicker">
       <Version>8.2.251219</Version>
     </PackageReference>
@@ -1892,6 +1897,14 @@
     <Content Include="Assets\Fonts\SourceHanSansCN-Regular.otf" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\ThirdParty\BiliLiteDanmaku\NSDanmaku\NSDanmaku.csproj">
+      <Project>{964D5BCC-C063-45CC-AEEA-89169E4A2E5E}</Project>
+      <Name>NSDanmaku</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\ThirdParty\BiliLiteDanmaku\DanmakuDirectX\DanmakuDirectX.csproj">
+      <Project>{3C71D2A4-9B15-4F62-8C3E-6A2D5E4B8F71}</Project>
+      <Name>DanmakuDirectX</Name>
+    </ProjectReference>
     <ProjectReference Include="..\BiliLite.Analyzer\BiliLite.Analyzer.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false">
       <Project>{d1802c8a-7b73-4ff4-9f86-735ed12dd775}</Project>
       <Name>BiliLite.Analyzer</Name>

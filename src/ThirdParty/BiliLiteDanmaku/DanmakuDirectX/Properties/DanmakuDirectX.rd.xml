@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  本库不做反射，只把 SharpDX 的 COM 互操作类型声明保留下来，
+  避免 .NET Native 在打包 UWP 应用时把它们裁掉。
+-->
+<Directives xmlns="http://schemas.microsoft.com/netfx/2013/01/metadata">
+  <Library Name="DanmakuDirectX">
+    <Assembly Name="SharpDX" Dynamic="Required All" />
+    <Assembly Name="SharpDX.DXGI" Dynamic="Required All" />
+    <Assembly Name="SharpDX.Direct3D11" Dynamic="Required All" />
+    <Assembly Name="SharpDX.Direct2D1" Dynamic="Required All" />
+  </Library>
+</Directives>

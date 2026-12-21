@@ -45,6 +45,7 @@ namespace BiliLite.Services
         private int m_speed = 10;
         private bool m_bold = true;
         private double m_outlineSize = 2;
+        private bool m_resyncOnShow;
 
         public DirectXDanmakuController(IMapper mapper)
         {
@@ -84,6 +85,7 @@ namespace BiliLite.Services
 
             m_renderer = new DanmakuDirectXRenderer(m_host, configuration);
             m_renderer.Pause();
+            RefreshPowerMode();
 
             if (SettingService.GetValue(SettingConstants.VideoDanmaku.DANMAKU_DEBUG_MODE, false))
             {
@@ -101,6 +103,7 @@ namespace BiliLite.Services
         {
             base.Hide();
             m_renderer?.Stop();
+            m_resyncOnShow = true;
             if (m_host != null)
             {
                 m_host.Visibility = Visibility.Collapsed;
@@ -274,13 +277,27 @@ namespace BiliLite.Services
 
         public override void Resume()
         {
-            if (!DanmakuViewModel.IsHide) m_renderer?.Resume();
+            if (DanmakuViewModel.IsHide) return;
+            RefreshPowerMode();
+            m_renderer?.Resume();
+        }
+
+        public override void RefreshPowerMode()
+        {
+            if (!DanmakuViewModel.IsHide) m_renderer?.SetFrameRateLimit(DanmakuPowerMode.FrameRate);
         }
 
         public override void UpdateTime(double position)
         {
             base.UpdateTime(position);
-            if (!DanmakuViewModel.IsHide) m_renderer?.UpdateTime((uint)(position * 1000));
+            if (DanmakuViewModel.IsHide || m_renderer == null) return;
+            uint milliseconds = (uint)(Math.Max(0, position) * 1000);
+            if (m_resyncOnShow)
+            {
+                m_renderer.Seek(milliseconds);
+                m_resyncOnShow = false;
+            }
+            m_renderer.UpdateTime(milliseconds);
         }
 
         public override List<DanmakuSimpleItem> FindDanmakus(int? progress = null)

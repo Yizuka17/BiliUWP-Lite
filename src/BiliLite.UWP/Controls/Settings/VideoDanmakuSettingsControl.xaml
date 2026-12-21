@@ -54,7 +54,7 @@
                 x:Name="DanmuSettingState" />
         </controls:SettingsCard>
 
-        <controls:SettingsCard Header="投票弹幕胶囊" Description="在对应播放时间显示胶囊，点击后展开投票">
+        <controls:SettingsCard Header="互动弹幕胶囊" Description="在对应播放时间显示投票或打分胶囊，点击后展开卡片">
             <ToggleSwitch x:Name="VoteCapsuleSetting" AutomationProperties.AutomationId="Settings.VoteCapsule" />
         </controls:SettingsCard>
 

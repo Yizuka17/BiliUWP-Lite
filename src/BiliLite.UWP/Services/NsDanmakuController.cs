@@ -48,6 +48,7 @@ namespace BiliLite.Services
         {
             m_danmakuControl = danmakuElement as Danmaku;
             m_danmakuControl.DanmakuStyle = (DanmakuBorderStyle)1;
+            RefreshPowerMode();
         }
 
         public override void Clear()
@@ -273,12 +274,27 @@ namespace BiliLite.Services
 
         public override void Pause()
         {
-            m_danmakuControl.PauseDanmaku();
+            m_danmakuControl?.PauseDanmaku();
         }
 
         public override void Resume()
         {
-            if (!DanmakuViewModel.IsHide) m_danmakuControl.ResumeDanmaku();
+            if (DanmakuViewModel.IsHide) return;
+            RefreshPowerMode();
+            m_danmakuControl?.ResumeDanmaku();
+        }
+
+        public override void RefreshPowerMode()
+        {
+            if (!DanmakuViewModel.IsHide) m_danmakuControl?.SetFrameRateLimit(DanmakuPowerMode.FrameRate);
+        }
+
+        public override void Dispose()
+        {
+            Pause();
+            m_renderBatchVersion++;
+            m_danmakuControl?.ClearAll();
+            m_danmakuPool = null;
         }
 
         public override void UpdateSize(double width, double height)

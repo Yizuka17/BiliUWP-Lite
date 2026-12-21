@@ -177,6 +177,7 @@ namespace BiliLite.Pages
 
         private void ControlTimer_Tick(object sender, object e)
         {
+            if (IsPlaying) m_danmakuController?.RefreshPowerMode();
             // 显示播放器控件，5秒后隐藏，如果正在输入则不隐藏
             if (showControlsFlag == -1) return;
             if (showControlsFlag >= 5)

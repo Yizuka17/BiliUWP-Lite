@@ -203,6 +203,8 @@ namespace BiliLite.Services.Interfaces
         /// </summary>
         public abstract void Resume();
 
+        public virtual void RefreshPowerMode() { }
+
         /// <summary>
         /// 更新大小
         /// </summary>
