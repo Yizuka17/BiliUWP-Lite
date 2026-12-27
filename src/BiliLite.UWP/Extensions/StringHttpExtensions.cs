@@ -132,7 +132,7 @@ namespace BiliLite.Extensions
             Debug.WriteLine("GET:" + url);
             try
             {
-                var stream = await url.WithHeaders(headers).GetAsync().ReceiveStream();
+                var stream = await url.WithHeaders(headers).WithTimeout(15).GetAsync().ReceiveStream();
                 return stream;
             }
             catch (Exception ex)
@@ -153,7 +153,7 @@ namespace BiliLite.Extensions
             Debug.WriteLine("GET:" + url);
             try
             {
-                var response = await url.WithHeaders(headers).GetAsync();
+                using var response = await url.WithHeaders(headers).GetAsync();
                 var bytes = await response.GetBytesAsync();
                 var stream = new MemoryStream(bytes, 0, bytes.Length, true, true);
                 var buffer = stream.GetWindowsRuntimeBuffer();
@@ -178,7 +178,7 @@ namespace BiliLite.Extensions
             Debug.WriteLine("GET:" + url);
             try
             {
-                var result = await url.WithHeaders(headers).GetAsync().ReceiveString();
+                var result = await url.WithHeaders(headers).WithTimeout(15).GetAsync().ReceiveString();
                 return result;
             }
             catch (Exception ex)

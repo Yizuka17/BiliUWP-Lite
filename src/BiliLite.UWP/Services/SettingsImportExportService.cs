@@ -465,7 +465,7 @@ namespace BiliLite.Services
                     PrimaryButtonText = "恢复",
                     CloseButtonText = "取消"
                 };
-                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return false;
+                if (await NotificationShowExtensions.ShowContentDialog(dialog) != ContentDialogResult.Primary) return false;
                 var account = accountData != null && restoreAccount.IsChecked == true ? ReadAccount(accountData) : null;
                 if (changes.Count == 0 && account == null) return false;
                 foreach (var change in changes)

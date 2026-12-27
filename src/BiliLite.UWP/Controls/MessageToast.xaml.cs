@@ -1,4 +1,6 @@
 ﻿using Microsoft.Toolkit.Uwp.UI.Animations;
+using BiliLite.Services;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using Windows.UI.Xaml;
@@ -63,6 +65,7 @@ namespace BiliLite.Controls
 
         public void Show()
         {
+            App.ServiceProvider.GetRequiredService<ThemeService>().PrepareTypographyBranch(this);
             m_Popup.IsOpen = true;
 
         }

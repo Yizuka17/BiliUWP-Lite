@@ -626,7 +626,7 @@ namespace BiliLite.Controls
             var source = comment.Content.Message;
 
             var dialog = new CommentSourceDialog(source);
-            await dialog.ShowAsync(ContentDialogPlacement.Popup);
+            await NotificationShowExtensions.ShowContentDialog(dialog, ContentDialogPlacement.Popup);
         }
 
         #endregion

@@ -27,7 +27,7 @@ namespace BiliLite.Models.Requests
             m_url = url;
             m_method = method;
             m_body = body;
-            m_request = new FlurlRequest(url);
+            m_request = new FlurlRequest(url).WithTimeout(method == HttpMethod.Get ? 8 : 15);
             if (headers != null)
             {
                 m_request = m_request.WithHeaders(headers);
@@ -97,11 +97,11 @@ namespace BiliLite.Models.Requests
         private async Task<HttpResults> ConstructExResults(Exception ex)
         {
             var flurlEx = ex as FlurlHttpException;
-            var message = "其他错误";
-            if (flurlEx != null)
+            var message = ex is FlurlHttpTimeoutException ? "请求超时了" : "请检查网络连接";
+            if (flurlEx?.Call?.Response != null)
             {
-                var exMessage = await flurlEx.Call?.Response?.GetStringAsync();
-                if (exMessage != null) message = exMessage;
+                using var response = flurlEx.Call.Response;
+                message = await response.GetStringAsync() ?? message;
             }
 
             var httpResults = new HttpResults()
@@ -161,12 +161,23 @@ namespace BiliLite.Models.Requests
         {
             await LogRequest();
             IFlurlResponse response = null;
+            FlurlClient retryClient = null;
             HttpResults httpResults;
             try
             {
                 if (m_method == HttpMethod.Get)
                 {
-                    response = await m_request.GetAsync();
+                    try
+                    {
+                        response = await m_request.GetAsync();
+                    }
+                    catch (FlurlHttpException ex) when (ex.Call?.Response == null &&
+                        (ex is FlurlHttpTimeoutException || ex.InnerException is HttpRequestException))
+                    {
+                        // 切换系统代理后，旧连接可能仍指向原代理。只重试幂等的 GET。
+                        retryClient = new FlurlClient();
+                        response = await m_request.WithClient(retryClient).WithTimeout(8).GetAsync();
+                    }
                 }
                 else if (m_method == HttpMethod.Post)
                 {
@@ -192,7 +203,11 @@ namespace BiliLite.Models.Requests
                 logger.Log($"{m_method.Method}请求失败" + m_url, LogType.Error, ex);
                 httpResults = await ConstructExResults(ex);
             }
-
+            finally
+            {
+                response?.Dispose();
+                retryClient?.Dispose();
+            }
             return httpResults;
         }
     }

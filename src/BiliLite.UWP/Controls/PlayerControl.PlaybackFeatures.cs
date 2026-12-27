@@ -11,6 +11,8 @@ using System.Threading.Tasks;
 using Windows.Media;
 using Windows.Storage.Streams;
 using Windows.UI.Core;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Media.Imaging;
 
 namespace BiliLite.Controls
 {
@@ -40,10 +42,41 @@ namespace BiliLite.Controls
             }
         }
 
+        private double? m_playbackStartPosition;
+
+        private void ShowPlaybackCover()
+        {
+            m_firstMediaPlayed = false;
+            m_playbackStartPosition = null;
+            PlaybackCover.Source = null;
+            PlaybackCover.Visibility = Visibility.Collapsed;
+            var url = CurrentPlayItem.cover;
+            if (string.IsNullOrWhiteSpace(url)) url = CurrentPlayItem.CoverUrl;
+            if (url?.StartsWith("//", StringComparison.Ordinal) == true) url = "https:" + url;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
+            if (uri.Scheme != "https" && uri.Scheme != "http" && !uri.IsFile &&
+                uri.Scheme != "ms-appdata" && uri.Scheme != "ms-appx") return;
+
+            PlaybackCover.Source = new BitmapImage(uri);
+            PlaybackCover.Visibility = Visibility.Visible;
+        }
+
+        private void ConfirmPlayback(double position)
+        {
+            // 缓冲完成、恢复历史进度和暂停时拖动进度条都可能改变播放位置。
+            if (m_firstMediaPlayed || CurrentPlayItem == null || m_videoPlayer == null) return;
+            var seeking = m_pendingSeekPosition >= 0 || m_seekTarget.HasValue || m_videoPlayer.PendingStartPosition.HasValue;
+            if (!PlaybackTiming.HasAdvanced(ref m_playbackStartPosition, position, IsPlaying && !Buffering, seeking)) return;
+
+            m_firstMediaPlayed = true;
+            PlaybackCover.Visibility = Visibility.Collapsed;
+            PlaybackCover.Source = null;
+        }
+
         private DateTime m_lastLocalHistorySave;
         private void SavePlaybackPosition(bool force = false)
         {
-            if (CurrentPlayItem == null || !m_firstMediaPlayed || m_pendingSeekPosition >= 0 ||
+            if (CurrentPlayItem == null || !m_firstMediaPlayed || m_pendingSeekPosition >= 0 || m_seekTarget.HasValue ||
                 (!force && (DateTime.UtcNow - m_lastLocalHistorySave).TotalSeconds < 1)) return;
             var position = GetCurrentPosition();
             if (double.IsNaN(position) || double.IsInfinity(position) || position < 0) return;

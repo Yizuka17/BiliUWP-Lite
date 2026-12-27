@@ -343,7 +343,7 @@ namespace NSDanmaku.Controls
                     return i;
                 }
 
-                var lastWidth = (lastItem as Grid).ActualWidth;
+                var lastWidth = lastItem.DesiredSize.Width;
                 var lastX = (lastItem.RenderTransform as TranslateTransform).X;
 
                 //2、前弹幕必须已经完全从右侧移动完毕
@@ -371,8 +371,15 @@ namespace NSDanmaku.Controls
         }
 
 
+        public Func<DanmakuModel, Grid> ItemFactory { get; set; }
+
         private async Task<Grid> CreateNewDanmuControl(DanmakuModel m)
         {
+            if (ItemFactory != null && m.location != DanmakuLocation.Position)
+            {
+                var item = ItemFactory(m);
+                if (item != null) return item;
+            }
             switch (DanmakuStyle)
             {
                 case DanmakuBorderStyle.WithoutStroke:
@@ -420,7 +427,6 @@ namespace NSDanmaku.Controls
             grid.HorizontalAlignment = HorizontalAlignment.Left;
             grid.VerticalAlignment = VerticalAlignment.Center;
             grid_Scroll.Children.Add(grid);
-            grid_Scroll.UpdateLayout();
 
             TranslateTransform moveTransform = new TranslateTransform();
             moveTransform.X = gv.ActualWidth;
@@ -483,7 +489,6 @@ namespace NSDanmaku.Controls
             grid.HorizontalAlignment = HorizontalAlignment.Left;
             grid.VerticalAlignment = VerticalAlignment.Center;
             grid_Scroll.Children.Add(grid);
-            grid_Scroll.UpdateLayout();
 
             TranslateTransform moveTransform = new TranslateTransform();
             moveTransform.X = gv.ActualWidth;
@@ -510,7 +515,6 @@ namespace NSDanmaku.Controls
             grid.HorizontalAlignment = HorizontalAlignment.Left;
             grid.VerticalAlignment = VerticalAlignment.Center;
             grid_Scroll.Children.Add(grid);
-            grid_Scroll.UpdateLayout();
 
             TranslateTransform moveTransform = new TranslateTransform();
             moveTransform.X = gv.ActualWidth;

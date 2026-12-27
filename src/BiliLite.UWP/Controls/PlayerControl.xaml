@@ -540,6 +540,9 @@
                             Visibility="{x:Bind m_viewModel.ShowWebPlayer, Mode=OneWay}" />
                     </Grid>
 
+                    <Image x:Name="PlaybackCover" Stretch="Uniform" IsHitTestVisible="False"
+                           Visibility="Collapsed" AutomationProperties.AutomationId="Player.Cover" />
+
                     <!--  字幕  -->
                     <Border
                         x:Name="BorderSubtitle"

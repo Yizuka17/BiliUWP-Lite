@@ -8,6 +8,7 @@ using Windows.UI.Text;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Documents;
+using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Media;
 using BiliLite.Models.Common;
 using CommunityToolkit.WinUI.Controls;
@@ -27,6 +28,7 @@ namespace BiliLite.Services
         private Window m_typographyWindow;
         private int m_typographyVersion;
         private readonly Queue<DependencyObject> m_typographyPending = new Queue<DependencyObject>();
+        private readonly ConditionalWeakTable<FlyoutBase, TypographyState> m_typographyFlyouts = new ConditionalWeakTable<FlyoutBase, TypographyState>();
         private readonly ConditionalWeakTable<ListViewBase, TypographyState> m_typographyLists = new ConditionalWeakTable<ListViewBase, TypographyState>();
         private readonly ConditionalWeakTable<FrameworkElement, TypographyBranchState> m_typographyBranches = new ConditionalWeakTable<FrameworkElement, TypographyBranchState>();
 
@@ -197,6 +199,20 @@ namespace BiliLite.Services
             });
         }
 
+        private void ObserveFlyout(FlyoutBase flyout)
+        {
+            if (flyout == null || m_typographyFlyouts.TryGetValue(flyout, out _)) return;
+            m_typographyFlyouts.Add(flyout, new TypographyState());
+            flyout.Opening += (sender, _) =>
+            {
+                if (sender is Flyout content) PrepareTypographyBranch(content.Content as FrameworkElement);
+                if (sender is MenuFlyout menu)
+                {
+                    foreach (var item in menu.Items) PrepareTypographyBranch(item);
+                }
+            };
+        }
+
         private void TypographyContainerChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
         {
             if (args.InRecycleQueue || !m_hasTypographyOverrides || args.ItemContainer == null) return;
@@ -216,6 +232,12 @@ namespace BiliLite.Services
                 ObserveCollapsedBranch(element);
                 return;
             }
+            if (node is FrameworkElement owner)
+            {
+                ObserveFlyout(owner.ContextFlyout);
+                ObserveFlyout(FlyoutBase.GetAttachedFlyout(owner));
+            }
+            if (node is Button button) ObserveFlyout(button.Flyout);
             if (node is SettingsExpander expander) ObserveSettingsExpander(expander);
             if (node is ListViewBase list && !m_typographyLists.TryGetValue(list, out _))
             {

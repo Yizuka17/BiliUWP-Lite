@@ -234,7 +234,7 @@ namespace BiliLite.Services
                 items.Add(ConvertItem(source));
             }
 
-            m_renderer.SetDanmakuList(items);
+            m_renderer.SetDanmakuList(items, (uint)(Position * 1000));
         }
 
         public override void Add(BiliDanmakuItem danmakuItem, bool owner)
@@ -284,7 +284,16 @@ namespace BiliLite.Services
 
         public override void RefreshPowerMode()
         {
-            if (!DanmakuViewModel.IsHide) m_renderer?.SetFrameRateLimit(DanmakuPowerMode.FrameRate);
+            if (DanmakuViewModel.IsHide || m_renderer == null) return;
+            m_renderer.SetFrameRateLimit(DanmakuPowerMode.FrameRate);
+            m_renderer.SetMaximumScale(DanmakuPowerMode.MaximumScale(DanmakuViewModel.Fullscreen));
+        }
+
+        public override void Seek(double position)
+        {
+            base.UpdateTime(position);
+            m_renderer?.Seek((uint)(position * 1000));
+            m_resyncOnShow = false;
         }
 
         public override void UpdateTime(double position)

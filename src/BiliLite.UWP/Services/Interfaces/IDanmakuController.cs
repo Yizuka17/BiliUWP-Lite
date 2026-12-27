@@ -139,6 +139,7 @@ namespace BiliLite.Services.Interfaces
         public virtual void SetFullscreen(bool fullscreen)
         {
             DanmakuViewModel.Fullscreen = fullscreen;
+            RefreshPowerMode();
         }
 
         /// <summary>
@@ -219,6 +220,12 @@ namespace BiliLite.Services.Interfaces
         public virtual void UpdateTime(double position)
         {
             Position = position;
+        }
+
+        public virtual void Seek(double position)
+        {
+            Position = position;
+            Clear();
         }
 
         public virtual void SetPositionOffset(int offset)

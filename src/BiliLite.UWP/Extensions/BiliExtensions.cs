@@ -148,7 +148,7 @@ namespace BiliLite.Extensions
                     {
                         SettingService.SetValue(SettingConstants.Other.IGNORE_VERSION, ver.Version);
                     };
-                    await dialog.ShowAsync();
+                    await NotificationShowExtensions.ShowContentDialog(dialog);
                 }
                 else
                 {

@@ -181,6 +181,7 @@ namespace BiliLite.Controls
         private List<DanmakuItem> m_prefetchedFrostItems;
         private DateTime m_nextFrostPrefetchRequest;
         private int m_lastNsDanmakuSecond = -1;
+        private double m_nsSeekStart;
         private bool m_danmakuSurfaceLoaded;
         DisplayRequest dispRequest;
         SystemMediaTransportControls _systemMediaTransportControls;
@@ -404,7 +405,8 @@ namespace BiliLite.Controls
 
         }
 
-        private bool m_updatingDanmaku;
+        private double? m_seekTarget;
+        private DateTime m_seekTime;
         private (int Generation, int Segment) m_lastDanmakuRequest;
         private DateTime m_nextDanmakuRequest;
         private double m_playbackRate = 1.0;
@@ -1020,9 +1022,7 @@ namespace BiliLite.Controls
                         .SelectMany(x => x.Value.Take(max));
                 }
 
-                // 移除当前播放时间之前的弹幕，避免弹幕堆叠
-                danmakus = danmakus.Where(x => x.StartMs > GetCurrentPosition() * 1000);
-
+                // 保留整段数据，回退时由引擎按目标时间重新定位。
                 return danmakus.ToList();
             }
             catch (Exception ex)
@@ -1039,6 +1039,11 @@ namespace BiliLite.Controls
                 if (danmakuPool != null && danmakuPool.TryGetValue(position - m_danmakuController.DanmakuViewModel.PositionOffset, out var items))
                 {
                     IEnumerable<DanmakuModel> data = items;
+                    if (m_nsSeekStart > 0)
+                    {
+                        var earliest = m_nsSeekStart - m_danmakuController.DanmakuViewModel.PositionOffset;
+                        data = data.Where(x => x.time >= earliest);
+                    }
                     //云屏蔽
                     data = data.Where(x => x.weight >= level);
                     //去重
@@ -1169,55 +1174,50 @@ namespace BiliLite.Controls
             if (!m_danmakuSurfaceLoaded || !IsPlaying || Buffering ||
                 m_danmakuController.DanmakuViewModel.IsHide || CurrentPlayItem == null || CurrentPlayItem.play_mode == VideoPlayType.LoaclFile || m_isDisposing) return;
 
-            // 寒霜使弹幕时间轴持续推进，即使后台还在下载下一段弹幕。
-            var isFrost = m_danmakuEngine == DanmakuEngineType.FrostDanmakuMaster;
             var sampledPosition = Math.Max(0, GetCurrentPosition());
-            if (isFrost) m_danmakuController.UpdateTime(sampledPosition);
-            if (m_updatingDanmaku) return;
-            m_updatingDanmaku = true;
-            try
+            if (m_seekTarget.HasValue) return;
+
+            var isFrost = m_danmakuEngine == DanmakuEngineType.FrostDanmakuMaster;
+            m_danmakuController.UpdateTime(sampledPosition);
+            var generation = m_danmakuGeneration;
+            var second = (int)sampledPosition;
+            var isDownloaded = CurrentPlayItem.play_mode == VideoPlayType.Download;
+            var segment = isDownloaded ? 0 : second / 360 + 1;
+            if (m_useNsDanmaku ? !m_loadedNsSegments.Contains(segment) : m_loadedFrostSegment != segment)
             {
-                var generation = m_danmakuGeneration;
-                var second = (int)Math.Max(0, GetCurrentPosition());
-                var isDownloaded = CurrentPlayItem.play_mode == VideoPlayType.Download;
-                var segment = isDownloaded ? 0 : second / 360 + 1;
-                if (m_useNsDanmaku ? !m_loadedNsSegments.Contains(segment) : m_loadedFrostSegment != segment)
-                {
-                    var request = (generation, segment);
-                    if (m_lastDanmakuRequest == request && DateTime.UtcNow < m_nextDanmakuRequest) return;
-                    m_lastDanmakuRequest = request;
-                    m_nextDanmakuRequest = DateTime.UtcNow.AddSeconds(1);
-                    if (isDownloaded) await SetDanmaku();
-                    else await LoadDanmaku(segment);
-                }
-
-                if (generation != m_danmakuGeneration || !m_danmakuSurfaceLoaded || !IsPlaying || Buffering ||
-                    m_danmakuController.DanmakuViewModel.IsHide) return;
-
-                var currentPosition = Math.Max(0, GetCurrentPosition());
-                var currentSecond = (int)currentPosition;
-                if (!isFrost || currentPosition != sampledPosition) m_danmakuController.UpdateTime(currentPosition);
-                if (isFrost && !isDownloaded && m_loadedFrostSegment == segment &&
-                    currentPosition >= segment * 360d - 10 && GetCurrentDuration() > segment * 360d &&
-                    m_prefetchedFrostSegment != segment + 1 && DateTime.UtcNow >= m_nextFrostPrefetchRequest)
-                {
-                    m_nextFrostPrefetchRequest = DateTime.UtcNow.AddSeconds(2);
-                    _ = LoadDanmaku(segment + 1, prefetch: true);
-                }
-                if (!m_useNsDanmaku || !m_loadedNsSegments.Contains(segment) || m_lastNsDanmakuSecond == currentSecond) return;
-
-                var firstSecond = m_lastNsDanmakuSecond < 0 || currentSecond < m_lastNsDanmakuSecond
-                    ? currentSecond : Math.Max(currentSecond - 2, m_lastNsDanmakuSecond + 1);
-                m_lastNsDanmakuSecond = currentSecond;
-                for (var position = firstSecond; position <= currentSecond; position++)
-                {
-                    SelectNsDanmakuAndLoad(position, DanmuSettingShieldLevel.Value, DanmuSettingMerge.IsOn, (int)DanmuSettingMaxNum.Value);
-                }
+                var request = (generation, segment);
+                if (m_danmakuRequests.Contains(request) ||
+                    (m_lastDanmakuRequest == request && DateTime.UtcNow < m_nextDanmakuRequest)) return;
+                m_lastDanmakuRequest = request;
+                m_nextDanmakuRequest = DateTime.UtcNow.AddSeconds(1);
+                if (isDownloaded) await SetDanmaku();
+                else await LoadDanmaku(segment);
             }
-            finally
+
+            if (generation != m_danmakuGeneration || m_seekTarget.HasValue || !m_danmakuSurfaceLoaded || !IsPlaying || Buffering ||
+                m_danmakuController.DanmakuViewModel.IsHide) return;
+
+            var currentPosition = Math.Max(0, GetCurrentPosition());
+            var currentSecond = (int)currentPosition;
+            if (!isDownloaded && currentSecond / 360 + 1 != segment) return;
+            if (currentPosition != sampledPosition) m_danmakuController.UpdateTime(currentPosition);
+            if (isFrost && !isDownloaded && m_loadedFrostSegment == segment &&
+                currentPosition >= segment * 360d - 10 && GetCurrentDuration() > segment * 360d &&
+                m_prefetchedFrostSegment != segment + 1 && DateTime.UtcNow >= m_nextFrostPrefetchRequest)
             {
-                m_updatingDanmaku = false;
+                m_nextFrostPrefetchRequest = DateTime.UtcNow.AddSeconds(2);
+                _ = LoadDanmaku(segment + 1, prefetch: true);
             }
+            if (!m_useNsDanmaku || !m_loadedNsSegments.Contains(segment) || m_lastNsDanmakuSecond == currentSecond) return;
+
+            var firstSecond = m_lastNsDanmakuSecond < 0 || currentSecond < m_lastNsDanmakuSecond
+                ? currentSecond : Math.Max(currentSecond - 2, m_lastNsDanmakuSecond + 1);
+            m_lastNsDanmakuSecond = currentSecond;
+            for (var position = firstSecond; position <= currentSecond; position++)
+            {
+                SelectNsDanmakuAndLoad(position, DanmuSettingShieldLevel.Value, DanmuSettingMerge.IsOn, (int)DanmuSettingMaxNum.Value);
+            }
+            m_nsSeekStart = 0;
         }
 
         private void ResumeDanmakuIfVisible()
@@ -1231,6 +1231,18 @@ namespace BiliLite.Controls
             if (!IsPlaying) return;
             if (m_pendingSeekPosition >= 0) ApplyPendingSeekIfNeeded();
             var position = GetCurrentPosition();
+            if (m_seekTarget is double target)
+            {
+                // 异步跳转期间播放器可能仍返回旧位置，暂缓历史、弹幕和自动跳过逻辑。
+                if (Math.Abs(position - target) > 1)
+                {
+                    if (DateTime.UtcNow - m_seekTime < TimeSpan.FromSeconds(2)) return;
+                    m_nsSeekStart = Math.Max(0, position);
+                    m_danmakuController.Seek(m_nsSeekStart);
+                }
+                m_seekTarget = null;
+            }
+            ConfirmPlayback(position);
             if (m_danmakuSurfaceLoaded)
             {
                 _ = UpdateDanmakuAsync();
@@ -1313,6 +1325,7 @@ namespace BiliLite.Controls
             m_lastAutomaticSubtitleMuted = null;
             CurrentPlayIndex = index;
             CurrentPlayItem = PlayInfos[index];
+            ShowPlaybackCover();
             PlayerSettingCurrentCodec.Text = "当前编码：等待加载";
             ResetSponsorSegments();
             m_viewModel.Duration = CurrentPlayItem?.duration ?? 0;
@@ -1342,8 +1355,6 @@ namespace BiliLite.Controls
             //   // Player._ffmpegConfig.FFmpegOptions["referer"] = "https://www.bilibili.com/bangumi/play/ep" + CurrentPlayItem.ep_id;
             //}
             m_hasReportedHistory = false;   //重置记录上传状态
-            // 新条目要重新经历过一次真实播放，才允许上报历史，避免“只加载未播放”也写历史
-            m_firstMediaPlayed = false;
             if (SettingService.GetValue<bool>(SettingConstants.Player.AUTO_TO_POSITION, true))
             {
                 var playItem = CurrentPlayItem;
@@ -1373,8 +1384,6 @@ namespace BiliLite.Controls
             // 重构后进度展示绑定到 ViewModel，
             // 这里提前同步历史进度，避免等待播放状态切换后 UI 仍停留在 0。
             m_viewModel.Position = PlayerSeek.Normalize(_postion, GetCurrentDuration());
-            _logger.Trace("SetPlayItem,上报进度");
-            await ReportHistory(0);
 
             if (!await CheckDownloaded())
             {
@@ -1618,7 +1627,6 @@ namespace BiliLite.Controls
         public void ChangePlayIndex(int index)
         {
             ClearSubTitle();
-            m_danmakuController.Clear();
             EpisodeList.SelectedIndex = index;
         }
         private async void EpisodeList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1631,7 +1639,6 @@ namespace BiliLite.Controls
             {
                 await ReportHistory(CurrentPosition);
             }
-            m_danmakuController.Clear();
             await SetPlayItem(EpisodeList.SelectedIndex);
         }
         private async void NodeList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1653,6 +1660,7 @@ namespace BiliLite.Controls
         {
             InteractionChoices.Visibility = Visibility.Collapsed;
             CurrentPlayItem.cid = cid;
+            ShowPlaybackCover();
             ResetInteractiveDanmaku();
             ResetDanmakuData();
 
@@ -1692,12 +1700,14 @@ namespace BiliLite.Controls
         private void ResetDanmakuData()
         {
             m_danmakuGeneration++;
+            m_seekTarget = null;
             m_loadedNsSegments.Clear();
             m_loadedFrostSegment = -1;
             m_prefetchedFrostSegment = -1;
             m_prefetchedFrostItems = null;
             m_nextFrostPrefetchRequest = DateTime.MinValue;
             m_lastNsDanmakuSecond = -1;
+            m_nsSeekStart = 0;
             danmakuPool.Clear();
             TxtDanmuCount.Text = "";
             m_danmakuController.Clear();
@@ -1776,6 +1786,11 @@ namespace BiliLite.Controls
                 {
                     var items = await playerHelper.GetDanmaku(cid, key.Segment);
                     if (key.Generation != m_danmakuGeneration || m_isDisposing) return;
+                    if (items == null)
+                    {
+                        m_nextDanmakuRequest = DateTime.UtcNow.AddSeconds(10);
+                        return;
+                    }
                     foreach (var group in items.GroupBy(x => x.time_s))
                     {
                         danmakuPool[group.Key] = group.ToList();
@@ -1795,6 +1810,12 @@ namespace BiliLite.Controls
                     }
                     else items = await playerHelper.GetDanmakuForDanmakuFrostMaster(cid, key.Segment);
                     if (key.Generation != m_danmakuGeneration || m_isDisposing) return;
+                    if (items == null)
+                    {
+                        m_nextDanmakuRequest = DateTime.UtcNow.AddSeconds(10);
+                        m_nextFrostPrefetchRequest = m_nextDanmakuRequest;
+                        return;
+                    }
 
                     var currentSegment = (int)Math.Max(0, GetCurrentPosition()) / 360 + 1;
                     if (prefetch && key.Segment == currentSegment + 1)
@@ -1809,7 +1830,7 @@ namespace BiliLite.Controls
                     // 相邻弹幕分段只替换待调度列表，已经在屏上的弹幕继续滚动。
                     var continuousFrostSegment = m_danmakuEngine == DanmakuEngineType.FrostDanmakuMaster &&
                         m_loadedFrostSegment >= 1 && key.Segment == m_loadedFrostSegment + 1;
-                    if (!continuousFrostSegment) m_danmakuController.Clear();
+                    if (!continuousFrostSegment) m_danmakuController.Seek(m_seekTarget ?? Math.Max(0, GetCurrentPosition()));
                     m_danmakuController.Load(filtered);
                     m_loadedFrostSegment = key.Segment;
                     TxtDanmuCount.Text = filtered.Count.ToString();
@@ -2010,7 +2031,6 @@ namespace BiliLite.Controls
             if (result.result)
             {
                 VideoLoading.Visibility = Visibility.Collapsed;
-                await Play();
             }
             else
             {
@@ -2195,7 +2215,7 @@ namespace BiliLite.Controls
         public async Task ReportHistory(double progress = double.NaN)
         {
             var item = CurrentPlayItem;
-            if (item == null) return;
+            if (item == null || !m_firstMediaPlayed || m_seekTarget.HasValue) return;
             SavePlaybackPosition(force: true);
             if (!(SettingService.GetValue(SettingConstants.Player.REPORT_HISTORY,
                     SettingConstants.Player.DEFAULT_REPORT_HISTORY)))
@@ -2204,8 +2224,6 @@ namespace BiliLite.Controls
             {
                 progress = GetCurrentPosition();
             }
-
-            if (!m_firstMediaPlayed) return;
 
             await playerHelper.ReportHistory(item, progress);
             _logger.Trace($"ReportHistory: {item.avid}, {item.cid}, {progress}");
@@ -2337,6 +2355,8 @@ namespace BiliLite.Controls
                 UpdateCurrentCodecDisplay(quality);
                 m_newPlayerBuffering = false;
                 m_newPlayerBufferCache = 0;
+                m_playbackStartPosition = null;
+                m_seekTarget = null;
                 m_pendingSeekPosition = position;
                 m_ignoreNextStoppedState = true;
                 await m_playerController.PlayState.Stop();
@@ -2401,7 +2421,7 @@ namespace BiliLite.Controls
             ApplicationView view = ApplicationView.GetForCurrentView();
             FullScreenEvent?.Invoke(this, fullScreen);
             MessageCenter.SetFullscreen(fullScreen);
-            m_danmakuController.SetFullscreen(fullScreen);
+            m_danmakuController.SetFullscreen(fullScreen || IsFullWindow);
             if (fullScreen)
             {
                 BottomBtnExitFull.Visibility = Visibility.Visible;
@@ -2456,6 +2476,7 @@ namespace BiliLite.Controls
                 BottomBtnFullWindows.Visibility = Visibility.Visible;
                 BottomBtnExitFullWindows.Visibility = Visibility.Collapsed;
             }
+            m_danmakuController.SetFullscreen(fullWindow || IsFullScreen);
             FullWindowEvent?.Invoke(this, fullWindow);
             Focus(FocusState.Programmatic);
         }
@@ -2541,8 +2562,7 @@ namespace BiliLite.Controls
         private void TopBtnOpenDanmaku_Click(object sender, RoutedEventArgs e)
         {
             m_danmakuController.Show();
-            if (m_danmakuEngine == DanmakuEngineType.DirectX)
-                m_danmakuController.UpdateTime(Math.Max(0, GetCurrentPosition()));
+            m_danmakuController.Seek(m_seekTarget ?? Math.Max(0, GetCurrentPosition()));
             ResumeDanmakuIfVisible();
             EnsureInteractiveDanmakuLoaded();
             UpdateInteractiveDanmaku();
@@ -3138,6 +3158,7 @@ namespace BiliLite.Controls
                     break;
                 case PlayState.Playing:
                     if (ShouldPauseInactiveTab) { Pause(); return; }
+                    ConfirmPlayback(GetCurrentPosition());
                     ClaimSystemMediaTransportControls();
                     VideoLoading.Visibility = Visibility.Collapsed;
                     m_autoRefreshTimer?.Start();
@@ -3154,6 +3175,7 @@ namespace BiliLite.Controls
                     _ = UpdateDanmakuAsync();
                     break;
                 case PlayState.Pause:
+                    m_playbackStartPosition = null;
                     if (m_playerController?.PlayState?.IsLoading == false)
                     {
                         VideoLoading.Visibility = Visibility.Collapsed;
@@ -3232,6 +3254,17 @@ namespace BiliLite.Controls
             }
         }
 
+        private void VideoPlayer_PositionChanged(object sender, double position)
+        {
+            if (!m_firstMediaPlayed && !m_isDisposing && ReferenceEquals(sender, m_videoPlayer))
+                ConfirmPlayback(position);
+        }
+
+        private void VideoPlayer_LoopSeek(object sender, double position)
+        {
+            if (!m_isDisposing && ReferenceEquals(sender, m_videoPlayer)) ResetForSeek(position);
+        }
+
         private void HookVideoPlayerEvents()
         {
             if (m_playerController == null || m_videoPlayer == null)
@@ -3247,6 +3280,8 @@ namespace BiliLite.Controls
             m_videoPlayer.PlayerToastRequested += VideoPlayer_PlayerToastRequested;
             m_videoPlayer.BufferingChanged += VideoPlayer_BufferingChanged;
             m_videoPlayer.BufferCacheChanged += VideoPlayer_BufferCacheChanged;
+            m_videoPlayer.LoopSeek += VideoPlayer_LoopSeek;
+            m_videoPlayer.PositionChanged += VideoPlayer_PositionChanged;
         }
 
         private void UnHookVideoPlayerEvents()
@@ -3265,6 +3300,8 @@ namespace BiliLite.Controls
                 m_videoPlayer.PlayerToastRequested -= VideoPlayer_PlayerToastRequested;
                 m_videoPlayer.BufferingChanged -= VideoPlayer_BufferingChanged;
                 m_videoPlayer.BufferCacheChanged -= VideoPlayer_BufferCacheChanged;
+                m_videoPlayer.LoopSeek -= VideoPlayer_LoopSeek;
+                m_videoPlayer.PositionChanged -= VideoPlayer_PositionChanged;
             }
         }
 
@@ -3325,9 +3362,6 @@ namespace BiliLite.Controls
 
             if (e.NewState.IsPlaying)
             {
-                // 自动播放也是真播放：进入播放态即视为已播放，否则退出时不上报历史
-                MarkMediaPlayed("PlayState.Playing");
-
                 // Ensure stale buffering overlay is cleared when playback is confirmed.
                 m_newPlayerBuffering = false;
                 m_newPlayerBufferCache = 0;
@@ -3398,12 +3432,6 @@ namespace BiliLite.Controls
         {
             if (!m_playerController.PlayState.IsStopped && !m_playerController.PlayState.IsFault)
             {
-                // 解除暂停即底层开始出画，自动播放走的就是这条路径
-                if (!e.NewState.IsPaused)
-                {
-                    MarkMediaPlayed("PauseState.Resume");
-                }
-
                 Player_PlayStateChanged(this, e.NewState.IsPaused ? PlayState.Pause : PlayState.Playing);
             }
         }
@@ -3608,7 +3636,6 @@ namespace BiliLite.Controls
             if (PlayerSettingPlayMode.SelectedIndex == 1)
             {
                 ReloadSelectedSubtitle();
-                m_danmakuController.Clear();
                 await Play();
                 return;
             }
@@ -3624,7 +3651,6 @@ namespace BiliLite.Controls
                 if (PlayInfos.Count == 1)
                 {
                     ReloadSelectedSubtitle();
-                    m_danmakuController.Clear();
                     await Play();
                     return;
                 }
@@ -3728,6 +3754,17 @@ namespace BiliLite.Controls
             }
         }
 
+        private void ResetForSeek(double position)
+        {
+            m_playbackStartPosition = null;
+            m_seekTarget = position;
+            m_seekTime = DateTime.UtcNow;
+            m_nsSeekStart = position;
+            m_lastNsDanmakuSecond = -1;
+            m_danmakuController.Seek(position);
+            UpdateInteractiveDanmaku(position);
+        }
+
         /// <summary>
         /// 全应用唯一的进度落地入口。任何来源（手势、跳 OP/ED、SponsorBlock、插件、小窗、AB 循环、
         /// 进度条拖拽）都要经过这里：先把值夹取到 [0, 时长]，再同步 UI 与播放器会话。
@@ -3766,8 +3803,7 @@ namespace BiliLite.Controls
                 throw;
             }
 
-            m_lastNsDanmakuSecond = -1;
-            UpdateInteractiveDanmaku(normalized);
+            ResetForSeek(normalized);
             var seekTask = m_videoPlayer.SetPosition(normalized);
             _ = LogSeekFaultAsync(seekTask, normalized, duration, origin);
         }
@@ -4046,34 +4082,16 @@ namespace BiliLite.Controls
                 await m_playerController.PlayState.Load();
             }
 
-            MarkMediaPlayed("PlayerControl.Play");
-
             await m_playerController.PauseState.Resume();
         }
 
         public void Pause()
         {
+            ConfirmPlayback(GetCurrentPosition());
             SavePlaybackPosition(force: true);
             if (m_firstMediaPlayed && GetCurrentPlayState() != PlayState.End) _ = ReportHistory(GetCurrentPosition());
             m_danmakuController.Pause();
             _ = m_playerController.PauseState.Pause();
-        }
-
-        /// <summary>
-        /// 标记当前条目已经真正开始过播放。
-        /// 重构后自动播放由状态机直接驱动底层播放器，不再经过 <see cref="Play"/>，
-        /// 只认 Play() 会漏掉自动播放，导致播放结束时被判定为“从未播放”而不上报历史（#1498）。
-        /// </summary>
-        private void MarkMediaPlayed(string source)
-        {
-            if (m_firstMediaPlayed)
-            {
-                return;
-            }
-
-            m_firstMediaPlayed = true;
-            _logger.Info(
-                $"首次进入播放态，允许上报播放记录: source={source}, avid={CurrentPlayItem?.avid}, cid={CurrentPlayItem?.cid}");
         }
 
         public void PositionBack(double progress = 3)

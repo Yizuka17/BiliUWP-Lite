@@ -93,7 +93,7 @@ namespace NSDanmaku.Controls
         {
             var transform = (Windows.UI.Xaml.Media.TranslateTransform)item.RenderTransform;
             double from = transform.X;
-            double to = -item.ActualWidth;
+            double to = -item.DesiredSize.Width;
             var duration = TimeSpan.FromSeconds(DanmakuDuration);
             var movement = new DoubleAnimation
             {
@@ -149,17 +149,21 @@ namespace NSDanmaku.Controls
             if (!frameTimer.IsEnabled) frameTimer.Start();
         }
 
+        private readonly List<ActiveAnimation> expiredAnimations = new List<ActiveAnimation>();
+
         private void SampleAnimations(object sender, object args)
         {
             var now = animationClock.Elapsed;
-            foreach (var animation in animations.Values.ToArray())
+            foreach (var animation in animations.Values)
             {
                 var time = now - animation.StartedAt;
                 if (time >= animation.Duration)
-                    FinishAnimation(animation);
+                    expiredAnimations.Add(animation);
                 else if (animation.Layer.Visibility == Visibility.Visible)
                     animation.Sample?.Invoke(time);
             }
+            foreach (var animation in expiredAnimations) FinishAnimation(animation);
+            expiredAnimations.Clear();
         }
 
         private void PauseAnimations()

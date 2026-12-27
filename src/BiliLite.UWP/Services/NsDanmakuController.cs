@@ -47,6 +47,12 @@ namespace BiliLite.Services
         public override void Init(FrameworkElement danmakuElement)
         {
             m_danmakuControl = danmakuElement as Danmaku;
+            m_danmakuControl.ItemFactory = model =>
+            {
+                var item = new Grid { Tag = model };
+                DrawDanmakuItem(item, model);
+                return item.Children.Count == 0 ? null : item;
+            };
             m_danmakuControl.DanmakuStyle = (DanmakuBorderStyle)1;
             RefreshPowerMode();
         }
@@ -211,20 +217,18 @@ namespace BiliLite.Services
                     if (DanmakuViewModel.IsHide || version != m_renderBatchVersion) return;
                     await m_danmakuControl.AddDanmu(model, own);
                 }
-                if (!DanmakuViewModel.IsHide && version == m_renderBatchVersion)
-                    RepaintVisibleDanmaku(onlyMissing: true);
             }
             catch (Exception ex) { GlobalLogger.FromCurrentType().Warn("弹幕绘制失败", ex); }
         }
 
-        private void RepaintVisibleDanmaku(bool onlyMissing = false)
+        private void RepaintVisibleDanmaku()
         {
             if (DanmakuViewModel.IsHide) return;
             void Visit(DependencyObject node)
             {
                 if (node is Grid item && item.Tag is DanmakuModel model)
                 {
-                    if ((!onlyMissing || item.Children.Count == 0 || item.Children[0] is not Image) && model.location != DanmakuLocation.Position && !string.IsNullOrEmpty(model.text))
+                    if (model.location != DanmakuLocation.Position && !string.IsNullOrEmpty(model.text))
                         DrawDanmakuItem(item, model);
                     return;
                 }
@@ -239,6 +243,7 @@ namespace BiliLite.Services
             {
                 var device = CanvasDevice.GetSharedDevice();
                 var dpi = DisplayInformation.GetForCurrentView().LogicalDpi;
+                dpi = Math.Min(dpi, 96f * DanmakuPowerMode.MaximumScale(DanmakuViewModel.Fullscreen));
                 using var format = new CanvasTextFormat {
                     FontFamily = m_fontFamily, FontSize = (float)(model.size * m_danmakuControl.DanmakuSizeZoom),
                     FontWeight = new Windows.UI.Text.FontWeight { Weight = (ushort)m_fontWeight },
@@ -294,6 +299,7 @@ namespace BiliLite.Services
             Pause();
             m_renderBatchVersion++;
             m_danmakuControl?.ClearAll();
+            if (m_danmakuControl != null) m_danmakuControl.ItemFactory = null;
             m_danmakuPool = null;
         }
 

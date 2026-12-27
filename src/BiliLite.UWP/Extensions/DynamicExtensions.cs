@@ -141,7 +141,7 @@ namespace BiliLite.Extensions
             {
                 sendDynamicDialog.SetRepost(data);
             }
-            await sendDynamicDialog.ShowAsync();
+            await NotificationShowExtensions.ShowContentDialog(sendDynamicDialog);
         }
 
         public static void OpenTag(object name)

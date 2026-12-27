@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Windows.System;
 using Windows.UI.Notifications;
 using Windows.UI.Popups;
+using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
 namespace BiliLite.Extensions.Notifications
@@ -103,9 +104,22 @@ namespace BiliLite.Extensions.Notifications
             ms.Show();
         }
 
-        public static async Task ShowContentDialog(ContentDialog ms)
+        public static async Task<ContentDialogResult> ShowContentDialog(ContentDialog dialog,
+            ContentDialogPlacement placement = ContentDialogPlacement.Popup)
         {
-            await ms.ShowAsync();
+            var theme = App.ServiceProvider.GetRequiredService<ThemeService>();
+            void OnLoading(FrameworkElement sender, object args) => theme.PrepareTypographyBranch(sender);
+
+            dialog.Loading += OnLoading;
+            try
+            {
+                theme.PrepareTypographyBranch(dialog);
+                return await dialog.ShowAsync(placement);
+            }
+            finally
+            {
+                dialog.Loading -= OnLoading;
+            }
         }
 
         /// <summary>

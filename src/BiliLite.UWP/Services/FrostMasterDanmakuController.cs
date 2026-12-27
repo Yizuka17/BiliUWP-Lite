@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Windows.Graphics.Display;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -197,6 +198,9 @@ namespace BiliLite.Services
         public override void RefreshPowerMode()
         {
             if (DanmakuViewModel.IsHide || m_danmakuCanvas == null) return;
+            var scale = DisplayInformation.GetForCurrentView().LogicalDpi / 96f;
+            var dpiScale = Math.Min(1f, DanmakuPowerMode.MaximumScale(DanmakuViewModel.Fullscreen) / scale);
+            if (m_danmakuCanvas.DpiScale != dpiScale) m_danmakuCanvas.DpiScale = dpiScale;
             var target = TimeSpan.FromSeconds(1d / DanmakuPowerMode.FrameRate);
             if (m_danmakuCanvas.TargetElapsedTime != target) m_danmakuCanvas.TargetElapsedTime = target;
             if (!m_danmakuCanvas.IsFixedTimeStep) m_danmakuCanvas.IsFixedTimeStep = true;
@@ -206,6 +210,12 @@ namespace BiliLite.Services
         {
             base.SetPlaybackRate(rate);
             m_danmakuMaster?.SetPlaybackRate(PlaybackRate);
+        }
+
+        public override void Seek(double position)
+        {
+            base.UpdateTime(position);
+            m_danmakuMaster.Seek((uint)(position * 1000));
         }
 
         public override void UpdateTime(double position)

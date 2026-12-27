@@ -24,7 +24,6 @@ namespace BiliLite.DanmakuFrost
         private List<DanmakuItem> _danmakuList = new List<DanmakuItem>();
         private volatile bool _hasSubtitle;
         private volatile bool _isRenderEnabled;
-        private volatile bool _isSeeking;
         private volatile bool _isClosing;
         private volatile int _lastIndex;
         private volatile uint _lastTimeMs;
@@ -199,10 +198,11 @@ namespace BiliLite.DanmakuFrost
 
         public void Seek(uint targetMs)
         {
-            _isSeeking = true;
-            Stop();
             lock (_danmakuSync)
             {
+                lock (_updateTimeQueue) _updateTimeQueue.Clear();
+                _render.Clear();
+                _subtitleIndexAfterSeek = -1;
                 _lastIndex = FindIndex(targetMs);
                 if (_danmakuList.Count > 0)
                 {
@@ -222,8 +222,6 @@ namespace BiliLite.DanmakuFrost
                 }
                 _lastTimeMs = targetMs;
                 _lastUpdateTimestamp = Stopwatch.GetTimestamp();
-                Resume();
-                _isSeeking = false;
             }
         }
 
@@ -376,22 +374,14 @@ namespace BiliLite.DanmakuFrost
                     _updateEvent.WaitOne();
                     _pauseEvent.Wait();
 
-                    uint? timeSample = null;
-                    lock (_updateTimeQueue)
-                    {
-                        if (_updateTimeQueue.Count > 0)
-                        {
-                            timeSample = _updateTimeQueue.Dequeue();
-                        }
-                    }
-                    if (!timeSample.HasValue)
-                    {
-                        continue;
-                    }
-
-                    var currentTimeMs = timeSample.Value;
                     lock (_danmakuSync)
                     {
+                        uint currentTimeMs;
+                        lock (_updateTimeQueue)
+                        {
+                            if (_updateTimeQueue.Count == 0) continue;
+                            currentTimeMs = _updateTimeQueue.Dequeue();
+                        }
                         var now = Stopwatch.GetTimestamp();
                         if (DanmakuPlaybackTiming.IsBackwardJitter(_lastTimeMs, currentTimeMs)) continue;
                         if (currentTimeMs < _lastTimeMs)
@@ -417,10 +407,6 @@ namespace BiliLite.DanmakuFrost
                             if (_isClosing)
                             {
                                 return;
-                            }
-                            if (_isSeeking)
-                            {
-                                break;
                             }
 
                             bool skip = false;

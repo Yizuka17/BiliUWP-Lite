@@ -32,6 +32,18 @@ namespace BiliLite.Models.Common.Player
 
     public static class PlaybackTiming
     {
+        public static bool HasAdvanced(ref double? start, double position, bool playing, bool seeking)
+        {
+            if (!playing || seeking || double.IsNaN(position) || double.IsInfinity(position) || position < 0)
+            {
+                start = null;
+                return false;
+            }
+
+            if (!start.HasValue || position < start.Value) start = position;
+            return position > start.Value;
+        }
+
         public static bool IsInsideSegment(double position, double start, double end) =>
             !double.IsNaN(position) && !double.IsInfinity(position) && start >= 0 &&
             end > start && position >= start && position < end;

@@ -151,6 +151,7 @@ namespace BiliLite.Modules
             {
                 NotificationShowExtensions.ShowMessageToast("弹幕加载失败:" + ex.Message);
                 logger.Log("grpc弹幕加载失败", LogType.Fatal, ex);
+                return null;
             }
             return danmuList;
         }
@@ -204,6 +205,7 @@ namespace BiliLite.Modules
             {
                 NotificationShowExtensions.ShowMessageToast("弹幕加载失败:" + ex.Message);
                 logger.Log("grpc弹幕加载失败", LogType.Fatal, ex);
+                return null;
             }
             return danmuList;
         }

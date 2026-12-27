@@ -56,7 +56,7 @@ namespace BiliLite.Controls.Settings
                                     PrimaryButtonText = "立即重启",
                                     CloseButtonText = "稍后"
                                 };
-                                if (await restart.ShowAsync() == ContentDialogResult.Primary)
+                                if (await NotificationShowExtensions.ShowContentDialog(restart) == ContentDialogResult.Primary)
                                     await CoreApplication.RequestRestartAsync(string.Empty);
                             }
                         }

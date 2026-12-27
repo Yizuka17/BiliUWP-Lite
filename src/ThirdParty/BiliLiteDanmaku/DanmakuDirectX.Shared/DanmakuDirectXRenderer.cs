@@ -109,6 +109,16 @@ namespace DanmakuDirectX
             get { return _engine.FrameRate; }
         }
 
+        private float _maximumScale = float.MaxValue;
+
+        public void SetMaximumScale(float scale)
+        {
+            ThrowIfDisposed();
+            if (_maximumScale == scale) return;
+            _maximumScale = scale;
+            SyncPanelSize();
+        }
+
         public void SetFrameRateLimit(int framesPerSecond)
         {
             ThrowIfDisposed();
@@ -147,11 +157,12 @@ namespace DanmakuDirectX
         /// <summary>
         /// 设置整个弹幕列表（会清屏，随后从当前播放时间继续）。
         /// </summary>
-        public void SetDanmakuList(IEnumerable<DanmakuItem> danmakuList)
+        public void SetDanmakuList(IEnumerable<DanmakuItem> danmakuList, uint positionMs = 0)
         {
             ThrowIfDisposed();
             _engine.RequestClear();
             _scheduler.SetDanmakuList(danmakuList);
+            if (positionMs > 0) _scheduler.Seek(positionMs);
         }
 
         /// <summary>
@@ -420,7 +431,7 @@ namespace DanmakuDirectX
                 var scale = (float)_panel.CompositionScaleY;
                 if (scale > 0.1f && !float.IsNaN(scale) && !float.IsInfinity(scale))
                 {
-                    return scale;
+                    return Math.Min(scale, _maximumScale);
                 }
             }
             catch

@@ -10,7 +10,7 @@ using BiliLite.ViewModels.Download;
 using BiliLite.ViewModels.Home;
 using BiliLite.ViewModels.Messages;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Toolkit.Uwp.Connectivity;
+using Windows.Networking.Connectivity;
 using System;
 using System.Threading.Tasks;
 using Windows.UI.Xaml;
@@ -45,7 +45,12 @@ namespace BiliLite.Pages
             this.InitializeComponent();
             Loaded += (_, _) => BiliLite.Controls.PivotIndicatorAnimation.AttachIndicator(navView);
             Loaded += (_, _) => { m_unreadTimer.Start(); _ = m_messagesService.RefreshUnreadAsync(m_messagesViewModel); };
-            Unloaded += (_, _) => m_unreadTimer.Stop();
+            Loaded += (_, _) => NetworkInformation.NetworkStatusChanged += NetworkStatusChanged;
+            Unloaded += (_, _) =>
+            {
+                NetworkInformation.NetworkStatusChanged -= NetworkStatusChanged;
+                m_unreadTimer.Stop();
+            };
             m_unreadTimer.Tick += (_, _) => { if (Visibility == Visibility.Visible) _ = m_messagesService.RefreshUnreadAsync(m_messagesViewModel); };
             MessageCenter.LoginedEvent += MessageCenter_LoginedEvent;
             MessageCenter.LogoutedEvent += MessageCenter_LogoutedEvent;
@@ -60,6 +65,7 @@ namespace BiliLite.Pages
 
         public async Task Refresh()
         {
+            CheckLoginStatus();
             if (frame.Content is IRefreshablePage page)
             {
                 await page.Refresh();
@@ -84,46 +90,53 @@ namespace BiliLite.Pages
                 //await homeVM.LoginUserCard();
             }
         }
+        private bool m_checkingLogin;
+        private bool m_retryLoginCheck;
+
         private async void CheckLoginStatus()
         {
-            if (!NetworkHelper.Instance.ConnectionInformation.IsInternetAvailable)
+            if (m_checkingLogin || !SettingService.Account.Logined || m_viewModel.Profile != null) return;
+            m_checkingLogin = true;
+            try
             {
-                return;
-            }
-
-            if (SettingService.Account.Logined)
-            {
-                try
+                if (await account.CheckLoginState())
                 {
-                    if (await account.CheckLoginState())
-                    {
-                        await account.CheckUpdateCookies();
-                        //await m_cookieService.CheckCookieKeys();
-                        await m_viewModel.LoginUserCard();
-                    }
-                    else
-                    {
-                        var result = await account.RefreshToken();
-                        if (!result)
-                        {
-                            m_viewModel.IsLogin = false;
-                            MessageCenter.SendLogout();
-                            NotificationShowExtensions.ShowMessageToast("登录过期，请重新登录");
-                            await NotificationShowExtensions.ShowLoginDialog();
-                        }
-                    }
+                    await account.CheckUpdateCookies();
+                    await m_viewModel.LoginUserCard();
                 }
-                catch (Exception ex)
+                else if (!await account.RefreshToken())
                 {
                     m_viewModel.IsLogin = false;
-                    logger.Log("读取access_key信息失败", LogType.Info, ex);
-                    NotificationShowExtensions.ShowMessageToast("读取登录信息失败，请重新登录");
-                    //throw;
+                    MessageCenter.SendLogout();
+                    NotificationShowExtensions.ShowMessageToast("登录过期，请重新登录");
+                    await NotificationShowExtensions.ShowLoginDialog();
                 }
-
+            }
+            catch (Exception ex)
+            {
+                logger.Log("检查登录状态失败", LogType.Info, ex);
+                NotificationShowExtensions.ShowMessageToast("暂时无法检查登录状态，请稍后刷新");
+            }
+            finally
+            {
+                m_checkingLogin = false;
+                if (m_retryLoginCheck)
+                {
+                    m_retryLoginCheck = false;
+                    if (IsLoaded) CheckLoginStatus();
+                }
             }
         }
 
+        private void NetworkStatusChanged(object sender)
+        {
+            _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            {
+                if (!IsLoaded) return;
+                if (m_checkingLogin) m_retryLoginCheck = true;
+                else CheckLoginStatus();
+            });
+        }
 
         private async void LaodUserStatus()
         {

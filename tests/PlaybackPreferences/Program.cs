@@ -140,6 +140,17 @@ foreach (var category in SponsorBlockPreferences.Categories)
 }
 SettingService.SetValue("SponsorPolicy.sponsor", 99);
 Check(SponsorBlockPreferences.GetPolicy("sponsor") == SponsorSkipPolicy.Once, "Invalid category policy uses safe default");
+double? playbackStart = null;
+Check(!PlaybackTiming.HasAdvanced(ref playbackStart, 42, false, false), "Opening a paused video does not count as playback");
+Check(!PlaybackTiming.HasAdvanced(ref playbackStart, 42, true, false), "Restoring history establishes a playback baseline");
+Check(!PlaybackTiming.HasAdvanced(ref playbackStart, 42, true, false), "A stationary playback clock does not count as playback");
+Check(!PlaybackTiming.HasAdvanced(ref playbackStart, 90, true, true), "A seek does not count as playback");
+Check(!PlaybackTiming.HasAdvanced(ref playbackStart, 90, true, false), "The first sample after a seek establishes a new baseline");
+Check(PlaybackTiming.HasAdvanced(ref playbackStart, 90.1, true, false), "Playback after a seek counts as viewing");
+Check(!PlaybackTiming.HasAdvanced(ref playbackStart, 90.1, false, false), "Pausing resets the baseline");
+Check(!PlaybackTiming.HasAdvanced(ref playbackStart, 120, true, false), "Seeking while paused does not count on resume");
+Check(!PlaybackTiming.HasAdvanced(ref playbackStart, 0, true, false), "A reset clock establishes a new baseline");
+Check(PlaybackTiming.HasAdvanced(ref playbackStart, 0.1, true, false), "Playback after a clock reset is recognized");
 Check(!PlaybackTiming.IsInsideSegment(9.999, 10, 20), "Sponsor skip must not trigger before the boundary");
 Check(PlaybackTiming.IsInsideSegment(10, 10, 20), "Skip begins at exact segment start");
 Check(PlaybackTiming.IsInsideSegment(19.999, 10, 20), "Skip includes the segment interior");

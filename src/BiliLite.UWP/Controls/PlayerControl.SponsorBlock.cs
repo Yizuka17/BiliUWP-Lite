@@ -314,7 +314,7 @@ namespace BiliLite.Controls
                 finally { deferral.Complete(); }
             };
             _ = RefreshSegments();
-            await dialog.ShowAsync();
+            await NotificationShowExtensions.ShowContentDialog(dialog);
         }
     }
 }

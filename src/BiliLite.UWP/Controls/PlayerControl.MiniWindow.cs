@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using BiliLite.Extensions.Notifications;
 using BiliLite.Models.Common;
@@ -224,7 +225,7 @@ namespace BiliLite.Controls
                     SubtitleSettingSize.Value = presentation.SubtitleSize;
                 }
 
-                m_danmakuController.Clear();
+                m_danmakuController.Seek(m_seekTarget ?? Math.Max(0, GetCurrentPosition()));
                 return;
             }
 
@@ -232,7 +233,7 @@ namespace BiliLite.Controls
             Margin = new Thickness(0, 0, 0, 0);
             m_danmakuController.SetFontZoom(SettingService.GetValue<double>(SettingConstants.VideoDanmaku.FONT_ZOOM, 1));
             m_danmakuController.SetSpeed(SettingService.GetValue<int>(SettingConstants.VideoDanmaku.SPEED, 10));
-            m_danmakuController.Clear();
+            m_danmakuController.Seek(m_seekTarget ?? Math.Max(0, GetCurrentPosition()));
             if (SettingService.GetValue<Visibility>(SettingConstants.VideoDanmaku.SHOW, Visibility.Visible) == Visibility.Visible)
             {
                 m_danmakuController.Show();

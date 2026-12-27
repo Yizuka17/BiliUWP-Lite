@@ -132,6 +132,7 @@ namespace BiliLite.Player
         public event EventHandler<RealPlayerType> NeedReplacePlayer;
         public event EventHandler<PlayerToastMessage> PlayerToastRequested;
         public event EventHandler<double> PositionChanged;
+        public event EventHandler<double> LoopSeek;
         public event EventHandler<bool> BufferingChanged;
         public event EventHandler<double> BufferCacheChanged;
 
@@ -952,6 +953,7 @@ namespace BiliLite.Player
         {
             await RunOnUiThreadAsync(async () =>
             {
+                if (!ReferenceEquals(sender, m_subPlayer)) return;
                 PositionChanged?.Invoke(this, position);
 
                 if (m_abSeeking || ABPlay == null)
@@ -964,6 +966,7 @@ namespace BiliLite.Player
                     m_abSeeking = true;
                     try
                     {
+                        LoopSeek?.Invoke(this, ABPlay.PointA);
                         await m_subPlayer.SetPosition(ABPlay.PointA);
                     }
                     finally

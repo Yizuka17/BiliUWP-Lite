@@ -688,6 +688,7 @@ namespace BiliLite.DanmakuFrost
                 for (int i = 0; i < _renderLayerList.Length; i++) _renderLayerList[i].Clear();
             }
 
+            if (_canvas?.Paused == true) _canvas.Invalidate();
             Debug.WriteLine("DanmakuRender is cleared");
         }
 

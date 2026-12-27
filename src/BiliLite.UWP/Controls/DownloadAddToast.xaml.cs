@@ -1,4 +1,6 @@
 using BiliLite.ViewModels.Download;
+using BiliLite.Services;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -72,6 +74,7 @@ namespace BiliLite.Controls
             // 有新的批次时取消上一次排队的自动关闭
             m_autoCloseToken++;
             Batches.Add(batch);
+            App.ServiceProvider.GetRequiredService<ThemeService>().PrepareTypographyBranch(this);
             if (!m_popup.IsOpen) m_popup.IsOpen = true;
         }
 

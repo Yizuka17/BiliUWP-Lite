@@ -59,7 +59,7 @@ namespace BiliLite.Services
             var first = records[0];
             dialog.LoadOptions(LoadLastOptions(), first.VideoOptions, first.AudioOptions,
                 first.Item.SubtitlePath ?? new List<DownloadSubtitleInfo>(), isBatch);
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await NotificationShowExtensions.ShowContentDialog(dialog) != ContentDialogResult.Primary) return;
 
             var options = dialog.BuildOptions();
             var selectedSubtitleIndex = dialog.ViewModel.SelectedSubtitleIndex;

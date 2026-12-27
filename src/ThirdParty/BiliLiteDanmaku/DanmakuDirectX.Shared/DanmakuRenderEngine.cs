@@ -80,6 +80,7 @@ namespace DanmakuDirectX
 
         private volatile bool _disposed;
         private volatile bool _paused;
+        private int _clearPending;
         private volatile bool _suspended;
         private volatile bool _debugMode;
         private volatile bool _dirty;
@@ -204,6 +205,7 @@ namespace DanmakuDirectX
         public void RequestClear()
         {
             _commands.Enqueue(new RenderCommand { Kind = CommandKind.Clear });
+            Interlocked.Exchange(ref _clearPending, 1);
             _dirty = true;
             _renderWake.Set();
         }
@@ -326,6 +328,11 @@ namespace DanmakuDirectX
                         if (_paused || _suspended)
                         {
                             _resetClock = true;
+                            if (!_suspended && Interlocked.Exchange(ref _clearPending, 0) != 0)
+                            {
+                                RenderFrame(TimeSpan.Zero);
+                                continue;
+                            }
                             _renderWake.WaitOne();
                             continue;
                         }
@@ -363,6 +370,7 @@ namespace DanmakuDirectX
                             nextFrameTime = now + frameInterval;
                         }
 
+                        Interlocked.Exchange(ref _clearPending, 0);
                         RenderFrame(elapsed);
                     }
                     catch (Exception ex)
