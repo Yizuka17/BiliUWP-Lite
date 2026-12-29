@@ -2,42 +2,34 @@ using System;
 
 namespace BiliLite.Models.Common
 {
-    internal enum MouseTouchMode { Pending, Holding, Vertical, Horizontal, Canceled }
+    internal enum MouseTouchStep { None, Down, Update, Up, Cancel }
 
     internal sealed class MouseTouchGesture
     {
-        private const double DragThreshold = 12;
-        private readonly bool m_horizontal;
-        private readonly bool m_vertical;
-
-        public MouseTouchGesture(bool horizontal, bool vertical)
-        {
-            m_horizontal = horizontal;
-            m_vertical = vertical;
-        }
-
-        public MouseTouchMode Mode { get; private set; }
+        public bool Active { get; private set; }
+        public int X { get; private set; }
+        public int Y { get; private set; }
 
         // CoreWindow reports DIPs relative to the primary monitor. Touch injection
         // uses the whole virtual desktop, whose origin is already in physical pixels.
         public static int VirtualPixel(double screenDip, double scale, int desktopOrigin) =>
             checked((int)Math.Round(screenDip * scale) - desktopOrigin);
 
-        public bool TryHold(long elapsedMilliseconds)
+        public MouseTouchStep Sample(int x, int y)
         {
-            if (Mode != MouseTouchMode.Pending || elapsedMilliseconds < 600) return false;
-            Mode = MouseTouchMode.Holding;
-            return true;
+            if (Active && x == X && y == Y) return MouseTouchStep.None;
+            var step = Active ? MouseTouchStep.Update : MouseTouchStep.Down;
+            X = x;
+            Y = y;
+            Active = true;
+            return step;
         }
 
-        public void Move(double dx, double dy)
+        public MouseTouchStep End(bool canceled)
         {
-            if (Mode != MouseTouchMode.Pending) return;
-            if (Math.Max(Math.Abs(dx), Math.Abs(dy)) < DragThreshold) return;
-            if (Math.Abs(dx) >= Math.Abs(dy))
-                Mode = m_horizontal ? MouseTouchMode.Horizontal : MouseTouchMode.Canceled;
-            else
-                Mode = m_vertical ? MouseTouchMode.Vertical : MouseTouchMode.Canceled;
+            if (!Active) return MouseTouchStep.None;
+            Active = false;
+            return canceled ? MouseTouchStep.Cancel : MouseTouchStep.Up;
         }
     }
 }

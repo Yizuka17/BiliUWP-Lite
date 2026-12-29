@@ -61,7 +61,7 @@ namespace BiliLite.Controls
             emoteVM = App.ServiceProvider.GetService<EmoteViewModel>();
             DataContext = m_viewModel;
             InitializeComponent();
-            Loading += (_, _) => App.ServiceProvider.GetRequiredService<ThemeService>().PrepareTypographyBranch(this);
+            Loading += (_, _) => App.ServiceProvider.GetRequiredService<ThemeService>().PrepareTypographyOnLoad(this);
             m_commentApi = new CommentApi();
             Loaded += CommentControl_Loaded;
             Unloaded += CommentControl_Unloaded;
@@ -80,6 +80,7 @@ namespace BiliLite.Controls
         private void CommentControl_Loaded(object sender, RoutedEventArgs e)
         {
             m_isLoaded = true;
+            ObserveThreadPage();
             // 保证“自动加载评论”不会因时序问题被吞掉。
             if (m_hasPendingLoad && m_pendingLoadCommentInfo != null)
             {
@@ -94,6 +95,7 @@ namespace BiliLite.Controls
         private void CommentControl_Unloaded(object sender, RoutedEventArgs e)
         {
             m_isLoaded = false;
+            DetachThreadPage();
         }
 
         private void BtnUser_Click(object sender, RoutedEventArgs e)

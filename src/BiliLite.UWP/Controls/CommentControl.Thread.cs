@@ -9,6 +9,7 @@ using BiliLite.Models.Common;
 using BiliLite.Models.Common.Comment;
 using BiliLite.Services;
 using BiliLite.ViewModels.Comment;
+using CommunityToolkit.WinUI;
 using Newtonsoft.Json.Linq;
 using Microsoft.Extensions.DependencyInjection;
 using Windows.UI.Core;
@@ -30,13 +31,47 @@ namespace BiliLite.Controls
         private bool m_threadHotSort;
         private int m_threadGeneration;
 
+        // A Pivot realizes adjacent pages during a live swipe. Keep the thread's
+        // data and position, but wait until selection before laying out its replies.
+        private Pivot m_threadPivot;
+        private PivotItem m_threadItem;
+
+        private void ObserveThreadPage()
+        {
+            if (m_viewModel.DetailRoot == null) return;
+            if (m_threadPivot == null)
+            {
+                m_threadItem = this.FindAscendant<PivotItem>();
+                m_threadPivot = m_threadItem?.FindAscendant<Pivot>();
+                if (m_threadPivot != null) m_threadPivot.SelectionChanged += ThreadPageChanged;
+            }
+            UpdateThreadVisibility();
+        }
+
+        private void ThreadPageChanged(object sender, SelectionChangedEventArgs e) => UpdateThreadVisibility();
+
+        private void UpdateThreadVisibility()
+        {
+            var selected = m_threadPivot == null || m_threadPivot.SelectedItem == m_threadItem ||
+                (m_threadPivot.SelectedIndex >= 0 && m_threadPivot.ContainerFromIndex(m_threadPivot.SelectedIndex) == m_threadItem);
+            ThreadPanel.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void DetachThreadPage()
+        {
+            if (m_threadPivot != null) m_threadPivot.SelectionChanged -= ThreadPageChanged;
+            m_threadPivot = null;
+            m_threadItem = null;
+            ThreadPanel.Visibility = Visibility.Collapsed;
+        }
+
         private void CloseThread()
         {
             m_threadGeneration++;
             var root = m_viewModel.DetailRoot;
             if (root != null) { root.IsThreadRoot = false; root.ShowReplyBtn = false; root.ShowReplies = false; }
-            ThreadPanel.Visibility = Visibility.Collapsed;
-            ListViewComments.Visibility = Visibility.Visible;
+            DetachThreadPage();
+            CommentsRefresh.Visibility = Visibility.Visible;
             BtnOpenSendComment.Visibility = Visibility.Visible;
             m_viewModel.DetailRoot = null;
             ThreadReplies.ItemsSource = null;
@@ -110,8 +145,8 @@ namespace BiliLite.Controls
             m_viewModel.DetailRoot = root;
             m_viewModel.DetailReplyCount = $"相关回复 共{root.Rcount}条";
             ThreadReplies.ItemsSource = root.Replies;
-            ThreadPanel.Visibility = Visibility.Visible;
-            ListViewComments.Visibility = Visibility.Collapsed;
+            CommentsRefresh.Visibility = Visibility.Collapsed;
+            ObserveThreadPage();
             BtnOpenSendComment.Visibility = Visibility.Collapsed;
             App.ServiceProvider.GetRequiredService<ThemeService>().PrepareTypographyBranch(ThreadPanel);
             await GetReply(root, target);

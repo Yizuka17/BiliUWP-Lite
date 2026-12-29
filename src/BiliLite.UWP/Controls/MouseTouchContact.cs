@@ -11,7 +11,7 @@ using Options = Windows.UI.Input.Preview.Injection.InjectedInputPointerOptions;
 
 namespace BiliLite.Controls
 {
-    // One physical left-button drag maps to one Windows touch contact. The ScrollViewer
+    // One physical left-button press maps to one Windows touch contact. The ScrollViewer
     // and RefreshContainer own manipulation, inertia, pull feedback and refresh decisions.
     internal sealed class MouseTouchContact
     {
@@ -20,26 +20,20 @@ namespace BiliLite.Controls
         private const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77;
         [DllImport("user32.dll")]
         private static extern int GetSystemMetrics(int index);
+        private const int SM_CXDRAG = 68, SM_CYDRAG = 69;
         private int m_left, m_top;
+        private InjectedInputPoint m_start;
+        private int m_dragWidth, m_dragHeight;
+        public bool Active => m_contact.Active;
+        public bool OutsideClickBounds => Math.Abs(m_contact.X - m_start.PositionX) >= m_dragWidth ||
+                                          Math.Abs(m_contact.Y - m_start.PositionY) >= m_dragHeight;
         private readonly CoreWindow m_window = Window.Current.CoreWindow;
         private readonly DisplayInformation m_display = DisplayInformation.GetForCurrentView();
         private Rect m_bounds;
         private double m_scale;
         private readonly InjectedInputTouchInfo[] m_frame = { new InjectedInputTouchInfo() };
         private InputInjector m_injector;
-        private InjectedInputPoint m_lastPixel;
-        private Point m_downPosition;
-        private bool m_awaitingDown;
-        private bool m_updated;
-        public bool Active { get; private set; }
-
-        public bool IsFirstContact(Point client)
-        {
-            if (!Active || !m_awaitingDown || Math.Abs(client.X - m_downPosition.X) > 1 ||
-                Math.Abs(client.Y - m_downPosition.Y) > 1) return false;
-            m_awaitingDown = false;
-            return true;
-        }
+        private readonly MouseTouchGesture m_contact = new MouseTouchGesture();
 
         private bool InWindow(Point screen) =>
             m_window.Visible && m_window.ActivationMode == CoreWindowActivationMode.ActivatedInForeground &&
@@ -62,14 +56,13 @@ namespace BiliLite.Controls
                 PointerOptions = options
             };
             m_injector.InjectTouchInput(m_frame);
-            m_lastPixel = pixel;
         }
 
         public bool Move(Point current)
         {
             try
             {
-                if (!Active)
+                if (!m_contact.Active)
                 {
                     m_bounds = m_window.Bounds;
                     m_scale = m_display.RawPixelsPerViewPixel;
@@ -78,8 +71,11 @@ namespace BiliLite.Controls
                 }
                 if (!InWindow(current)) return false;
                 var pixel = Pixel(current);
-                if (!Active)
+                if (!m_contact.Active)
                 {
+                    m_start = pixel;
+                    m_dragWidth = Math.Max(1, GetSystemMetrics(SM_CXDRAG));
+                    m_dragHeight = Math.Max(1, GetSystemMetrics(SM_CYDRAG));
                     // Keep the device alive between gestures. Tearing it down on UP
                     // can interrupt the native manipulation before the next drag.
                     if (m_injector == null)
@@ -88,24 +84,15 @@ namespace BiliLite.Controls
                         if (m_injector == null) return false;
                         m_injector.InitializeTouchInjection(InjectedInputVisualizationMode.None);
                     }
-                    // Start here, without replaying the earlier mouse-down coordinate.
-                    m_downPosition = new Point(current.X - m_bounds.Left, current.Y - m_bounds.Top);
-                    m_awaitingDown = true;
-                    Send(pixel, Options.New | Options.PointerDown | Contact);
-                    Active = true;
-                    m_updated = false;
-                    return true;
                 }
-                if (pixel.PositionX != m_lastPixel.PositionX || pixel.PositionY != m_lastPixel.PositionY)
-                {
-                    Send(pixel, Options.Update | Contact);
-                    m_updated = true;
-                }
+                var step = m_contact.Sample(pixel.PositionX, pixel.PositionY);
+                if (step == MouseTouchStep.Down) Send(pixel, Options.New | Options.PointerDown | Contact);
+                else if (step == MouseTouchStep.Update) Send(pixel, Options.Update | Contact);
                 return true;
             }
             catch (Exception ex)
             {
-                s_logger.Warn("鼠标拖动转触摸失败", ex);
+                s_logger.Warn("鼠标转触摸失败", ex);
                 Close();
                 return false;
             }
@@ -113,12 +100,13 @@ namespace BiliLite.Controls
 
         public void End(bool canceled)
         {
-            if (!Active) return;
-            Active = false;
+            var step = m_contact.End(canceled);
+            if (step == MouseTouchStep.None) return;
             try
             {
                 // Windows requires UP at the last UPDATE position, even when canceling.
-                Send(m_lastPixel, canceled || !m_updated ? Options.PointerUp | Options.Canceled : Options.PointerUp);
+                var pixel = new InjectedInputPoint { PositionX = m_contact.X, PositionY = m_contact.Y };
+                Send(pixel, step == MouseTouchStep.Cancel ? Options.PointerUp | Options.Canceled : Options.PointerUp);
             }
             catch (Exception ex) { s_logger.Warn("结束模拟触摸失败", ex); }
         }

@@ -37,6 +37,7 @@ namespace BiliLite.Services
             public bool ExpansionObserved;
             public bool HostObserved;
             public bool LayoutPending;
+            public int PreparedVersion;
         }
         private bool m_typographyWorkQueued;
         private bool m_hasTypographyOverrides;
@@ -173,6 +174,17 @@ namespace BiliLite.Services
             PrepareTypographyAfterLayout(root);
         }
 
+        // Pivot reloads neighboring items during a live swipe. Existing text keeps
+        // its font, and container/content observers handle newly realized children.
+        public void PrepareTypographyOnLoad(FrameworkElement root)
+        {
+            if (!m_hasTypographyOverrides || root == null) return;
+            var state = m_typographyBranches.GetValue(root, _ => new TypographyBranchState());
+            if (state.PreparedVersion == m_typographyVersion) return;
+            state.PreparedVersion = m_typographyVersion;
+            PrepareTypographyBranch(root);
+        }
+
         private void PrepareTypographyAfterLayout(FrameworkElement root)
         {
             // Some templates create their children during the next measure pass.
@@ -206,7 +218,7 @@ namespace BiliLite.Services
                     });
                     break;
                 case Pivot pivot:
-                    pivot.PivotItemLoading += (_, args) => PrepareTypographyBranch(args.Item);
+                    pivot.PivotItemLoading += (_, args) => PrepareTypographyOnLoad(args.Item);
                     break;
                 case ListViewBase list:
                     list.ContainerContentChanging += TypographyContainerChanging;
