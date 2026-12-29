@@ -27,17 +27,17 @@ namespace BiliLite.Controls
         public static void RegisterHold(FrameworkElement target, Action action) => s_actions.Add(target, action);
 
         private readonly FrameworkElement m_root;
-        private readonly DispatcherTimer m_timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         private readonly Stopwatch m_duration = new Stopwatch();
         private Point m_screenStart, m_lastPosition;
         private Pointer m_pointer;
         private UIElement m_captureOwner;
         private bool m_captured;
+        private bool m_sampleQueued;
         private MouseTouchGesture m_gesture;
         private FrameworkElement m_context;
         private Point m_contextPosition;
         private ScrollViewer m_vertical, m_horizontal;
-        private MouseTouchContact m_contact;
+        private readonly MouseTouchContact m_contact = new MouseTouchContact();
 
         private MouseTouch(FrameworkElement root)
         {
@@ -47,12 +47,18 @@ namespace BiliLite.Controls
             root.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(Released), true);
             root.AddHandler(UIElement.PointerCanceledEvent, new PointerEventHandler(Canceled), true);
             root.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(CaptureLost), true);
-            root.Unloaded += Unloaded;
-            m_timer.Tick += TrackPointer;
+            root.Unloaded += (_, _) => { Reset(); m_contact.Close(); };
         }
 
         private void Pressed(object sender, PointerRoutedEventArgs e)
         {
+            if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch && e.Pointer.IsInContact &&
+                m_contact.IsFirstContact(e.GetCurrentPoint(null).Position))
+            {
+                // An item may still be handling the original mouse press. Give its
+                // ScrollViewer the new touch contact, including on nested replies.
+                UIElement.TryStartDirectManipulation(e.Pointer);
+            }
             if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
             Reset();
             var point = e.GetCurrentPoint(m_root);
@@ -76,7 +82,7 @@ namespace BiliLite.Controls
                 m_context.Unloaded += Unloaded;
             }
             m_duration.Restart();
-            m_timer.Start();
+            CompositionTarget.Rendering += QueuePointerSample;
         }
 
         private bool FindTargets(UIElement source)
@@ -98,7 +104,9 @@ namespace BiliLite.Controls
                 if (m_context == null && node is FrameworkElement element &&
                     (s_actions.TryGetValue(element, out _) ||
                      element.ReadLocalValue(UIElement.ContextFlyoutProperty) is FlyoutBase)) m_context = element;
-                if (node is Button && m_context == null) return false;
+                // A regular button (e.g. an image inside a comment) can still be panned.
+                // Toolbars and buttons that act on press own their mouse interaction.
+                if (node is AppBarButton || node is ButtonBase { ClickMode: ClickMode.Press }) return false;
                 if (node is ScrollViewer scroll)
                 {
                     if (scroll.ZoomMode == ZoomMode.Enabled) return false;
@@ -122,8 +130,18 @@ namespace BiliLite.Controls
             return m_vertical != null || m_horizontal != null || m_context != null;
         }
 
-        private void TrackPointer(object sender, object args)
+        private void QueuePointerSample(object sender, object args)
         {
+            // Releasing a button's capture raises routed events. Windows 10 XAML
+            // can fail fast if those events reenter the protected render pass.
+            if (m_sampleQueued || m_pointer == null) return;
+            m_sampleQueued = true;
+            _ = m_root.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, TrackPointer);
+        }
+
+        private void TrackPointer()
+        {
+            m_sampleQueued = false;
             if (m_pointer == null) return;
             var window = Window.Current.CoreWindow;
             if ((window.GetKeyState(VirtualKey.LeftButton) & CoreVirtualKeyStates.Down) == 0 ||
@@ -133,14 +151,14 @@ namespace BiliLite.Controls
                 Reset();
                 return;
             }
-            // Windows can coalesce or consume PointerMoved over list items. Sample only
-            // while the left button is held and share the same coordinates with Moved.
+            // A single sample per frame avoids replaying stale mouse positions when
+            // pointer events arrive faster than the compositor can draw.
             UpdateDrag(window.PointerPosition);
             var context = m_context;
             if (context == null || !m_gesture.TryHold(m_duration.ElapsedMilliseconds) || !TakeCapture()) return;
             // Commit the hold before opening the flyout. Showing it can transfer capture
             // synchronously, and button-up must not open the menu or click the card again.
-            m_timer.Stop();
+            CompositionTarget.Rendering -= QueuePointerSample;
             if (s_actions.TryGetValue(context, out var action)) action();
             else if (context.IsLoaded && context.ContextFlyout is FlyoutBase flyout)
                 flyout.ShowAt(context, new FlyoutShowOptions { Position = m_contextPosition });
@@ -160,10 +178,6 @@ namespace BiliLite.Controls
         private void Moved(object sender, PointerRoutedEventArgs e)
         {
             if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || m_pointer?.PointerId != e.Pointer.PointerId) return;
-            var point = e.GetCurrentPoint(m_root);
-            if (!point.Properties.IsLeftButtonPressed || point.Properties.IsRightButtonPressed ||
-                point.Properties.IsMiddleButtonPressed) { Reset(); return; }
-            UpdateDrag(Window.Current.CoreWindow.PointerPosition);
             if (m_captured) e.Handled = true;
         }
 
@@ -180,8 +194,7 @@ namespace BiliLite.Controls
                 m_context.Unloaded -= Unloaded;
                 m_context = null;
             }
-            m_contact ??= new MouseTouchContact();
-            if (!m_contact.Move(m_screenStart, current)) Reset();
+            if (!m_contact.Move(current)) Reset();
         }
 
         private void Released(object sender, PointerRoutedEventArgs e)
@@ -194,7 +207,7 @@ namespace BiliLite.Controls
                 return;
             }
             e.Handled = true;
-            var releasedInside = m_contact?.Move(m_screenStart, Window.Current.CoreWindow.PointerPosition) ?? true;
+            var releasedInside = !m_contact.Active || m_contact.Move(Window.Current.CoreWindow.PointerPosition);
             Reset(canceled: !releasedInside);
         }
 
@@ -224,13 +237,12 @@ namespace BiliLite.Controls
             if (m_vertical != null) m_vertical.Unloaded -= Unloaded;
             if (m_horizontal != null) m_horizontal.Unloaded -= Unloaded;
             if (m_context != null) m_context.Unloaded -= Unloaded;
-            m_contact?.End(canceled);
-            m_contact = null;
+            m_contact.End(canceled);
             m_vertical = m_horizontal = null;
             m_context = null;
             m_captureOwner = null;
             m_gesture = null;
-            m_timer.Stop();
+            CompositionTarget.Rendering -= QueuePointerSample;
             m_duration.Stop();
             if (m_captured) m_root.ReleasePointerCapture(pointer);
             m_captured = false;

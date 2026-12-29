@@ -18,6 +18,11 @@ namespace BiliLite.Models.Common
 
         public MouseTouchMode Mode { get; private set; }
 
+        // CoreWindow reports DIPs relative to the primary monitor. Touch injection
+        // uses the whole virtual desktop, whose origin is already in physical pixels.
+        public static int VirtualPixel(double screenDip, double scale, int desktopOrigin) =>
+            checked((int)Math.Round(screenDip * scale) - desktopOrigin);
+
         public bool TryHold(long elapsedMilliseconds)
         {
             if (Mode != MouseTouchMode.Pending || elapsedMilliseconds < 600) return false;

@@ -14,6 +14,13 @@ void Check(bool condition, string message)
     checks++;
 }
 
+Check(MouseTouchGesture.VirtualPixel(1799, 2, -1350) == 4948, "Comment drag accounts for the left monitor at 200% scale");
+Check(MouseTouchGesture.VirtualPixel(149.5, 2, -1350) == 1649, "Leftmost home card stays on the primary screen");
+Check(MouseTouchGesture.VirtualPixel(-500, 2, -1350) == 350, "Mouse on the left display maps inside the virtual screen");
+Check(MouseTouchGesture.VirtualPixel(-720, 1.5, -1080) == 0, "Display above the main monitor starts at virtual Y zero");
+Check(MouseTouchGesture.VirtualPixel(320, 1.25, 0) == 400, "A single display requires only DPI conversion");
+Check(MouseTouchGesture.VirtualPixel(400, 1, 0) == 400, "Unscaled single-monitor coordinates are unchanged");
+
 var pull = new MouseTouchGesture(false, true);
 pull.Move(2, 5);
 Check(pull.Mode == MouseTouchMode.Pending, "Minor mouse jitter preserves clicks");
