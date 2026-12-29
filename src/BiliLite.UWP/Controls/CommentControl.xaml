@@ -941,7 +941,7 @@
                 </AppBarButton.Icon>
             </AppBarButton>
         </Grid>
-        <muxc:RefreshContainer x:Name="CommentsRefresh" Grid.Row="1" RefreshRequested="CommentsPullRequested">
+        <muxc:RefreshContainer Grid.Row="1" RefreshRequested="CommentsPullRequested">
         <ListView
             x:Name="ListViewComments"
             Padding="{x:Bind m_viewModel.ListViewCommentsPadding}"
@@ -1004,11 +1004,6 @@
             <muxc:RefreshContainer Grid.Row="1" RefreshRequested="ThreadPullRequested">
             <ListView x:Name="ThreadReplies" SelectionMode="None"
                 ItemTemplate="{StaticResource ThreadReplyTemplate}" ItemContainerStyle="{StaticResource commentStyle}">
-                <ListView.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <ItemsStackPanel CacheLength="0.5" />
-                    </ItemsPanelTemplate>
-                </ListView.ItemsPanel>
                 <ListView.Header>
                     <StackPanel HorizontalAlignment="Stretch">
                         <ContentControl HorizontalContentAlignment="Stretch" Content="{x:Bind m_viewModel.DetailRoot, Mode=OneWay}" ContentTemplate="{StaticResource commentTemplate}"/>

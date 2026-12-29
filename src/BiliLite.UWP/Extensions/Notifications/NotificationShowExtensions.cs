@@ -112,7 +112,6 @@ namespace BiliLite.Extensions.Notifications
             var theme = App.ServiceProvider.GetRequiredService<ThemeService>();
             void OnLoading(FrameworkElement sender, object args) => theme.PrepareTypographyBranch(sender);
 
-            BiliLite.Controls.MouseTouch.Attach(dialog);
             dialog.Loading += OnLoading;
             try
             {

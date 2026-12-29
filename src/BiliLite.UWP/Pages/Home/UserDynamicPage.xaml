@@ -166,7 +166,7 @@
                         <PivotItem.Header>
                             <TextBlock FontSize="15">全部</TextBlock>
                         </PivotItem.Header>
-                        <muxc:RefreshContainer controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}" RefreshRequested="PullRefreshRequested">
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                         <controls:MyListView
                             x:Name="ListDyn0"
                             HorizontalContentAlignment="Center"
@@ -193,7 +193,7 @@
                         <PivotItem.Header>
                             <TextBlock FontSize="15">投稿视频</TextBlock>
                         </PivotItem.Header>
-                        <muxc:RefreshContainer controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}" RefreshRequested="PullRefreshRequested">
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                         <controls:MyListView
                             x:Name="ListDyn1"
                             HorizontalContentAlignment="Center"
@@ -220,7 +220,7 @@
                         <PivotItem.Header>
                             <TextBlock FontSize="15">追番追剧</TextBlock>
                         </PivotItem.Header>
-                        <muxc:RefreshContainer controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}" RefreshRequested="PullRefreshRequested">
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                         <controls:MyListView
                             x:Name="ListDyn2"
                             HorizontalContentAlignment="Center"
@@ -247,7 +247,7 @@
                         <PivotItem.Header>
                             <TextBlock FontSize="15">专栏</TextBlock>
                         </PivotItem.Header>
-                        <muxc:RefreshContainer controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}" RefreshRequested="PullRefreshRequested">
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                         <controls:MyListView
                             x:Name="ListDyn3"
                             HorizontalContentAlignment="Center"
@@ -273,7 +273,7 @@
                         <PivotItem.Header>
                             <TextBlock FontSize="15">UP</TextBlock>
                         </PivotItem.Header>
-                        <muxc:RefreshContainer controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}" RefreshRequested="PullRefreshRequested">
+                        <muxc:RefreshContainer RefreshRequested="PullRefreshRequested">
                         <controls:MyListView
                             x:Name="ListDyn4"
                             HorizontalContentAlignment="Center"

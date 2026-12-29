@@ -35,7 +35,7 @@
                 </PivotItem.Header>
             </PivotItem>
         </DataTemplate>
-        <MenuFlyout x:Key="TitleRightTappedMenu">
+        <MenuFlyout x:Name="TitleRightTappedMenu">
             <MenuFlyoutItem
                 x:Name="CopyTitleBtn"
                 Click="CopyTitleBtn_Click"
@@ -531,7 +531,7 @@
                                     x:Name="TitleText"
                                     AutomationProperties.AutomationId="VideoDetail.TitleText"
                                     FontSize="18"
-                                    ContextFlyout="{StaticResource TitleRightTappedMenu}"
+                                    RightTapped="TitleText_RightTapped"
                                     Text="{x:Bind Path=m_viewModel.VideoInfo.Title, Mode=OneWay}"
                                     TextWrapping="Wrap" />
                                 <TextBlock
@@ -652,13 +652,14 @@
                                     Foreground="Gray"
                                     IsTextSelectionEnabled="True">
                                     发布于<Run Text="{x:Bind Path=m_viewModel.VideoInfo.PubDate, Mode=OneWay, Converter={StaticResource DatetimeConvert}}" /></TextBlock>
-                                <StackPanel x:Name="stDesc" Margin="0,8,0,0"
-                                            Holding="txtDesc_Holding" RightTapped="txtDesc_RightTapped">
+                                <StackPanel x:Name="stDesc" Margin="0,8,0,0">
                                     <TextBlock
                                         x:Name="txtDesc"
                                         AutomationProperties.AutomationId="VideoDetail.DescriptionText"
                                         Foreground="Gray"
+                                        Holding="txtDesc_Holding"
                                         IsTextSelectionEnabled="False"
+                                        RightTapped="txtDesc_RightTapped"
                                         Tapped="txtDesc_Tapped"
                                         Text="{x:Bind Path=m_viewModel.VideoInfo.Desc, Mode=OneWay}"
                                         TextTrimming="CharacterEllipsis"

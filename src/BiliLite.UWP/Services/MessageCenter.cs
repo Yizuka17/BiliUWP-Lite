@@ -725,7 +725,6 @@ namespace BiliLite.Services
             await newView.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
                 var frame = new Frame();
-                BiliLite.Controls.MouseTouch.Attach(frame);
                 frame.Navigate(page, par);
                 Window.Current.Content = frame;
                 Window.Current.Activate();

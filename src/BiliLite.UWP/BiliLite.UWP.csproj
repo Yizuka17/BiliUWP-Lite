@@ -511,9 +511,6 @@
     <Compile Include="Controls\CommentControl.Thread.cs" />
     <Compile Include="Controls\AutoLoadMoreButton.cs" />
     <Compile Include="Controls\PullToRefresh.cs" />
-    <Compile Include="Controls\MouseTouch.cs" />
-    <Compile Include="Controls\MouseTouchContact.cs" />
-    <Compile Include="Models\Common\MouseTouchGesture.cs" />
     <Compile Include="Models\Common\Video\TriplePress.cs" />
     <Compile Include="Pages\VideoDetailPage.Triple.cs" />
     <Compile Include="Services\FontCatalog.cs" />

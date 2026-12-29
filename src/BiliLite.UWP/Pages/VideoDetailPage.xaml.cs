@@ -27,6 +27,7 @@ using Windows.System;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Navigation;
 
@@ -69,7 +70,6 @@ namespace BiliLite.Pages
         {
             this.InitializeComponent();
             InitializeTripleGesture();
-            MouseTouch.RegisterHold(stDesc, CopyDescription);
             PivotIndicatorAnimation.SetNavigationHost(pivot, detailNavigation);
             PivotIndicatorAnimation.SetEnabled(pivot, true);
             Title = "视频详情";
@@ -506,19 +506,26 @@ namespace BiliLite.Pages
 
         private void txtDesc_RightTapped(object sender, RightTappedRoutedEventArgs e)
         {
-            if (e.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse) CopyDescription();
+            if ((sender as TextBlock).Text.SetClipboard())
+            {
+                NotificationShowExtensions.ShowMessageToast("已将内容复制到剪切板");
+            }
+            else
+            {
+                NotificationShowExtensions.ShowMessageToast("复制失败");
+            }
         }
 
         private void txtDesc_Holding(object sender, HoldingRoutedEventArgs e)
         {
-            if (e.HoldingState == Windows.UI.Input.HoldingState.Started) CopyDescription();
-        }
-
-        private void CopyDescription()
-        {
-            var description = m_viewModel.VideoInfo?.Desc;
-            if (string.IsNullOrEmpty(description)) return;
-            NotificationShowExtensions.ShowMessageToast(description.SetClipboard() ? "已将内容复制到剪切板" : "复制失败");
+            if ((sender as TextBlock).Text.SetClipboard())
+            {
+                NotificationShowExtensions.ShowMessageToast("已将内容复制到剪切板");
+            }
+            else
+            {
+                NotificationShowExtensions.ShowMessageToast("复制失败");
+            }
         }
 
         private void listRelates_ItemClick(object sender, ItemClickEventArgs e)
@@ -912,6 +919,14 @@ namespace BiliLite.Pages
         private void btnOpenQR_Click(object sender, RoutedEventArgs e)
         {
             qrFlyout.ShowAt(btnMore);
+        }
+
+        private void TitleText_RightTapped(object sender, RightTappedRoutedEventArgs e)
+        {
+            var option = new FlyoutShowOptions();
+            var element = sender as UIElement;
+            option.Position = e.GetPosition(element);
+            TitleRightTappedMenu.ShowAt(element, option);
         }
 
         private void CopyTitleBtn_Click(object sender, RoutedEventArgs e)

@@ -14,29 +14,6 @@ void Check(bool condition, string message)
     checks++;
 }
 
-Check(MouseTouchGesture.VirtualPixel(1799, 2, -1350) == 4948, "Comment drag accounts for the left monitor at 200% scale");
-Check(MouseTouchGesture.VirtualPixel(149.5, 2, -1350) == 1649, "Leftmost home card stays on the primary screen");
-Check(MouseTouchGesture.VirtualPixel(-500, 2, -1350) == 350, "Mouse on the left display maps inside the virtual screen");
-Check(MouseTouchGesture.VirtualPixel(-720, 1.5, -1080) == 0, "Display above the main monitor starts at virtual Y zero");
-Check(MouseTouchGesture.VirtualPixel(320, 1.25, 0) == 400, "A single display requires only DPI conversion");
-Check(MouseTouchGesture.VirtualPixel(400, 1, 0) == 400, "Unscaled single-monitor coordinates are unchanged");
-
-var finger = new MouseTouchGesture();
-Check(finger.Sample(20, 30) == MouseTouchStep.Down, "Press starts touch immediately without a drag threshold");
-Check(finger.Sample(20, 30) == MouseTouchStep.None && finger.Active, "Holding stays down without sending duplicate frames");
-Check(finger.End(false) == MouseTouchStep.Up, "A stationary release is a tap, not a canceled drag");
-Check(finger.End(false) == MouseTouchStep.None, "Release and capture loss cannot lift the same contact twice");
-Check(finger.Sample(20, 30) == MouseTouchStep.Down, "A new press at the same pixel is a new contact");
-Check(finger.Sample(19, 30) == MouseTouchStep.Update, "Single pixel horizontal movement reaches touch");
-Check(finger.Sample(240, 30) == MouseTouchStep.Update, "Reversing a horizontal swipe keeps the same contact");
-Check(finger.Sample(240, 50) == MouseTouchStep.Update, "Vertical movement works after a horizontal swipe");
-Check(finger.Sample(200, 90) == MouseTouchStep.Update, "Diagonal motion needs no scroll axis detection");
-Check(finger.Sample(200, 30) == MouseTouchStep.Update, "Retracting a pull does not end the contact");
-Check(finger.End(true) == MouseTouchStep.Cancel && !finger.Active, "Leaving the window cancels without a tap");
-Check(finger.End(false) == MouseTouchStep.None, "Releasing a canceled hold has no further effect");
-Check(finger.Sample(42, 23) == MouseTouchStep.Down, "A new press works after interruption");
-Check(finger.End(false) == MouseTouchStep.Up && finger.X == 42 && finger.Y == 23, "Lift uses the last injected pixel");
-
 var tap = new TriplePress();
 Check(tap.Release(254, true) && !tap.Release(254, true), "Short click invokes like once");
 Check(!new TriplePress().Release(200, false), "Lost pointer capture never likes");
