@@ -49,7 +49,7 @@ namespace BiliLite.Controls
             m_firstMediaPlayed = false;
             m_playbackStartPosition = null;
             PlaybackCover.Source = null;
-            PlaybackCover.Visibility = Visibility.Collapsed;
+            PlaybackCoverLayer.Visibility = Visibility.Collapsed;
             var url = CurrentPlayItem.cover;
             if (string.IsNullOrWhiteSpace(url)) url = CurrentPlayItem.CoverUrl;
             if (url?.StartsWith("//", StringComparison.Ordinal) == true) url = "https:" + url;
@@ -58,7 +58,7 @@ namespace BiliLite.Controls
                 uri.Scheme != "ms-appdata" && uri.Scheme != "ms-appx") return;
 
             PlaybackCover.Source = new BitmapImage(uri);
-            PlaybackCover.Visibility = Visibility.Visible;
+            PlaybackCoverLayer.Visibility = Visibility.Visible;
         }
 
         private void ConfirmPlayback(double position)
@@ -69,7 +69,7 @@ namespace BiliLite.Controls
             if (!PlaybackTiming.HasAdvanced(ref m_playbackStartPosition, position, IsPlaying && !Buffering, seeking)) return;
 
             m_firstMediaPlayed = true;
-            PlaybackCover.Visibility = Visibility.Collapsed;
+            PlaybackCoverLayer.Visibility = Visibility.Collapsed;
             PlaybackCover.Source = null;
         }
 
