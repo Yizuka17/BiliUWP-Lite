@@ -6,7 +6,6 @@ using BiliLite.Models.Common;
 using Windows.Devices.Input;
 using Windows.Foundation;
 using Windows.System;
-using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.Input;
 using Windows.UI.Xaml;
@@ -15,11 +14,11 @@ using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using RefreshContainer = Microsoft.UI.Xaml.Controls.RefreshContainer;
-using RefreshVisualizerState = Microsoft.UI.Xaml.Controls.RefreshVisualizerState;
 
 namespace BiliLite.Controls
 {
-    // One recognizer per window/dialog. Never inject input into the system or duplicate real touch.
+    // Only promote a mouse press after a drag is recognized. Ordinary clicks and real
+    // touch (including the injected contact) must never start a second gesture.
     internal sealed class MouseTouch
     {
         private static readonly ConditionalWeakTable<FrameworkElement, MouseTouch> s_hosts = new();
@@ -34,12 +33,11 @@ namespace BiliLite.Controls
         private Pointer m_pointer;
         private UIElement m_captureOwner;
         private bool m_captured;
-        private Point m_start;
         private MouseTouchGesture m_gesture;
         private FrameworkElement m_context;
+        private Point m_contextPosition;
         private ScrollViewer m_vertical, m_horizontal;
-        private RefreshContainer m_refresh;
-        private Popup m_hint;
+        private MouseTouchContact m_contact;
 
         private MouseTouch(FrameworkElement root)
         {
@@ -62,18 +60,21 @@ namespace BiliLite.Controls
                 point.Properties.IsRightButtonPressed || point.Properties.IsMiddleButtonPressed) return;
 
             m_pointer = e.Pointer;
-            m_start = point.Position;
             m_lastPosition = m_screenStart = Window.Current.CoreWindow.PointerPosition;
             if (!FindTargets(e.OriginalSource as UIElement))
             {
                 Reset();
                 return;
             }
-            m_gesture = new MouseTouchGesture(m_horizontal?.HorizontalOffset, m_vertical?.VerticalOffset);
+            m_gesture = new MouseTouchGesture(m_horizontal != null, m_vertical != null);
             Window.Current.Activated += WindowActivated;
             if (m_vertical != null) m_vertical.Unloaded += Unloaded;
             if (m_horizontal != null) m_horizontal.Unloaded += Unloaded;
-            if (m_context != null) m_context.Unloaded += Unloaded;
+            if (m_context != null)
+            {
+                m_contextPosition = e.GetCurrentPoint(m_context).Position;
+                m_context.Unloaded += Unloaded;
+            }
             m_duration.Restart();
             m_timer.Start();
         }
@@ -109,10 +110,10 @@ namespace BiliLite.Controls
                     if (scroll.HorizontalScrollMode != ScrollMode.Disabled && scroll.ScrollableWidth > 0)
                         m_horizontal ??= scroll;
                 }
-                if (node is RefreshContainer refresh)
+                if (node is RefreshContainer)
                 {
+                    // Even a list shorter than its viewport can be pulled to refresh.
                     m_vertical ??= viewport;
-                    if (m_vertical == viewport) m_refresh = refresh;
                     break;
                 }
                 if (node is Page) break;
@@ -135,12 +136,14 @@ namespace BiliLite.Controls
             // Windows can coalesce or consume PointerMoved over list items. Sample only
             // while the left button is held and share the same coordinates with Moved.
             UpdateDrag(window.PointerPosition);
-            if (m_gesture?.Mode != MouseTouchMode.Pending || m_context == null || m_duration.ElapsedMilliseconds < 600) return;
-            if (!TakeCapture()) return;
-            m_gesture.Hold();
-            // Dedicated hold actions start immediately. A context menu waits for release
-            // so that holding a card and then pulling still scrolls or refreshes.
-            if (s_actions.TryGetValue(m_context, out var action)) action();
+            var context = m_context;
+            if (context == null || !m_gesture.TryHold(m_duration.ElapsedMilliseconds) || !TakeCapture()) return;
+            // Commit the hold before opening the flyout. Showing it can transfer capture
+            // synchronously, and button-up must not open the menu or click the card again.
+            m_timer.Stop();
+            if (s_actions.TryGetValue(context, out var action)) action();
+            else if (context.IsLoaded && context.ContextFlyout is FlyoutBase flyout)
+                flyout.ShowAt(context, new FlyoutShowOptions { Position = m_contextPosition });
         }
 
         private bool TakeCapture()
@@ -156,7 +159,7 @@ namespace BiliLite.Controls
 
         private void Moved(object sender, PointerRoutedEventArgs e)
         {
-            if (m_pointer?.PointerId != e.Pointer.PointerId) return;
+            if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || m_pointer?.PointerId != e.Pointer.PointerId) return;
             var point = e.GetCurrentPoint(m_root);
             if (!point.Properties.IsLeftButtonPressed || point.Properties.IsRightButtonPressed ||
                 point.Properties.IsMiddleButtonPressed) { Reset(); return; }
@@ -177,56 +180,13 @@ namespace BiliLite.Controls
                 m_context.Unloaded -= Unloaded;
                 m_context = null;
             }
-            if (m_gesture.Mode == MouseTouchMode.Horizontal)
-            {
-                m_horizontal.ChangeView(Math.Min(m_horizontal.ScrollableWidth, m_gesture.Offset), null, null, true);
-                return;
-            }
-
-            var offset = Math.Min(m_vertical.ScrollableHeight, m_gesture.Offset);
-            if (Math.Abs(offset - m_vertical.VerticalOffset) > 0.5)
-                m_vertical.ChangeView(null, offset, null, true);
-            if (m_gesture != null) UpdateHint();
-        }
-
-        private bool CanRefresh => m_refresh != null && m_refresh.IsLoaded && !PullToRefresh.GetIsBusy(m_refresh)
-            && m_refresh.Visualizer?.State != RefreshVisualizerState.Refreshing;
-
-        private void UpdateHint()
-        {
-            if (m_gesture.Pull <= 0 || !CanRefresh)
-            {
-                if (m_hint != null) m_hint.IsOpen = false;
-                return;
-            }
-            if (m_hint == null)
-            {
-                var dark = m_refresh.ActualTheme == ElementTheme.Dark;
-                m_hint = new Popup
-                {
-                    IsHitTestVisible = false,
-                    Child = new Border
-                    {
-                        Background = new SolidColorBrush(dark ? Colors.DimGray : Colors.WhiteSmoke),
-                        Width = 104, Padding = new Thickness(0, 7, 0, 7), CornerRadius = new CornerRadius(18),
-                        Child = new TextBlock
-                        {
-                            Foreground = new SolidColorBrush(dark ? Colors.White : Colors.Black),
-                            TextAlignment = TextAlignment.Center
-                        }
-                    }
-                };
-            }
-            var origin = m_refresh.TransformToVisual(null).TransformPoint(new Point());
-            ((TextBlock)((Border)m_hint.Child).Child).Text = m_gesture.Ready ? "松开刷新" : "下拉刷新";
-            m_hint.HorizontalOffset = origin.X + (m_refresh.ActualWidth - 104) / 2;
-            m_hint.VerticalOffset = origin.Y + Math.Min(1, m_gesture.Pull / MouseTouchGesture.RefreshThreshold) * 40;
-            m_hint.IsOpen = true;
+            m_contact ??= new MouseTouchContact();
+            if (!m_contact.Move(m_screenStart, current)) Reset();
         }
 
         private void Released(object sender, PointerRoutedEventArgs e)
         {
-            if (m_pointer?.PointerId != e.Pointer.PointerId) return;
+            if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || m_pointer?.PointerId != e.Pointer.PointerId) return;
             var point = e.GetCurrentPoint(m_root);
             if (!m_captured || point.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonReleased)
             {
@@ -234,13 +194,8 @@ namespace BiliLite.Controls
                 return;
             }
             e.Handled = true;
-            m_gesture.Move(point.Position.X - m_start.X, point.Position.Y - m_start.Y);
-            var refresh = m_gesture.Ready && CanRefresh && m_vertical.VerticalOffset <= 0.5 ? m_refresh : null;
-            var context = m_gesture.Mode == MouseTouchMode.Holding ? m_context : null;
-            Reset();
-            if (refresh != null) refresh.RequestRefresh();
-            else if (context?.ContextFlyout != null && context.IsLoaded)
-                context.ContextFlyout.ShowAt(context, new FlyoutShowOptions { Position = e.GetCurrentPoint(context).Position });
+            var releasedInside = m_contact?.Move(m_screenStart, Window.Current.CoreWindow.PointerPosition) ?? true;
+            Reset(canceled: !releasedInside);
         }
 
         private void CaptureLost(object sender, PointerRoutedEventArgs e)
@@ -250,7 +205,7 @@ namespace BiliLite.Controls
 
         private void Canceled(object sender, PointerRoutedEventArgs e)
         {
-            if (e.Pointer.PointerId == m_pointer?.PointerId) Reset();
+            if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse && e.Pointer.PointerId == m_pointer?.PointerId) Reset();
         }
 
         private void WindowActivated(object sender, WindowActivatedEventArgs e)
@@ -260,7 +215,7 @@ namespace BiliLite.Controls
 
         private void Unloaded(object sender, RoutedEventArgs e) => Reset();
 
-        private void Reset()
+        private void Reset(bool canceled = true)
         {
             if (m_pointer == null) return;
             var pointer = m_pointer;
@@ -269,12 +224,11 @@ namespace BiliLite.Controls
             if (m_vertical != null) m_vertical.Unloaded -= Unloaded;
             if (m_horizontal != null) m_horizontal.Unloaded -= Unloaded;
             if (m_context != null) m_context.Unloaded -= Unloaded;
-            if (m_hint != null) m_hint.IsOpen = false;
-            m_hint = null;
+            m_contact?.End(canceled);
+            m_contact = null;
             m_vertical = m_horizontal = null;
             m_context = null;
             m_captureOwner = null;
-            m_refresh = null;
             m_gesture = null;
             m_timer.Stop();
             m_duration.Stop();

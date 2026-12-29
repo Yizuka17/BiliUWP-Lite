@@ -8,12 +8,12 @@
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-  IgnorableNamespaces="uap mp uap3">
+  IgnorableNamespaces="uap mp uap3 rescap">
 
   <Identity
     Name="5422.502643927C6AD"
     Publisher="CN=muyan"
-    Version="4.8.23.3" />
+    Version="4.8.23.4" />
 
   <mp:PhoneIdentity PhoneProductId="8bceed6a-7e89-4141-a693-923401d5b2ac" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -63,5 +63,6 @@
     <uap:Capability Name="videosLibrary"/>
     <uap:Capability Name="picturesLibrary"/>
     <uap3:Capability Name="backgroundMediaPlayback"/>
+    <rescap:Capability Name="inputInjectionBrokered" />
   </Capabilities>
 </Package>

@@ -6,43 +6,33 @@ namespace BiliLite.Models.Common
 
     internal sealed class MouseTouchGesture
     {
-        private const double DragThreshold = 8;
-        internal const double RefreshThreshold = 80;
-        private readonly double? m_initialX;
-        private readonly double? m_initialY;
+        private const double DragThreshold = 12;
+        private readonly bool m_horizontal;
+        private readonly bool m_vertical;
 
-        public MouseTouchGesture(double? horizontalOffset, double? verticalOffset)
+        public MouseTouchGesture(bool horizontal, bool vertical)
         {
-            m_initialX = horizontalOffset;
-            m_initialY = verticalOffset;
+            m_horizontal = horizontal;
+            m_vertical = vertical;
         }
 
         public MouseTouchMode Mode { get; private set; }
-        public double Offset { get; private set; }
-        public double Pull { get; private set; }
-        public bool Ready => Pull >= RefreshThreshold;
 
-        public void Hold()
+        public bool TryHold(long elapsedMilliseconds)
         {
-            if (Mode == MouseTouchMode.Pending) Mode = MouseTouchMode.Holding;
+            if (Mode != MouseTouchMode.Pending || elapsedMilliseconds < 600) return false;
+            Mode = MouseTouchMode.Holding;
+            return true;
         }
 
         public void Move(double dx, double dy)
         {
-            if (Mode == MouseTouchMode.Pending || Mode == MouseTouchMode.Holding)
-            {
-                if (Math.Max(Math.Abs(dx), Math.Abs(dy)) < DragThreshold) return;
-                if (Math.Abs(dx) >= Math.Abs(dy))
-                    Mode = m_initialX.HasValue ? MouseTouchMode.Horizontal : MouseTouchMode.Canceled;
-                else
-                    Mode = m_initialY.HasValue ? MouseTouchMode.Vertical : MouseTouchMode.Canceled;
-            }
-
-            if (Mode == MouseTouchMode.Horizontal) Offset = Math.Max(0, m_initialX.Value - dx);
-            if (Mode != MouseTouchMode.Vertical) return;
-            Offset = Math.Max(0, m_initialY.Value - dy);
-            // Returning to the top from the middle of a list shouldn't refresh it.
-            Pull = m_initialY.Value <= 0.5 ? Math.Max(0, dy) : 0;
+            if (Mode != MouseTouchMode.Pending) return;
+            if (Math.Max(Math.Abs(dx), Math.Abs(dy)) < DragThreshold) return;
+            if (Math.Abs(dx) >= Math.Abs(dy))
+                Mode = m_horizontal ? MouseTouchMode.Horizontal : MouseTouchMode.Canceled;
+            else
+                Mode = m_vertical ? MouseTouchMode.Vertical : MouseTouchMode.Canceled;
         }
     }
 }
