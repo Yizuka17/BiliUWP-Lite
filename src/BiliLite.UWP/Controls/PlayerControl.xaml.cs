@@ -476,6 +476,7 @@ namespace BiliLite.Controls
         private void PlayerControl_Loaded(object sender, RoutedEventArgs e)
         {
             BtnFoucs.Focus(FocusState.Programmatic);
+            UpdatePlaybackCoverVisibility();
             if (s_smtcOwner == null || IsPlaying) ClaimSystemMediaTransportControls();
 
             m_danmakuSurfaceLoaded = true;
@@ -3419,13 +3420,17 @@ namespace BiliLite.Controls
 
             // 统一走 SetPosition 门面：夹取 + 同步 ViewModel + 观察播放器异常。
             // 该门面会写 UI 绑定，因此必须在 UI 线程调用。
-            if (Dispatcher.HasThreadAccess)
+            void ApplySeek()
             {
                 SetPosition(seek);
-                return;
+                // 等当前媒体打开并应用起始位置后才允许显示续播画面，避免切换分 P 时露出上一集。
+                if (m_firstMediaPlayed) return;
+                m_coverResumePosition = seek;
+                UpdatePlaybackCoverVisibility();
             }
 
-            _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () => SetPosition(seek));
+            if (Dispatcher.HasThreadAccess) ApplySeek();
+            else _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, ApplySeek);
         }
 
         private void PlayerController_PauseStateChanged(object sender, BiliLite.Player.States.PauseStates.PauseStateChangedEventArgs e)

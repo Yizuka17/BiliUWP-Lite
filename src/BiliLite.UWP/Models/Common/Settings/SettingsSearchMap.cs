@@ -93,6 +93,7 @@ namespace BiliLite.Models.Common.Settings
             { "亮度", "PlaySettings:SliderBrightness" },
             { "锁定默认亮度", "PlaySettings:SwLockPlayerBrightness:SEBrightness" },
             { "从已有的记录位置继续观看", "PlaySettings:swPlayerSettingAutoToPosition:SEPlayHistory" },
+            { "续播前显示视频封面", "PlaySettings:swShowCoverOnResume:SEPlayHistory" },
             { "上报历史记录", "PlaySettings:SwitchPlayerReportHistory:SEPlayHistory" },
             { "视频结束后不上报历史记录", "PlaySettings:SwitchReportHistoryZeroWhenVideoEnd:SEPlayHistory" },
             { "从头播放完播视频", "PlaySettings:NumReplayVideoFromEndLastTime:SEPlayHistory" },

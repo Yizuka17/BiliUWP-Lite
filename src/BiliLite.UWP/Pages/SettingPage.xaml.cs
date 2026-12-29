@@ -182,6 +182,8 @@ namespace BiliLite.Pages
                     !expandElement.IsExpanded)
                 {
                     expandElement.IsExpanded = true;
+                    // 先滚到展开项，确保首屏外的开关也会进入可视树。
+                    expandElement.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 0 });
                     await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => expandElement.UpdateLayout());
                 }
 
@@ -192,7 +194,8 @@ namespace BiliLite.Pages
                 var scrollViewer = element.FindAscendant<ScrollViewer>();
                 if (scrollViewer == null) return;
 
-                scrollViewer.ChangeView(null, GetVerticalOffsetBetweenElements(element, SearchBox), null);
+                var offset = scrollViewer.VerticalOffset + GetVerticalOffsetBetweenElements(element, SearchBox);
+                scrollViewer.ChangeView(null, offset, null, disableAnimation: true);
 
                 // 高亮目标元素
                 Control card = element switch

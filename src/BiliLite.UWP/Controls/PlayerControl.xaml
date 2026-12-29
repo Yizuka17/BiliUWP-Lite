@@ -540,6 +540,9 @@
                             Visibility="{x:Bind m_viewModel.ShowWebPlayer, Mode=OneWay}" />
                     </Grid>
 
+                    <!-- 封面留白也遮住视频，保留原生播放器绘制的暂停帧供切换。 -->
+                    <Border Background="Black" IsHitTestVisible="False"
+                            Visibility="{Binding Visibility, ElementName=PlaybackCover, Mode=OneWay}" />
                     <Image x:Name="PlaybackCover" Stretch="Uniform" IsHitTestVisible="False"
                            Visibility="Collapsed" AutomationProperties.AutomationId="Player.Cover" />
 

@@ -398,6 +398,9 @@ namespace BiliLite.Controls.Settings
                         swPlayerSettingAutoToPosition.IsOn);
                 });
             });
+            swShowCoverOnResume.IsOn = SettingService.GetValue(SettingConstants.Player.SHOW_COVER_ON_RESUME, true);
+            swShowCoverOnResume.Toggled += (_, _) =>
+                SettingService.SetValue(SettingConstants.Player.SHOW_COVER_ON_RESUME, swShowCoverOnResume.IsOn);
             //自动铺满屏幕
             swPlayerSettingAutoFullWindows.IsOn =
                 SettingService.GetValue<bool>(SettingConstants.Player.AUTO_FULL_WINDOW, false);

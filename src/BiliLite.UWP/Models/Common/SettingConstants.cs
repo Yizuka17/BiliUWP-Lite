@@ -1319,6 +1319,9 @@ namespace BiliLite.Models.Common
             [SettingKey(typeof(bool))]
             public const string AUTO_TO_POSITION = "PlayerAutoToPosition";
 
+            [SettingKey(typeof(bool))]
+            public const string SHOW_COVER_ON_RESUME = "PlayerShowCoverOnResume";
+
             ///<summary>
             ///从头播放完播视频秒数
             /// </summary>

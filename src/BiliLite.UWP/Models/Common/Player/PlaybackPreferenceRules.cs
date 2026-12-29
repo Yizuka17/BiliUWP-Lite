@@ -60,6 +60,9 @@ namespace BiliLite.Models.Common.Player
 
     public static class PlaybackResumePosition
     {
+        public static bool ShouldShowCover(double resumePosition, bool showCoverOnResume) =>
+            showCoverOnResume || resumePosition <= 0 || double.IsNaN(resumePosition) || double.IsInfinity(resumePosition);
+
         public static double Resolve(double saved, double duration, double replayLastSeconds)
         {
             if (double.IsNaN(saved) || double.IsInfinity(saved) || saved <= 0) return 0;

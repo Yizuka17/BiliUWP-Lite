@@ -145,6 +145,11 @@ Check(PlaybackResumePosition.Resolve(700, 600, 5) == 0, "Progress beyond duratio
 Check(PlaybackResumePosition.Resolve(12, 20, 30) == 12, "Short videos retain resume despite replay window");
 Check(PlaybackResumePosition.Resolve(180, 0, 5) == 180, "Unknown duration preserves resume");
 Check(PlaybackResumePosition.Resolve(178.12345, 600, 5) == 178.12345, "Resume retains fractional seconds without a fixed offset");
+Check(PlaybackResumePosition.ShouldShowCover(53, true), "Cover mode hides the resume frame");
+Check(!PlaybackResumePosition.ShouldShowCover(53, false), "Frame mode reveals the resume position");
+Check(PlaybackResumePosition.ShouldShowCover(0, false), "Unwatched videos still show their cover");
+Check(PlaybackResumePosition.ShouldShowCover(PlaybackResumePosition.Resolve(598, 600, 5), false), "Replaying a completed video keeps the cover");
+Check(PlaybackResumePosition.ShouldShowCover(double.NaN, false) && PlaybackResumePosition.ShouldShowCover(double.PositiveInfinity, false), "Invalid positions cannot reveal a frame");
 var recommendations = new List<string> { "old1", "old2" };
 void MergeRecommendations(string[] items, bool prepend = true) => RecommendationRefresh.Merge(recommendations, items, x => x, x => x == "marker", () => "marker", prepend);
 MergeRecommendations(new[] { "new1", "old2", "new2", "new1" });

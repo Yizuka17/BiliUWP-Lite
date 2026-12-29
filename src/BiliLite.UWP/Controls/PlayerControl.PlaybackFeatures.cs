@@ -38,31 +38,34 @@ namespace BiliLite.Controls
             }
             else if (active)
             {
+                UpdatePlaybackCoverVisibility();
                 m_positionTimer?.Start();
             }
         }
 
         private double? m_playbackStartPosition;
+        private double m_coverResumePosition;
 
-        private void SetPlaybackCover(BitmapImage cover)
+        private void UpdatePlaybackCoverVisibility()
         {
-            // 保留播放器的布局和预加载，封面留白处只显示控件原有的黑底。
-            PlayerHost.Opacity = cover == null ? 1 : 0;
-            PlaybackCover.Source = cover;
-            PlaybackCover.Visibility = cover == null ? Visibility.Collapsed : Visibility.Visible;
+            var showCover = PlaybackCover.Source != null && PlaybackResumePosition.ShouldShowCover(
+                m_coverResumePosition, SettingService.GetValue(SettingConstants.Player.SHOW_COVER_ON_RESUME, true));
+            PlaybackCover.Visibility = showCover ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void ShowPlaybackCover()
         {
             m_firstMediaPlayed = false;
             m_playbackStartPosition = null;
+            m_coverResumePosition = 0;
             var url = CurrentPlayItem.cover;
             if (string.IsNullOrWhiteSpace(url)) url = CurrentPlayItem.CoverUrl;
             if (url?.StartsWith("//", StringComparison.Ordinal) == true) url = "https:" + url;
             var hasCover = Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
                 (uri.Scheme == "https" || uri.Scheme == "http" || uri.IsFile ||
                  uri.Scheme == "ms-appdata" || uri.Scheme == "ms-appx");
-            SetPlaybackCover(hasCover ? new BitmapImage(uri) : null);
+            PlaybackCover.Source = hasCover ? new BitmapImage(uri) : null;
+            UpdatePlaybackCoverVisibility();
         }
 
         private void ConfirmPlayback(double position)
@@ -73,7 +76,8 @@ namespace BiliLite.Controls
             if (!PlaybackTiming.HasAdvanced(ref m_playbackStartPosition, position, IsPlaying && !Buffering, seeking)) return;
 
             m_firstMediaPlayed = true;
-            SetPlaybackCover(null);
+            PlaybackCover.Source = null;
+            UpdatePlaybackCoverVisibility();
         }
 
         private DateTime m_lastLocalHistorySave;

@@ -411,6 +411,12 @@
                         x:Name="swPlayerSettingAutoToPosition" />
                 </controls:SettingsCard>
 
+                <controls:SettingsCard Header="续播前显示视频封面"
+                    Description="关闭后显示上次看到的画面。没有观看进度时仍显示封面。"
+                    IsEnabled="{Binding IsOn, ElementName=swPlayerSettingAutoToPosition}">
+                    <ToggleSwitch x:Name="swShowCoverOnResume" AutomationProperties.Name="续播前显示视频封面" />
+                </controls:SettingsCard>
+
                 <controls:SettingsCard Header="上报历史记录">
                     <ToggleSwitch
                         x:Name="SwitchPlayerReportHistory" />
