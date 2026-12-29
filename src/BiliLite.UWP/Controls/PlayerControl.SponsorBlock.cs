@@ -19,7 +19,6 @@ namespace BiliLite.Controls
 {
     public sealed partial class PlayerControl
     {
-        internal const string DefaultSponsorBlockApi = "https://www.bsbsb.top/api";
         private sealed class SponsorSegment
         {
             public string Uuid;
@@ -38,23 +37,6 @@ namespace BiliLite.Controls
         private string m_sponsorVideoKey;
         private double? m_sponsorMarkStart;
         private double? m_sponsorMarkEnd;
-
-        private Uri SponsorApi(string endpoint)
-        {
-            var value = SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK_API, DefaultSponsorBlockApi).TrimEnd('/');
-            if (string.IsNullOrWhiteSpace(value)) value = DefaultSponsorBlockApi;
-            if (!value.EndsWith("/api", StringComparison.OrdinalIgnoreCase)) value += "/api";
-            if (!Uri.TryCreate(value + "/" + endpoint, UriKind.Absolute, out var uri) ||
-                (uri.Scheme != "https" && uri.Scheme != "http")) throw new InvalidOperationException("空降助手服务器地址无效");
-            return uri;
-        }
-
-        private static HttpClient CreateSponsorClient()
-        {
-            var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "BiliLite/4.8");
-            return client;
-        }
 
         private static string GetSponsorUserId()
         {
@@ -85,8 +67,8 @@ namespace BiliLite.Controls
             var key = $"{item.bvid}|{item.cid}";
             try
             {
-                var url = SponsorApi("skipSegments").AbsoluteUri + $"?videoID={Uri.EscapeDataString(item.bvid)}&cid={Uri.EscapeDataString(item.cid)}";
-                using var client = CreateSponsorClient();
+                var url = SponsorBlockApi.Segments(item.bvid, item.cid);
+                using var client = SponsorBlockApi.CreateClient();
                 using var response = await client.GetAsync(url);
                 if (CurrentPlayItem != item || key != m_sponsorVideoKey || m_isDisposing) return;
                 if (response.StatusCode == HttpStatusCode.NotFound) { m_sponsorSegments.Clear(); UpdateSponsorTimeline(); return; }
@@ -182,8 +164,8 @@ namespace BiliLite.Controls
             if (string.IsNullOrWhiteSpace(uuid)) return;
             try
             {
-                using var client = CreateSponsorClient();
-                using var response = await client.PostAsync(SponsorApi("viewedVideoSponsorTime"),
+                using var client = SponsorBlockApi.CreateClient();
+                using var response = await client.PostAsync(SponsorBlockApi.Endpoint("viewedVideoSponsorTime"),
                     new StringContent(JsonConvert.SerializeObject(new { UUID = uuid }), Encoding.UTF8, "application/json"));
                 response.EnsureSuccessStatusCode();
             }
@@ -277,8 +259,8 @@ namespace BiliLite.Controls
                             vote.IsEnabled = false;
                             try
                             {
-                                using var client = CreateSponsorClient();
-                                var url = SponsorApi("voteOnSponsorTime").AbsoluteUri + $"?UUID={Uri.EscapeDataString(segment.Uuid)}&type={voteType}&userID={GetSponsorUserId()}";
+                                using var client = SponsorBlockApi.CreateClient();
+                                var url = SponsorBlockApi.Endpoint($"voteOnSponsorTime?UUID={Uri.EscapeDataString(segment.Uuid)}&type={voteType}&userID={Uri.EscapeDataString(GetSponsorUserId())}");
                                 using var response = await client.PostAsync(url, new StringContent("")); response.EnsureSuccessStatusCode();
                                 status.Text = "片段评价已提交";
                             }
@@ -304,8 +286,8 @@ namespace BiliLite.Controls
                 {
                     var body = new { videoID = item.bvid, cid = item.cid, userID = GetSponsorUserId(), userAgent = "BiliLite/4.8", videoDuration = GetCurrentDuration(),
                         segments = m_sponsorDrafts.Select(x => new { segment = new[] { x.Start, x.End }, category = x.Category, actionType = x.ActionType }).ToArray() };
-                    using var client = CreateSponsorClient();
-                    using var response = await client.PostAsync(SponsorApi("skipSegments"), new StringContent(JsonConvert.SerializeObject(body), Encoding.UTF8, "application/json"));
+                    using var client = SponsorBlockApi.CreateClient();
+                    using var response = await client.PostAsync(SponsorBlockApi.Endpoint("skipSegments"), new StringContent(JsonConvert.SerializeObject(body), Encoding.UTF8, "application/json"));
                     response.EnsureSuccessStatusCode();
                     m_sponsorDrafts.Clear(); RenderDrafts(); status.Text = "片段提交成功";
                     await RefreshSegments();

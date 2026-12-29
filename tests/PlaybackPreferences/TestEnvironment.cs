@@ -4,6 +4,14 @@ namespace BiliLite.Services
     {
         private static readonly Dictionary<string, object> Values = new();
         public static T GetValue<T>(string key, T fallback) => Values.TryGetValue(key, out var value) ? (T)value : fallback;
+        public static bool TryGetValue<T>(string key, T fallback, out T result)
+        {
+            result = fallback;
+            if (!Values.TryGetValue(key, out var value)) return true;
+            if (value is not T typed) return false;
+            result = typed;
+            return true;
+        }
         public static void SetValue<T>(string key, T value) => Values[key] = value;
         public static void Reset() => Values.Clear();
     }
@@ -16,6 +24,7 @@ namespace BiliLite.Models.Common
     {
         public static class Player
         {
+            public const string SPONSOR_BLOCK_API = "SponsorBlockApi";
             public const string CODEC_PRIORITY = "PlayerCodecPriority";
             public const string DEFAULT_VIDEO_TYPE = "PlayerDefaultVideoType";
             public const string ENABLE_DEFAULT_MAX_SOUND_QUALITY = "PlayerEnableDefaultMaxSoundQuality";

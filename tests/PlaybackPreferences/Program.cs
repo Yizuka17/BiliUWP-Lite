@@ -170,6 +170,24 @@ Check(recommendations.SequenceEqual(new[] { "initial" }), "Initial list has no s
 SettingService.SetValue(SettingConstants.Player.CODEC_PRIORITY, "HEVC → AV1 → AVC");
 Check(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_H264).SequenceEqual(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_AV1)), "Saved explicit codec order survives preferred-codec changes");
 
+Check(SponsorBlockApi.Ready.AbsoluteUri == "https://bsb.prts.cc/api/ready", "Server check uses the current BSB readiness endpoint");
+SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_API, false);
+Check(SponsorBlockApi.BaseUrl == SponsorBlockApi.DefaultBaseUrl, "A legacy boolean backup cannot break server selection");
+foreach (var old in new[] { "", "  ", "False", "https://www.bsbsb.top", "https://www.bsbsb.top/api/", "https://bsb.prts.cc/" })
+{
+    SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_API, old);
+    Check(SponsorBlockApi.Segments("BV17x411w7KC", "279786").AbsoluteUri == "https://bsb.prts.cc/api/skipSegments?videoID=BV17x411w7KC&cid=279786", "Default and legacy server settings use the new segment API");
+}
+foreach (var mirror in new[] { "https://mirror.example/base/", " https://mirror.example/base/api/ " })
+{
+    SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_API, mirror);
+    Check(SponsorBlockApi.Ready.AbsoluteUri == "https://mirror.example/base/api/ready", "Preserve custom server paths and add /api once");
+    Check(SponsorBlockApi.Endpoint("voteOnSponsorTime").AbsoluteUri == "https://mirror.example/base/api/voteOnSponsorTime", "Votes and lookups use the same mirror");
+    Check(SponsorBlockApi.Segments("a&b", "1/2").Query == "?videoID=a%26b&cid=1%2F2", "Segment lookup escapes both parameters");
+}
+Check(!SponsorBlockApi.IsValid("file:///tmp/api") && !SponsorBlockApi.IsValid("bad address"), "Reject invalid server settings");
+SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_API, "");
+
 foreach (var policy in Enum.GetValues<SponsorSkipPolicy>())
 {
     Check(SponsorBlockPreferences.ShouldAutoSkip(policy, false) == (policy == SponsorSkipPolicy.Always || policy == SponsorSkipPolicy.Once), "Only automatic policies skip initially");

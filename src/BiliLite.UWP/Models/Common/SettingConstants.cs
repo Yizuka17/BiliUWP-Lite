@@ -1020,7 +1020,7 @@ namespace BiliLite.Models.Common
             /// <summary>
             /// 空降助手Api
             /// </summary>
-            [SettingKey(typeof(bool))]
+            [SettingKey(typeof(string))]
             public const string SPONSOR_BLOCK_API = "SponsorBlockApi";
 
             [SettingKey(typeof(string))]

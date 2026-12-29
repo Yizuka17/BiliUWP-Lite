@@ -293,11 +293,8 @@ namespace BiliLite.Modules
             if (!SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK, false)) return;
             try
             {
-                var server = SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK_API, BiliLite.Controls.PlayerControl.DefaultSponsorBlockApi).TrimEnd('/');
-                if (string.IsNullOrWhiteSpace(server)) server = BiliLite.Controls.PlayerControl.DefaultSponsorBlockApi;
-                if (!server.EndsWith("/api", StringComparison.OrdinalIgnoreCase)) server += "/api";
-                using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-                var json = await client.GetStringAsync(server + "/skipSegments?videoID=" + Uri.EscapeDataString(bvid) + "&cid=" + Uri.EscapeDataString(cid));
+                using var client = SponsorBlockApi.CreateClient();
+                var json = await client.GetStringAsync(SponsorBlockApi.Segments(bvid, cid));
                 if (VideoInfo?.Bvid != bvid || m_sponsorLabelKey != key) return;
                 var rows = JArray.Parse(json);
                 foreach (var row in rows.OfType<JObject>().Where(x => x.Value<string>("actionType") == "full" ||

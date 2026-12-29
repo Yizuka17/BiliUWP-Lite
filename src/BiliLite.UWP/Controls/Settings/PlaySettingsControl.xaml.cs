@@ -11,7 +11,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using BiliLite.Modules.ExtraInterface;
 using BiliLite.Modules;
 using BiliLite.Player.RangeDownload;
 using BiliLite.Models.Common.Video;
@@ -27,7 +26,6 @@ namespace BiliLite.Controls.Settings
         private readonly PlaySpeedMenuService m_playSpeedMenuService;
         private readonly RealPlayerTypes m_realPlayerTypes = new RealPlayerTypes();
         private readonly RealPlayerTypeOption[] m_livePlayerTypes = LivePlayerTypeOptions.Options;
-        private readonly ISponsorBlockService m_sponsorBlockService;
         private static readonly ILogger _logger = GlobalLogger.FromCurrentType();
 
         public PlaySettingsControl()
@@ -36,7 +34,6 @@ namespace BiliLite.Controls.Settings
             {
                 m_viewModel = App.ServiceProvider.GetRequiredService<PlaySettingsControlViewModel>();
                 m_playSpeedMenuService = App.ServiceProvider.GetRequiredService<PlaySpeedMenuService>();
-                m_sponsorBlockService = App.ServiceProvider.GetService<ISponsorBlockService>();
                 InitializeComponent();
                 LoadPlayer();
             }
@@ -89,13 +86,12 @@ namespace BiliLite.Controls.Settings
                 check.IsEnabled = stats.IsEnabled = false;
                 try
                 {
-                    var server = SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK_API, PlayerControl.DefaultSponsorBlockApi).TrimEnd('/');
-                    if (string.IsNullOrWhiteSpace(server)) server = PlayerControl.DefaultSponsorBlockApi;
-                    if (!server.EndsWith("/api", StringComparison.OrdinalIgnoreCase)) server += "/api";
-                    var endpoint = statistics ? "userInfo?userID=" + Uri.EscapeDataString(SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK_USER_ID, "")) +
-                        "&values=" + Uri.EscapeDataString("[\"viewCount\",\"minutesSaved\",\"segmentCount\"]") : "status/uptime";
-                    using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-                    using var response = await client.GetAsync(server + "/" + endpoint);
+                    var endpoint = statistics
+                        ? SponsorBlockApi.Endpoint("userInfo?userID=" + Uri.EscapeDataString(SettingService.GetValue(SettingConstants.Player.SPONSOR_BLOCK_USER_ID, "")) +
+                            "&values=" + Uri.EscapeDataString("[\"viewCount\",\"minutesSaved\",\"segmentCount\"]"))
+                        : SponsorBlockApi.Ready;
+                    using var client = SponsorBlockApi.CreateClient();
+                    using var response = await client.GetAsync(endpoint);
                     response.EnsureSuccessStatusCode();
                     if (statistics)
                     {
@@ -275,32 +271,20 @@ namespace BiliLite.Controls.Settings
 
                 LoadSponsorDetails();
 
-                SpBlockApiTextBox.Text =
-                    SettingService.GetValue(
-                        SettingConstants.Player.SPONSOR_BLOCK_API, m_sponsorBlockService?.DefaultApiUrl ?? PlayerControl.DefaultSponsorBlockApi);
-                SpBlockApiTextBox.Loaded += (_, _) =>
+                SpBlockApiTextBox.PlaceholderText = SponsorBlockApi.DefaultBaseUrl;
+                SpBlockApiTextBox.Text = SponsorBlockApi.BaseUrl;
+                SpBlockApiTextBox.QuerySubmitted += (sender, args) =>
                 {
-                    SpBlockApiTextBox.QuerySubmitted += (sender, args) =>
+                    var address = SponsorBlockApi.Normalize(args.QueryText);
+                    if (!SponsorBlockApi.IsValid(address))
                     {
-                        var text = sender.Text;
-                        if (string.IsNullOrEmpty(text))
-                        {
-                            NotificationShowExtensions.ShowMessageToast("已取消自定义空降助手Api服务器");
-                            SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_API, "");
-                            return;
-                        }
-
-                        if (!text.EndsWith("/")) text = text.TrimEnd('/');
-                        if (!Uri.IsWellFormedUriString(text, UriKind.Absolute))
-                        {
-                            NotificationShowExtensions.ShowMessageToast("地址格式错误");
-                            return;
-                        }
-
-                        SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_API, text);
-                        sender.Text = text;
-                        NotificationShowExtensions.ShowMessageToast("保存成功");
-                    };
+                        NotificationShowExtensions.ShowMessageToast("地址格式错误");
+                        return;
+                    }
+                    var useDefault = address.Equals(SponsorBlockApi.DefaultBaseUrl, StringComparison.OrdinalIgnoreCase);
+                    SettingService.SetValue(SettingConstants.Player.SPONSOR_BLOCK_API, useDefault ? "" : address);
+                    sender.Text = SponsorBlockApi.BaseUrl;
+                    NotificationShowExtensions.ShowMessageToast(useDefault ? "已使用默认空降助手服务器" : "保存成功");
                 };
             }
 

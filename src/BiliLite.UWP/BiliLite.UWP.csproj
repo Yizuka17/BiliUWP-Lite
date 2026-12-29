@@ -839,6 +839,7 @@
     <Compile Include="Models\Common\Anime\AnimeHomeModel.cs" />
     <Compile Include="Services\CookieService.cs" />
     <Compile Include="Services\GrpcService.cs" />
+    <Compile Include="Services\SponsorBlockApi.cs" />
     <Compile Include="ViewModels\Season\SeasonDetailUserStatusViewModel.cs" />
     <Compile Include="ViewModels\Comment\CommentContentViewModel.cs" />
     <Compile Include="ViewModels\Season\SeasonDetailViewModel.cs" />

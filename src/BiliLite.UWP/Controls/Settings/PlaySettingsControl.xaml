@@ -257,7 +257,7 @@
                     </controls:SettingsCard.HeaderIcon>
                     <Grid ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <AutoSuggestBox x:Name="SpBlockApiTextBox" MinWidth="200" MaxWidth="440" HorizontalAlignment="Stretch" PlaceholderText="https://www.bsbsb.top/api" QueryIcon="Accept" />
+                        <AutoSuggestBox x:Name="SpBlockApiTextBox" MinWidth="200" MaxWidth="440" HorizontalAlignment="Stretch" QueryIcon="Accept" />
                         <ToggleSwitch x:Name="swSponsorBlock" Grid.Column="1" Margin="0" VerticalAlignment="Center" OnContent="开" OffContent="关" />
                     </Grid>
                 </controls:SettingsCard>
