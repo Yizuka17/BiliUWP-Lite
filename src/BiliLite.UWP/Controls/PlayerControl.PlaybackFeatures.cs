@@ -44,21 +44,25 @@ namespace BiliLite.Controls
 
         private double? m_playbackStartPosition;
 
+        private void SetPlaybackCover(BitmapImage cover)
+        {
+            // 保留播放器的布局和预加载，封面留白处只显示控件原有的黑底。
+            PlayerHost.Opacity = cover == null ? 1 : 0;
+            PlaybackCover.Source = cover;
+            PlaybackCover.Visibility = cover == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         private void ShowPlaybackCover()
         {
             m_firstMediaPlayed = false;
             m_playbackStartPosition = null;
-            PlaybackCover.Source = null;
-            PlaybackCoverLayer.Visibility = Visibility.Collapsed;
             var url = CurrentPlayItem.cover;
             if (string.IsNullOrWhiteSpace(url)) url = CurrentPlayItem.CoverUrl;
             if (url?.StartsWith("//", StringComparison.Ordinal) == true) url = "https:" + url;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
-            if (uri.Scheme != "https" && uri.Scheme != "http" && !uri.IsFile &&
-                uri.Scheme != "ms-appdata" && uri.Scheme != "ms-appx") return;
-
-            PlaybackCover.Source = new BitmapImage(uri);
-            PlaybackCoverLayer.Visibility = Visibility.Visible;
+            var hasCover = Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                (uri.Scheme == "https" || uri.Scheme == "http" || uri.IsFile ||
+                 uri.Scheme == "ms-appdata" || uri.Scheme == "ms-appx");
+            SetPlaybackCover(hasCover ? new BitmapImage(uri) : null);
         }
 
         private void ConfirmPlayback(double position)
@@ -69,8 +73,7 @@ namespace BiliLite.Controls
             if (!PlaybackTiming.HasAdvanced(ref m_playbackStartPosition, position, IsPlaying && !Buffering, seeking)) return;
 
             m_firstMediaPlayed = true;
-            PlaybackCoverLayer.Visibility = Visibility.Collapsed;
-            PlaybackCover.Source = null;
+            SetPlaybackCover(null);
         }
 
         private DateTime m_lastLocalHistorySave;

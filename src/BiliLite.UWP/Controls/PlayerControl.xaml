@@ -540,12 +540,8 @@
                             Visibility="{x:Bind m_viewModel.ShowWebPlayer, Mode=OneWay}" />
                     </Grid>
 
-                    <!-- 封面等比缩放时，留白也要遮住播放器定位到的历史帧。 -->
-                    <Grid x:Name="PlaybackCoverLayer" Background="Black" IsHitTestVisible="False"
-                          Visibility="Collapsed">
-                        <Image x:Name="PlaybackCover" Stretch="Uniform"
-                               AutomationProperties.AutomationId="Player.Cover" />
-                    </Grid>
+                    <Image x:Name="PlaybackCover" Stretch="Uniform" IsHitTestVisible="False"
+                           Visibility="Collapsed" AutomationProperties.AutomationId="Player.Cover" />
 
                     <!--  字幕  -->
                     <Border
