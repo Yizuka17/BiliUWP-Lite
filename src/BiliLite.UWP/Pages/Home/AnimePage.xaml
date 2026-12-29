@@ -110,7 +110,7 @@
         </DataTemplate>
     </Page.Resources>
     <Grid>
-        <muxc:RefreshContainer RefreshRequested="RefreshContainer_RefreshRequested">
+        <muxc:RefreshContainer controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}" RefreshRequested="RefreshContainer_RefreshRequested">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Padding="15,0">
                     <controls:Carousel

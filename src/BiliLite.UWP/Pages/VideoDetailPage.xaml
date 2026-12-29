@@ -19,6 +19,13 @@
     SizeChanged="VideoDetailPage_OnSizeChanged"
     mc:Ignorable="d">
     <Page.Resources>
+        <Style x:Key="TripleRing" TargetType="Ellipse">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Stroke" Value="{ThemeResource SystemAccentColor}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+        </Style>
         <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#64B0B0B0" />
         <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="{ThemeResource SystemListLowColor}" />
         <DataTemplate x:Name="PlayListTpl">
@@ -28,7 +35,7 @@
                 </PivotItem.Header>
             </PivotItem>
         </DataTemplate>
-        <MenuFlyout x:Name="TitleRightTappedMenu">
+        <MenuFlyout x:Key="TitleRightTappedMenu">
             <MenuFlyoutItem
                 x:Name="CopyTitleBtn"
                 Click="CopyTitleBtn_Click"
@@ -162,17 +169,17 @@
                     Grid.Row="1"
                     SizeChanged="BottomActionBar_OnSizeChanged">
                     <StackPanel Orientation="Horizontal">
-                        <Grid>
+                        <Grid x:Name="LikeArea">
                             <AppBarButton
+                                x:Name="NormalLike"
                                 Width="60"
                                 Margin="0,0,4,0"
                                 Command="{x:Bind Path=m_viewModel.LikeCommand}"
-                                Holding="btnLike_Holding"
                                 Icon="Like"
                                 Label="{x:Bind Path=m_viewModel.VideoInfo.Stat.Like, Mode=OneWay, Converter={StaticResource NumberToStringConvert}}"
                                 RightTapped="btnLike_RightTapped"
                                 Style="{StaticResource AppBarButtonNoChevronStyle}"
-                                ToolTipService.ToolTip="右击或长按可以一键三连哦"
+                                ToolTipService.ToolTip="按住直到圆环完成即可三连，提前松开取消"
                                 Visibility="{Binding Visibility, ElementName=AccentLike, Converter={StaticResource DisplayConvert}}" />
                             <AppBarButton
                                 x:Name="AccentLike"
@@ -182,11 +189,10 @@
                                 AutomationProperties.Name="点赞"
                                 Command="{x:Bind Path=m_viewModel.LikeCommand}"
                                 Foreground="{ThemeResource SystemAccentColor}"
-                                Holding="btnLike_Holding"
                                 Label="{x:Bind Path=m_viewModel.VideoInfo.Stat.Like, Mode=OneWay, Converter={StaticResource NumberToStringConvert}}"
                                 RightTapped="btnLike_RightTapped"
                                 Style="{StaticResource AppBarButtonNoChevronStyle}"
-                                ToolTipService.ToolTip="右击或长按可以一键三连哦"
+                                ToolTipService.ToolTip="按住直到圆环完成即可三连，提前松开取消"
                                 Visibility="{x:Bind Path=m_viewModel.VideoInfo.ReqUser.Like, Mode=OneWay, Converter={StaticResource DisplayConvert}, ConverterParameter=1}">
                                 <AppBarButton.Icon>
                                     <SymbolIcon Foreground="{ThemeResource SystemAccentColor}" Symbol="Like" />
@@ -256,6 +262,7 @@
                         </Grid>
                         <Grid>
                             <AppBarButton
+                                x:Name="NormalCoin"
                                 Width="60"
                                 Margin="0"
                                 Flyout="{StaticResource CoinList}"
@@ -290,6 +297,11 @@
                             </AppBarButton>
                         </Grid>
                     </StackPanel>
+                    <Canvas x:Name="TripleRings" IsHitTestVisible="False" Visibility="Collapsed">
+                        <Ellipse x:Name="LikeRing" StrokeDashArray="44,44" Style="{StaticResource TripleRing}" />
+                        <Ellipse x:Name="FavRing" StrokeDashArray="44,44" Style="{StaticResource TripleRing}" />
+                        <Ellipse x:Name="CoinRing" StrokeDashArray="44,44" Style="{StaticResource TripleRing}" />
+                    </Canvas>
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                         <AppBarButton
                             x:Name="btnShare"
@@ -519,7 +531,7 @@
                                     x:Name="TitleText"
                                     AutomationProperties.AutomationId="VideoDetail.TitleText"
                                     FontSize="18"
-                                    RightTapped="TitleText_RightTapped"
+                                    ContextFlyout="{StaticResource TitleRightTappedMenu}"
                                     Text="{x:Bind Path=m_viewModel.VideoInfo.Title, Mode=OneWay}"
                                     TextWrapping="Wrap" />
                                 <TextBlock
@@ -640,14 +652,13 @@
                                     Foreground="Gray"
                                     IsTextSelectionEnabled="True">
                                     发布于<Run Text="{x:Bind Path=m_viewModel.VideoInfo.PubDate, Mode=OneWay, Converter={StaticResource DatetimeConvert}}" /></TextBlock>
-                                <StackPanel x:Name="stDesc" Margin="0,8,0,0">
+                                <StackPanel x:Name="stDesc" Margin="0,8,0,0"
+                                            Holding="txtDesc_Holding" RightTapped="txtDesc_RightTapped">
                                     <TextBlock
                                         x:Name="txtDesc"
                                         AutomationProperties.AutomationId="VideoDetail.DescriptionText"
                                         Foreground="Gray"
-                                        Holding="txtDesc_Holding"
                                         IsTextSelectionEnabled="False"
-                                        RightTapped="txtDesc_RightTapped"
                                         Tapped="txtDesc_Tapped"
                                         Text="{x:Bind Path=m_viewModel.VideoInfo.Desc, Mode=OneWay}"
                                         TextTrimming="CharacterEllipsis"

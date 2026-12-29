@@ -8,6 +8,8 @@
   <ItemGroup>
     <Compile Include="../../src/BiliLite.gRPC/Api/GrpcMessageFrame.cs" Link="GrpcMessageFrame.cs" />
     <Compile Include="../../src/BiliLite.UWP/Models/Common/DefaultVideoTypeOptions.cs" Link="DefaultVideoTypeOptions.cs" />
+    <Compile Include="../../src/BiliLite.UWP/Models/Common/MouseTouchGesture.cs" Link="MouseTouchGesture.cs" />
+    <Compile Include="../../src/BiliLite.UWP/Models/Common/Video/TriplePress.cs" Link="TriplePress.cs" />
     <Compile Include="../../src/BiliLite.UWP/Models/Common/Video/SoundQualityDictionary.cs" Link="SoundQualityDictionary.cs" />
     <Compile Include="../../src/BiliLite.UWP/Models/Common/Video/PlayUrlInfos/BiliDashAudioPlayUrlInfo.cs" Link="BiliDashAudioPlayUrlInfo.cs" />
     <Compile Include="../../src/BiliLite.UWP/Modules/Player/HasSubtitleItemModel.cs" Link="HasSubtitleItemModel.cs" />

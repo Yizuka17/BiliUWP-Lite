@@ -27,7 +27,6 @@ using Windows.System;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Navigation;
 
@@ -69,6 +68,8 @@ namespace BiliLite.Pages
         public VideoDetailPage()
         {
             this.InitializeComponent();
+            InitializeTripleGesture();
+            MouseTouch.RegisterHold(stDesc, CopyDescription);
             PivotIndicatorAnimation.SetNavigationHost(pivot, detailNavigation);
             PivotIndicatorAnimation.SetEnabled(pivot, true);
             Title = "视频详情";
@@ -89,6 +90,7 @@ namespace BiliLite.Pages
 
         private void VideoDetailPage_Unloaded(object sender, RoutedEventArgs e)
         {
+            StopTripleGesture();
             ResetDeferredDetailLoad();
             DataTransferManager.GetForCurrentView().DataRequested -= DataTransferManager_DataRequested;
             Bindings.StopTracking();
@@ -264,6 +266,7 @@ namespace BiliLite.Pages
 
         private async Task InitializeVideo(string id)
         {
+            StopTripleGesture();
             _id = id;
             if (flag) return;
             flag = true;
@@ -465,6 +468,7 @@ namespace BiliLite.Pages
 
         protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)
         {
+            StopTripleGesture();
             if (e.NavigationMode == NavigationMode.Back || e.SourcePageType.Name == "BlankPage")
             {
                 ClosePage();
@@ -502,26 +506,19 @@ namespace BiliLite.Pages
 
         private void txtDesc_RightTapped(object sender, RightTappedRoutedEventArgs e)
         {
-            if ((sender as TextBlock).Text.SetClipboard())
-            {
-                NotificationShowExtensions.ShowMessageToast("已将内容复制到剪切板");
-            }
-            else
-            {
-                NotificationShowExtensions.ShowMessageToast("复制失败");
-            }
+            if (e.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse) CopyDescription();
         }
 
         private void txtDesc_Holding(object sender, HoldingRoutedEventArgs e)
         {
-            if ((sender as TextBlock).Text.SetClipboard())
-            {
-                NotificationShowExtensions.ShowMessageToast("已将内容复制到剪切板");
-            }
-            else
-            {
-                NotificationShowExtensions.ShowMessageToast("复制失败");
-            }
+            if (e.HoldingState == Windows.UI.Input.HoldingState.Started) CopyDescription();
+        }
+
+        private void CopyDescription()
+        {
+            var description = m_viewModel.VideoInfo?.Desc;
+            if (string.IsNullOrEmpty(description)) return;
+            NotificationShowExtensions.ShowMessageToast(description.SetClipboard() ? "已将内容复制到剪切板" : "复制失败");
         }
 
         private void listRelates_ItemClick(object sender, ItemClickEventArgs e)
@@ -536,19 +533,6 @@ namespace BiliLite.Pages
             });
 
             //this.Frame.Navigate(typeof(VideoDetailPage), data.aid);
-        }
-
-        private void AppBarButton_Holding(object sender, HoldingRoutedEventArgs e)
-        {
-            NotificationShowExtensions.ShowMessageToast("长按");
-        }
-
-        private void btnLike_Holding(object sender, HoldingRoutedEventArgs e)
-        {
-            if (m_viewModel.VideoInfo.ReqUser.Like == 0)
-            {
-                m_viewModel.DoTriple();
-            }
         }
 
         private void btnTagItem_Click(object sender, RoutedEventArgs e)
@@ -582,6 +566,7 @@ namespace BiliLite.Pages
 
         private void PlayerControl_FullScreenEvent(object sender, bool e)
         {
+            StopTripleGesture();
             if (e)
             {
                 if (SettingService.GetValue(SettingConstants.UI.DISPLAY_MODE, 0) <= 0)
@@ -718,6 +703,7 @@ namespace BiliLite.Pages
 
         private void PlayerControl_FullWindowEvent(object sender, bool e)
         {
+            StopTripleGesture();
             if (e)
             {
                 m_viewModel.DefaultRightInfoWidth = new GridLength(0, GridUnitType.Pixel);
@@ -773,10 +759,8 @@ namespace BiliLite.Pages
 
         private void btnLike_RightTapped(object sender, RightTappedRoutedEventArgs e)
         {
-            if (m_viewModel.VideoInfo.ReqUser.Like == 0)
-            {
+            if (e.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse && m_triplePointer == null)
                 m_viewModel.DoTriple();
-            }
         }
 
         private async void btnOpenWeb_Click(object sender, RoutedEventArgs e)
@@ -928,14 +912,6 @@ namespace BiliLite.Pages
         private void btnOpenQR_Click(object sender, RoutedEventArgs e)
         {
             qrFlyout.ShowAt(btnMore);
-        }
-
-        private void TitleText_RightTapped(object sender, RightTappedRoutedEventArgs e)
-        {
-            var option = new FlyoutShowOptions();
-            var element = sender as UIElement;
-            option.Position = e.GetPosition(element);
-            TitleRightTappedMenu.ShowAt(element, option);
         }
 
         private void CopyTitleBtn_Click(object sender, RoutedEventArgs e)

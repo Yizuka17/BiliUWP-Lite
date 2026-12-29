@@ -14,6 +14,46 @@ void Check(bool condition, string message)
     checks++;
 }
 
+var pull = new MouseTouchGesture(null, 0);
+pull.Move(2, 5);
+Check(pull.Mode == MouseTouchMode.Pending, "Minor mouse jitter preserves clicks");
+pull.Hold();
+Check(pull.Mode == MouseTouchMode.Holding, "A stationary hold can show the item's context menu");
+pull.Move(2, 79);
+Check(pull.Mode == MouseTouchMode.Vertical && !pull.Ready, "A drag after holding cancels the menu");
+pull.Move(2, 80);
+Check(pull.Ready, "Pull at the top arms refresh at the threshold");
+pull.Move(2, 49);
+Check(!pull.Ready, "Retracting the pull disarms refresh");
+pull.Move(2, -22);
+Check(pull.Offset == 22 && !pull.Ready, "Dragging up scrolls the list");
+var scrolled = new MouseTouchGesture(null, 100);
+scrolled.Move(2, 240);
+Check(scrolled.Offset == 0 && !scrolled.Ready, "Scrolling back to the top does not refresh");
+var carousel = new MouseTouchGesture(150, 0);
+carousel.Move(20, 5);
+carousel.Move(30, 120);
+Check(carousel.Mode == MouseTouchMode.Horizontal && carousel.Offset == 120 && !carousel.Ready, "Horizontal drag locks the carousel axis");
+var sideways = new MouseTouchGesture(null, 0);
+sideways.Move(40, 5);
+sideways.Move(40, 150);
+Check(sideways.Mode == MouseTouchMode.Canceled && !sideways.Ready, "Unsupported horizontal drag leaves vertical refresh alone");
+
+var tap = new TriplePress();
+Check(tap.Release(254, true) && !tap.Release(254, true), "Short click invokes like once");
+Check(!new TriplePress().Release(200, false), "Lost pointer capture never likes");
+Check(!new TriplePress().Release(255, true), "Crossing the hold delay prevents a short click");
+var interrupted = new TriplePress();
+Check(!interrupted.Advance(255) && interrupted.Progress == 0, "No triple progress before the hold delay");
+Check(!interrupted.Advance(855) && interrupted.Progress == 0.5, "The three rings reach halfway together");
+Check(!interrupted.Release(855, true) && interrupted.Reversing, "Releasing during the animation cancels without liking");
+Check(!interrupted.Advance(955) && interrupted.Progress > 0 && interrupted.Progress < 0.5, "Interrupted rings smoothly unwind");
+Check(!interrupted.Advance(1055) && interrupted.Finished && interrupted.Progress == 0, "Half a ring takes 200ms to reverse");
+Check(!interrupted.Advance(2000), "A canceled animation never submits a delayed triple");
+var complete = new TriplePress();
+Check(!complete.Advance(1454) && complete.Advance(1455), "Only a complete hold submits the triple");
+Check(!complete.Advance(3000) && !complete.Release(3001, true), "Continuing to hold or releasing cannot resubmit or toggle like");
+
 foreach (var length in new[] { 0, 1, 255, 256, 1024, 65536 })
 {
     var payload = Enumerable.Range(0, length).Select(x => (byte)x).ToArray();

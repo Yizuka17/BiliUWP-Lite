@@ -503,6 +503,7 @@ namespace BiliLite.Controls
         private static NavigationViewItem CreateItem(Pivot pivot, NavigationView navigation, object source)
         {
             var item = new NavigationViewItem { Tag = source, UseSystemFocusVisuals = false };
+            item.Loading += (sender, _) => App.ServiceProvider.GetRequiredService<ThemeService>().PrepareTypographyBranch(sender);
             if (navigation.Name == "detailNavigation") item.Padding = new Thickness(4, 0, 4, 0);
             var header = source is PivotItem pivotItem ? pivotItem.Header : source;
             if (header is TextBlock text)

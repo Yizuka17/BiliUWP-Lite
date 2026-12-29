@@ -222,6 +222,7 @@ namespace BiliLite
             {
                 // 创建要充当导航上下文的框架，并导航到第一页
                 rootFrame = new Frame();
+                Controls.MouseTouch.Attach(rootFrame);
 
                 rootFrame.NavigationFailed += OnNavigationFailed;
 

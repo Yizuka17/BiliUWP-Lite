@@ -44,6 +44,7 @@ namespace BiliLite.ViewModels.UserDynamic
         private int m_feedGeneration;
         private string m_authorOffset;
         private bool m_authorsLoaded;
+        private readonly HashSet<long> m_readDuringAuthorLoad = new HashSet<long>();
 
         #endregion
 
@@ -138,7 +139,8 @@ namespace BiliLite.ViewModels.UserDynamic
                 {
                     var mid = item.Value<long>("mid");
                     if (!Authors.Any(x => x.Mid == mid)) Authors.Add(new DynamicAuthor {
-                        Mid = mid, Name = item.Value<string>("uname"), Face = item.Value<string>("face"), HasUpdate = item.Value<bool?>("has_update") == true
+                        Mid = mid, Name = item.Value<string>("uname"), Face = item.Value<string>("face"),
+                        HasUpdate = item.Value<bool?>("has_update") == true && !m_readDuringAuthorLoad.Contains(mid)
                     });
                 }
                 var next = data?.Value<string>("offset");
@@ -147,13 +149,25 @@ namespace BiliLite.ViewModels.UserDynamic
                 m_authorsLoaded = true;
             }
             catch (Exception ex) { _logger.Error("关注 UP 列表加载失败", ex); }
-            finally { AuthorsLoading = false; }
+            finally
+            {
+                m_readDuringAuthorLoad.Clear();
+                AuthorsLoading = false;
+            }
         }
 
         public void SelectAuthor(DynamicAuthor author)
         {
             SelectedAuthorMid = author.Mid;
-            author.HasUpdate = false;
+        }
+
+        private void MarkAuthorRead(long mid)
+        {
+            // The sidebar and feed refresh in parallel. Ignore only the stale response
+            // already in flight, so a later update from this author remains visible.
+            if (AuthorsLoading) m_readDuringAuthorLoad.Add(mid);
+            var author = Authors.FirstOrDefault(x => x.Mid == mid);
+            if (author != null) author.HasUpdate = false;
         }
 
         public ObservableCollection<DynamicV2ItemViewModel> DynamicItems { get; set; }
@@ -438,13 +452,19 @@ namespace BiliLite.ViewModels.UserDynamic
                         }
                     case UserDynamicShowType.Up:
                         {
-                            var results = await m_grpcService.GetDynPersonal(SelectedAuthorMid, page, m_offset);
+                            var mid = SelectedAuthorMid;
+                            if (mid <= 0) return;
+                            var results = await m_grpcService.GetDynPersonal(mid, page, m_offset);
                             if (generation != m_feedGeneration) return;
                             CanLoadMore = results.HasMore;
                             m_offset = results.Offset;
                             var items = m_contentFilterService.FilterDynamicItems(m_mapper.Map<List<DynamicV2ItemViewModel>>(results.List.ToList()));
                             foreach (var item in items) item.Parent = this;
-                            if (page == 1) DynamicItems = new ObservableCollection<DynamicV2ItemViewModel>(items);
+                            if (page == 1)
+                            {
+                                DynamicItems = new ObservableCollection<DynamicV2ItemViewModel>(items);
+                                MarkAuthorRead(mid);
+                            }
                             else DynamicItems.AddRange(items);
                             break;
                         }

@@ -29,13 +29,13 @@ namespace BiliLite.Services
         private int m_typographyVersion;
         private readonly Queue<DependencyObject> m_typographyPending = new Queue<DependencyObject>();
         private readonly ConditionalWeakTable<FlyoutBase, TypographyState> m_typographyFlyouts = new ConditionalWeakTable<FlyoutBase, TypographyState>();
-        private readonly ConditionalWeakTable<ListViewBase, TypographyState> m_typographyLists = new ConditionalWeakTable<ListViewBase, TypographyState>();
         private readonly ConditionalWeakTable<FrameworkElement, TypographyBranchState> m_typographyBranches = new ConditionalWeakTable<FrameworkElement, TypographyBranchState>();
 
         private sealed class TypographyBranchState
         {
             public bool VisibilityObserved;
             public bool ExpansionObserved;
+            public bool HostObserved;
             public bool LayoutPending;
         }
         private bool m_typographyWorkQueued;
@@ -79,7 +79,18 @@ namespace BiliLite.Services
             m_hasTypographyOverrides |= !string.IsNullOrWhiteSpace(m_customFamily) || m_customWeight > 0;
             m_typographyVersion++;
             m_typographyPending.Clear();
-            QueueTypographyScan();
+            if (!m_hasTypographyOverrides || m_typographyRoot == null) return;
+            // Set the inherited defaults and observe the root frame before App assigns its content.
+            // Leave low-priority scans as a fallback, never the first pass after a font change.
+            m_lastTypographyScan = Stopwatch.GetTimestamp();
+            ApplyTypographySubtree(m_typographyRoot);
+            PrepareOpenPopups();
+        }
+
+        private void PrepareOpenPopups()
+        {
+            foreach (var popup in VisualTreeHelper.GetOpenPopups(m_typographyWindow))
+                PrepareTypographyBranch(popup.Child as FrameworkElement);
         }
         private void ApplyTypographyResources(FontFamily family)
         {
@@ -91,20 +102,20 @@ namespace BiliLite.Services
             resources["UiFontWeightBold"] = m_customWeight > 0 ? customWeight : FontWeights.Bold;
 
             // Implicit styles give newly realized text the chosen defaults on its first layout.
-            var textStyle = new Style(typeof(TextBlock));
-            var richStyle = new Style(typeof(RichTextBlock));
-            if (!string.IsNullOrWhiteSpace(m_customFamily))
+            void SetDefaults(Type type, DependencyProperty familyProperty, DependencyProperty weightProperty)
             {
-                textStyle.Setters.Add(new Setter(TextBlock.FontFamilyProperty, family));
-                richStyle.Setters.Add(new Setter(RichTextBlock.FontFamilyProperty, family));
+                var style = new Style(type);
+                if (!string.IsNullOrWhiteSpace(m_customFamily))
+                    style.Setters.Add(new Setter(familyProperty, family));
+                if (m_customWeight > 0)
+                    style.Setters.Add(new Setter(weightProperty, customWeight));
+                resources[type] = style;
             }
-            if (m_customWeight > 0)
-            {
-                textStyle.Setters.Add(new Setter(TextBlock.FontWeightProperty, customWeight));
-                richStyle.Setters.Add(new Setter(RichTextBlock.FontWeightProperty, customWeight));
-            }
-            resources[typeof(TextBlock)] = textStyle;
-            resources[typeof(RichTextBlock)] = richStyle;
+            SetDefaults(typeof(TextBlock), TextBlock.FontFamilyProperty, TextBlock.FontWeightProperty);
+            SetDefaults(typeof(RichTextBlock), RichTextBlock.FontFamilyProperty, RichTextBlock.FontWeightProperty);
+            // These presenters can be realized outside the page's visual tree.
+            foreach (var type in new[] { typeof(ToolTip), typeof(FlyoutPresenter), typeof(MenuFlyoutPresenter), typeof(PivotHeaderItem) })
+                SetDefaults(type, Control.FontFamilyProperty, Control.FontWeightProperty);
         }
 
         private void TypographyLayoutUpdated(object sender, object e)
@@ -159,7 +170,11 @@ namespace BiliLite.Services
         {
             if (!m_hasTypographyOverrides || root == null) return;
             ApplyTypographySubtree(root);
+            PrepareTypographyAfterLayout(root);
+        }
 
+        private void PrepareTypographyAfterLayout(FrameworkElement root)
+        {
             // Some templates create their children during the next measure pass.
             // Check this branch once after layout, before relying on the periodic fallback.
             var state = m_typographyBranches.GetValue(root, _ => new TypographyBranchState());
@@ -173,6 +188,47 @@ namespace BiliLite.Services
                 ApplyTypographySubtree(root);
             };
             root.LayoutUpdated += onLayout;
+        }
+
+        private void ObserveTypographyHost(FrameworkElement host)
+        {
+            var state = m_typographyBranches.GetValue(host, _ => new TypographyBranchState());
+            if (state.HostObserved) return;
+            state.HostObserved = true;
+            switch (host)
+            {
+                case ContentControl _:
+                    host.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (sender, _) =>
+                    {
+                        var content = ((ContentControl)sender).Content as FrameworkElement;
+                        if (content != null) PrepareTypographyBranch(content);
+                        else PrepareTypographyAfterLayout((FrameworkElement)sender);
+                    });
+                    break;
+                case Pivot pivot:
+                    pivot.PivotItemLoading += (_, args) => PrepareTypographyBranch(args.Item);
+                    break;
+                case ListViewBase list:
+                    list.ContainerContentChanging += TypographyContainerChanging;
+                    break;
+                case ComboBox combo:
+                    combo.DropDownOpened += (_, _) => PrepareOpenPopups();
+                    break;
+                case ItemsControl items:
+                    // Data templates are created in measure. Coalesce a whole batch of additions.
+                    items.Items.VectorChanged += (_, _) => PrepareTypographyAfterLayout(items);
+                    break;
+                case Microsoft.UI.Xaml.Controls.ItemsRepeater repeater:
+                    repeater.ElementPrepared += (_, args) => PrepareTypographyBranch(args.Element as FrameworkElement);
+                    break;
+                case Microsoft.UI.Xaml.Controls.TabView tabs:
+                    tabs.SelectionChanged += (_, _) =>
+                    {
+                        if (tabs.SelectedItem is Microsoft.UI.Xaml.Controls.TabViewItem tab)
+                            PrepareTypographyBranch(tab.Content as FrameworkElement);
+                    };
+                    break;
+            }
         }
 
         private void ObserveCollapsedBranch(FrameworkElement element)
@@ -203,6 +259,7 @@ namespace BiliLite.Services
         {
             if (flyout == null || m_typographyFlyouts.TryGetValue(flyout, out _)) return;
             m_typographyFlyouts.Add(flyout, new TypographyState());
+            flyout.Opened += (_, _) => PrepareOpenPopups();
             flyout.Opening += (sender, _) =>
             {
                 if (sender is Flyout content) PrepareTypographyBranch(content.Content as FrameworkElement);
@@ -239,13 +296,12 @@ namespace BiliLite.Services
             }
             if (node is Button button) ObserveFlyout(button.Flyout);
             if (node is SettingsExpander expander) ObserveSettingsExpander(expander);
-            if (node is ListViewBase list && !m_typographyLists.TryGetValue(list, out _))
-            {
-                m_typographyLists.Add(list, new TypographyState());
-                list.ContainerContentChanging += TypographyContainerChanging;
-            }
+            if (node is Frame || node.GetType() == typeof(ContentControl) || node is ItemsControl ||
+                node is Microsoft.UI.Xaml.Controls.ItemsRepeater || node is Microsoft.UI.Xaml.Controls.TabView)
+                ObserveTypographyHost((FrameworkElement)node);
             if (node is TextBlock) ApplyTypographyNode(node, TextBlock.FontFamilyProperty, TextBlock.FontWeightProperty);
             else if (node is RichTextBlock) ApplyTypographyNode(node, RichTextBlock.FontFamilyProperty, RichTextBlock.FontWeightProperty);
+            else if (node is ContentPresenter) ApplyTypographyNode(node, ContentPresenter.FontFamilyProperty, ContentPresenter.FontWeightProperty);
             else if (node is Control) ApplyTypographyNode(node, Control.FontFamilyProperty, Control.FontWeightProperty);
             if (node is TextBlock text) foreach (var inline in text.Inlines) ApplyInline(inline);
             if (node is RichTextBlock rich) foreach (var block in rich.Blocks) if (block is Paragraph paragraph) foreach (var inline in paragraph.Inlines) ApplyInline(inline);

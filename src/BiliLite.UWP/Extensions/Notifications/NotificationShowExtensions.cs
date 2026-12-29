@@ -29,12 +29,14 @@ namespace BiliLite.Extensions.Notifications
             var liveTileHelper = App.ServiceProvider.GetRequiredService<LiveTileService>();
 
             await liveTileHelper.RefreshTile();
+            int slot = 0;
             foreach (var tile in liveTileHelper.TileFurnace)
             {
                 var content = TileTemplate.LiveTile(tile);
                 var notification = new TileNotification(content.GetXml())
                 {
-                    Tag = tile.Name,
+                    // The tile queue was cleared above. Use bounded slot IDs, not arbitrary video titles.
+                    Tag = $"feed-{slot++}",
                 };
                 updater.Update(notification);
             }
@@ -110,6 +112,7 @@ namespace BiliLite.Extensions.Notifications
             var theme = App.ServiceProvider.GetRequiredService<ThemeService>();
             void OnLoading(FrameworkElement sender, object args) => theme.PrepareTypographyBranch(sender);
 
+            BiliLite.Controls.MouseTouch.Attach(dialog);
             dialog.Loading += OnLoading;
             try
             {

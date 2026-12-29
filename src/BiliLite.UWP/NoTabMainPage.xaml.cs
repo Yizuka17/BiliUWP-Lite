@@ -257,6 +257,7 @@ namespace BiliLite
             {
                 var res = App.Current.Resources;
                 Frame frame = new Frame();
+                BiliLite.Controls.MouseTouch.Attach(frame);
                 frame.Navigate(e.page, e.parameters);
                 Window.Current.Content = frame;
                 Window.Current.Activate();

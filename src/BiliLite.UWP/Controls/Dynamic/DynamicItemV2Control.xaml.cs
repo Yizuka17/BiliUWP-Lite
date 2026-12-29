@@ -1,6 +1,8 @@
 ﻿using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using BiliLite.ViewModels.UserDynamic;
+using BiliLite.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 // The User Control item template is documented at https://go.microsoft.com/fwlink/?LinkId=234236
 
@@ -11,6 +13,8 @@ namespace BiliLite.Controls.Dynamic
         public DynamicItemV2Control()
         {
             InitializeComponent();
+            // Staggered panels can realize cards without ListViewBase.ContainerContentChanging.
+            Loading += (_, _) => App.ServiceProvider.GetRequiredService<ThemeService>().PrepareTypographyBranch(this);
         }
 
         public FrameworkElement CardContent

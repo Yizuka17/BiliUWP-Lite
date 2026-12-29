@@ -605,33 +605,53 @@ namespace BiliLite.Modules
 
 
         }
+        public bool TripleBusy { get; private set; }
+        public bool HasTriple => VideoInfo?.ReqUser is { Like: > 0, Coin: > 0, Favorite: > 0 };
+
         public async void DoTriple()
         {
-            if (!SettingService.Account.Logined && !await NotificationShowExtensions.ShowLoginDialog())
+            var video = VideoInfo;
+            if (TripleBusy || video?.ReqUser == null || video.Stat == null) return;
+            if (HasTriple)
             {
-                NotificationShowExtensions.ShowMessageToast("请先登录后再操作");
+                NotificationShowExtensions.ShowMessageToast("已完成三连");
                 return;
             }
+            TripleBusy = true;
             try
             {
-                var results = await videoAPI.Triple(VideoInfo.Aid).Request();
+                if (!SettingService.Account.Logined && !await NotificationShowExtensions.ShowLoginDialog())
+                {
+                    NotificationShowExtensions.ShowMessageToast("请先登录后再操作");
+                    return;
+                }
+                if (VideoInfo != video || HasTriple) return;
+                var results = await videoAPI.Triple(video.Aid).Request();
+                if (VideoInfo != video) return;
                 if (results.status)
                 {
                     var data = await results.GetJson<ApiDataModel<JObject>>();
+                    if (VideoInfo != video) return;
                     if (data.success)
                     {
-                        VideoInfo.ReqUser.Like = 1;
-                        VideoInfo.Stat.Like += 1;
-                        VideoInfo.ReqUser.Coin = 1;
-                        VideoInfo.Stat.Coin += 1;
-                        VideoInfo.ReqUser.Favorite = 1;
-                        VideoInfo.Stat.Favorite += 1;
-                        if (VideoInfo.ReqUser.Dislike == 1)
+                        var user = video.ReqUser;
+                        if (user.Like == 0 && data.data?.Value<bool?>("like") != false)
                         {
-                            VideoInfo.ReqUser.Dislike = 0;
+                            user.Like = 1;
+                            user.Dislike = 0;
+                            video.Stat.Like++;
                         }
-
-                        NotificationShowExtensions.ShowMessageToast("三连完成");
+                        if (user.Coin == 0 && data.data?.Value<bool?>("coin") != false)
+                        {
+                            user.Coin = 1;
+                            video.Stat.Coin += data.data?.Value<int?>("multiply") ?? 1;
+                        }
+                        if (user.Favorite == 0 && data.data?.Value<bool?>("fav") != false)
+                        {
+                            user.Favorite = 1;
+                            video.Stat.Favorite++;
+                        }
+                        NotificationShowExtensions.ShowMessageToast(HasTriple ? "三连完成" : "部分操作未完成，请检查点赞、投币和收藏状态");
                     }
                     else
                     {
@@ -648,9 +668,7 @@ namespace BiliLite.Modules
                 var handel = HandelError<object>(ex);
                 NotificationShowExtensions.ShowMessageToast(handel.message);
             }
-
-
-
+            finally { TripleBusy = false; }
         }
 
         public async void DoCoin(string num)

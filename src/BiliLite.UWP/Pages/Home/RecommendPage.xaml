@@ -278,7 +278,7 @@
         <!--  ItemHeight="240" DesiredWidth="260"  -->
     </Page.Resources>
     <Grid>
-        <muxc:RefreshContainer RefreshRequested="RefreshContainer_RefreshRequested">
+        <muxc:RefreshContainer controls:PullToRefresh.IsBusy="{x:Bind m_viewModel.Loading, Mode=OneWay}" RefreshRequested="RefreshContainer_RefreshRequested">
             <Grid>
                 <controls:MyAdaptiveGridView
                     x:Name="RecommendGridView"
