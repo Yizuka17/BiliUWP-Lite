@@ -1,0 +1,31 @@
+﻿<ContentDialog
+    x:Class="BiliLite.Controls.Dialogs.AppUpdateDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:Microsoft.Toolkit.Uwp.UI.Controls"
+    PrimaryButtonStyle="{StaticResource AccentButtonStyle}"
+    PrimaryButtonClick="OnPrimaryClick"
+    SecondaryButtonClick="OnIgnoreClick"
+    Closing="OnClosing"
+    CloseButtonText="稍后">
+    <StackPanel Spacing="12">
+        <ScrollViewer MaxHeight="238" VerticalScrollBarVisibility="Auto">
+            <toolkit:MarkdownTextBlock x:Name="ReleaseNotes" Background="Transparent"
+                TextWrapping="Wrap" IsTextSelectionEnabled="True" LinkClicked="OpenNotesLink" />
+        </ScrollViewer>
+        <StackPanel Orientation="Horizontal" Spacing="18">
+            <HyperlinkButton Content="查看发布详情" Padding="0" Click="OpenRelease" />
+            <HyperlinkButton x:Name="ShowFolder" Content="打开更新包目录" Padding="0"
+                             Visibility="Collapsed" Click="OpenFolder" />
+        </StackPanel>
+        <StackPanel Spacing="6" AutomationProperties.LiveSetting="Polite">
+            <Grid>
+                <TextBlock x:Name="Status" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="Percentage" HorizontalAlignment="Right" />
+            </Grid>
+            <ProgressBar x:Name="DownloadProgress" Visibility="Collapsed" Minimum="0" Maximum="100"
+                AutomationProperties.Name="更新下载进度" />
+            <TextBlock x:Name="Detail" TextWrapping="Wrap" Opacity="0.85" />
+        </StackPanel>
+    </StackPanel>
+</ContentDialog>

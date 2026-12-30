@@ -271,7 +271,7 @@ namespace BiliLite
                 themeService.InitPageBackgroundColor();
 
 #if !DEBUG
-                await BiliExtensions.CheckVersion(isSilentUpdateCheck:true);
+                await AppUpdateService.CheckAsync(silent: true);
 #endif
 
                 var tempFileService = ServiceProvider.GetRequiredService<TempFileService>();

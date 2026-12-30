@@ -55,7 +55,7 @@
             </TransitionCollection>
         </StackPanel.ChildrenTransitions>
 
-        <controls:SettingsCard x:Name="SCFontFamily" Header="页面字体和字重" Description="应用于除图标外的界面文字，选择后立即生效" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+        <controls:SettingsCard x:Name="SCFontFamily" Header="页面字体和字重" Description="应用于界面文字和视频字幕，选择后立即生效。图标不受影响。" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
             <shared:FontPicker x:Name="PageFontPicker" />
         </controls:SettingsCard>
         <controls:SettingsCard x:Name="SCKeepRecommend" Header="刷新时保留推荐列表" Description="将新推荐插到列表前面，点击“上次刷新位置”可回到顶部。关闭后刷新会替换旧列表。">

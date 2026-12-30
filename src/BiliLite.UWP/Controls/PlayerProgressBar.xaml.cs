@@ -5,10 +5,10 @@ using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using BiliLite.Extensions;
+using BiliLite.Modules;
 using BiliLite.Player;
 
 //https://go.microsoft.com/fwlink/?LinkId=234236 上介绍了“用户控件”项模板
@@ -29,8 +29,8 @@ public sealed partial class PlayerProgressBar : UserControl
     public static readonly DependencyProperty ThumbIconProperty =
         DependencyProperty.Register("ThumbIcon", typeof(ImageSource), typeof(PlayerProgressBar), new PropertyMetadata(null));
 
-    private bool _isDragging; // 标记是否正在拖拽
-    public bool IsDragging => _isDragging;
+    private uint? _trackPointer;
+    public bool IsDragging => _trackPointer.HasValue;
 
     public double Position
     {
@@ -56,18 +56,103 @@ public sealed partial class PlayerProgressBar : UserControl
         set => SetValue(ThumbIconProperty, value);
     }
 
-    public bool IsInteractive
+    public bool IsCompact
     {
-        get => TrackGrid.IsHitTestVisible;
-        set { TrackGrid.IsHitTestVisible = value; ProgressThumb.Visibility = value ? Visibility.Visible : Visibility.Collapsed; TrackGrid.Height = value ? 21 : 5; }
+        get => ProgressThumb.Visibility == Visibility.Collapsed;
+        set
+        {
+            ProgressThumb.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            TrackGrid.Height = value ? 5 : 24;
+            ChapterStrip.Height = value ? 16 : 21;
+            ChapterMarkers.Height = value ? 5 : 15;
+        }
     }
     public event EventHandler<double> PositionChanged;
 
     public PlayerProgressBar()
     {
         this.InitializeComponent();
-        Loaded += PlayerProgressBar_Loaded;
-        SizeChanged += (_, _) => { UpdateProgress(); RenderSegments(); };
+        TrackGrid.SizeChanged += (_, _) => { UpdateProgress(); RenderSegments(); };
+        Unloaded += (_, _) => CancelDrag();
+    }
+
+    private IReadOnlyList<PlayerInfoViewPoint> _chapters = Array.Empty<PlayerInfoViewPoint>();
+    private bool _showChapters = true;
+    public bool ShowChapters
+    {
+        get => _showChapters;
+        set { _showChapters = value; RenderChapters(); }
+    }
+
+    public void SetChapters(IReadOnlyList<PlayerInfoViewPoint> chapters)
+    {
+        CancelDrag();
+        _chapters = chapters;
+        RenderChapters();
+    }
+
+    private void RenderChapters()
+    {
+        ChapterStrip.Children.Clear();
+        ChapterStrip.ColumnDefinitions.Clear();
+        ChapterMarkers.Children.Clear();
+        ChapterMarkers.ColumnDefinitions.Clear();
+        ChapterStrip.Visibility = Visibility.Collapsed;
+        if (!ShowChapters || _chapters.Count == 0 || !PlayerSeek.IsFinite(Duration) || Duration <= 0) return;
+
+        // 两层使用相同的星号列宽，窗口大小改变时标题和轨道分隔线保持对齐。
+        void AddColumn(double seconds)
+        {
+            var width = new GridLength(seconds, GridUnitType.Star);
+            ChapterStrip.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            ChapterMarkers.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        }
+
+        double previousEnd = 0;
+        for (int i = 0; i < _chapters.Count; i++)
+        {
+            var chapter = _chapters[i];
+            if (chapter.From >= Duration) break;
+            var end = PlayerInfoViewPoint.EndAt(_chapters, i, Duration);
+            if (end <= previousEnd) continue;
+            int column = ChapterStrip.ColumnDefinitions.Count;
+            AddColumn(end - previousEnd);
+            previousEnd = end;
+            var title = string.IsNullOrWhiteSpace(chapter.Content) ? chapter.From.ProgressToTime() : chapter.Content.Trim();
+            var button = new Button
+            {
+                Style = (Style)ChapterStrip.Resources["ChapterButtonStyle"],
+                Margin = new Thickness(0, 0, end < Duration ? 2 : 0, 0),
+                Tag = chapter,
+                Content = new Viewbox
+                {
+                    StretchDirection = StretchDirection.DownOnly,
+                    Child = new TextBlock { Text = title, FontSize = IsCompact ? 10 : 12, TextWrapping = TextWrapping.NoWrap }
+                }
+            };
+            ToolTipService.SetToolTip(button, $"{chapter.From.ProgressToTime()}  {title}");
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
+            button.Click += Chapter_Click;
+            Grid.SetColumn(button, column);
+            ChapterStrip.Children.Add(button);
+            if (end >= Duration) break;
+            var divider = new Rectangle
+            {
+                Width = 2, HorizontalAlignment = HorizontalAlignment.Right,
+                Fill = new SolidColorBrush(Color.FromArgb(200, 0, 0, 0))
+            };
+            Grid.SetColumn(divider, column);
+            ChapterMarkers.Children.Add(divider);
+        }
+        if (previousEnd == 0) return;
+        if (previousEnd < Duration) AddColumn(Duration - previousEnd);
+        ChapterStrip.Visibility = Visibility.Visible;
+    }
+
+    private void Chapter_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PlayerInfoViewPoint chapter } && chapter.From < Duration)
+            PositionChanged?.Invoke(this, chapter.From);
     }
 
     public sealed class TimelineSegment
@@ -87,6 +172,7 @@ public sealed partial class PlayerProgressBar : UserControl
         var control = (PlayerProgressBar)d;
         control.UpdateProgress();
         control.RenderSegments();
+        control.RenderChapters();
     }
     private void RenderSegments()
     {
@@ -105,97 +191,108 @@ public sealed partial class PlayerProgressBar : UserControl
         }
     }
 
-    private void PlayerProgressBar_Loaded(object sender, RoutedEventArgs e)
-    {
-        UpdateProgress();
-    }
-
     private static void OnPositionChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        var control = d as PlayerProgressBar;
-        if (!control._isDragging) // 只有在非拖拽状态下才更新进度
+        var control = (PlayerProgressBar)d;
+        if (!control.IsDragging) control.UpdateProgress();
+    }
+
+    private void UpdateProgress() => DisplayPosition(Position);
+
+    private void DisplayPosition(double position)
+    {
+        var x = PlayerSeek.ClampRatio(position, Duration) * TrackGrid.ActualWidth;
+        ProgressRectangle.Width = x;
+        Canvas.SetLeft(ProgressThumb, x - ProgressThumb.Width / 2);
+    }
+
+    private bool TryGetPosition(double x, out double position) =>
+        PlayerSeek.TryGetTrackPosition(x, TrackGrid.ActualWidth, Duration, out position);
+
+    private void ShowPreview(double position)
+    {
+        if (IsCompact) return;
+        string title = null;
+        if (ShowChapters)
         {
-            control?.UpdateProgress();
+            for (var i = 0; i < _chapters.Count; i++)
+            {
+                if (position >= PlayerInfoViewPoint.EndAt(_chapters, i, Duration)) continue;
+                title = _chapters[i].Content;
+                break;
+            }
         }
+        var time = ((long)position).ProgressToTime();
+        PreviewText.Text = string.IsNullOrWhiteSpace(title) ? time : $"{time}  {title}";
+        var width = TrackGrid.ActualWidth;
+        Preview.MaxWidth = width;
+        Preview.Visibility = Visibility.Visible;
+        Preview.Measure(new Size(width, double.PositiveInfinity));
+        var x = PlayerSeek.ClampRatio(position, Duration) * width;
+        var previewWidth = Math.Min(width, Preview.DesiredSize.Width);
+        Canvas.SetLeft(Preview, Math.Clamp(x - previewWidth / 2, 0, width - previewWidth));
     }
 
-    private void UpdateProgress()
+    // 圆点和轨道共用原生指针捕获。抬起时读取最终坐标，避免拖拽增量丢掉最后一帧。
+    private void TrackGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        var progress = UpdateProgressRectangle(Position);
-        var thumbTrackWidth = GetThumbTrackWidth();
-        Canvas.SetLeft(ProgressThumb, progress * thumbTrackWidth);
-    }
-
-    /// <summary>
-    /// 更新进度条显示。
-    /// 注意：FrameworkElement.Width 不接受负数/NaN，否则 XAML 会抛 E_INVALIDARG
-    /// （"Value does not fall within the expected range."），所以这里必须先把比例夹到 [0,1]。
-    /// </summary>
-    private double UpdateProgressRectangle(double position)
-    {
-        var ratio = PlayerSeek.ClampRatio(position, Duration);
-        ProgressRectangle.Width = ratio * Math.Max(0, TrackGrid.ActualWidth);
-        return ratio;
-    }
-
-    /// <summary>Thumb 可移动范围（不为负）。</summary>
-    private double GetThumbTrackWidth()
-    {
-        var width = TrackGrid.ActualWidth - ProgressThumb.ActualWidth;
-        return PlayerSeek.IsFinite(width) && width > 0 ? width : 0;
-    }
-
-    /// <summary>把 Thumb 的左边距换算成合法进度（秒）。</summary>
-    private double ComputePositionFromThumb(double thumbLeft)
-    {
-        // 复用比例夹取：Thumb 越界或读数异常（NaN/Inf）时都能得到 [0,1] 的合法比例
-        var ratio = PlayerSeek.ClampRatio(thumbLeft, GetThumbTrackWidth());
-        return PlayerSeek.Normalize(ratio * Duration, Duration);
-    }
-
-    private void ProgressThumb_DragDelta(object sender, DragDeltaEventArgs e)
-    {
-        _isDragging = true; // 标记正在拖拽
-        var thumbLeft = Canvas.GetLeft(ProgressThumb);
-        if (!PlayerSeek.IsFinite(thumbLeft))
-        {
-            thumbLeft = 0;
-        }
-
-        var newX = Math.Clamp(thumbLeft + e.HorizontalChange, 0, GetThumbTrackWidth());
-        Canvas.SetLeft(ProgressThumb, newX);
-
-        var position = ComputePositionFromThumb(newX);
-        UpdateProgressRectangle(position);
-        ProgressToolTip.Content = ((long)position).ProgressToTime();
-    }
-
-    private void ProgressThumb_DragCompleted(object sender, DragCompletedEventArgs e)
-    {
-        _isDragging = false; // 拖拽结束
-        PositionChanged?.Invoke(this, ComputePositionFromThumb(Canvas.GetLeft(ProgressThumb)));
+        var point = e.GetCurrentPoint(TrackGrid);
+        if (!point.Properties.IsPrimary || IsDragging ||
+            (e.Pointer.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse && !point.Properties.IsLeftButtonPressed) ||
+            !TryGetPosition(point.Position.X, out var position)) return;
+        if (!TrackGrid.CapturePointer(e.Pointer)) return;
+        e.Handled = true;
+        _trackPointer = e.Pointer.PointerId;
+        VisualStateManager.GoToState(ProgressThumb, "Pressed", true);
+        DisplayPosition(position);
+        ShowPreview(position);
     }
 
     private void TrackGrid_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
+        if (IsDragging && _trackPointer != e.Pointer.PointerId) return;
         var point = e.GetCurrentPoint(TrackGrid);
-        var displayTime = ((long)ComputePositionFromTrack(point.Position.X)).ProgressToTime();
-        ProgressToolTip.Content = displayTime;
-        // 动态更新 ToolTip 的位置
-        var transform = TrackGrid.TransformToVisual(Window.Current.Content);
-        var position = transform.TransformPoint(new Point(point.Position.X, 0));
-        ProgressToolTip.HorizontalOffset = position.X;
+        if (!TryGetPosition(point.Position.X, out var position)) return;
+        if (_trackPointer.HasValue)
+        {
+            e.Handled = true;
+            DisplayPosition(position);
+        }
+        ShowPreview(position);
     }
 
-    private void TrackGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
+    private void TrackGrid_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        var point = e.GetCurrentPoint(TrackGrid);
-        PositionChanged?.Invoke(this, ComputePositionFromTrack(point.Position.X));
+        if (_trackPointer != e.Pointer.PointerId) return;
+        e.Handled = true;
+        var x = e.GetCurrentPoint(TrackGrid).Position.X;
+        _trackPointer = null;
+        TrackGrid.ReleasePointerCapture(e.Pointer);
+        VisualStateManager.GoToState(ProgressThumb, "Normal", true);
+        Preview.Visibility = Visibility.Collapsed;
+        if (TryGetPosition(x, out var position)) PositionChanged?.Invoke(this, position);
+        else UpdateProgress();
     }
 
-    private double ComputePositionFromTrack(double x)
+    private void CancelDrag()
     {
-        var ratio = PlayerSeek.ClampRatio(x, TrackGrid.ActualWidth);
-        return PlayerSeek.Normalize(ratio * Duration, Duration);
+        Preview.Visibility = Visibility.Collapsed;
+        if (!IsDragging) return;
+        _trackPointer = null;
+        TrackGrid.ReleasePointerCaptures();
+        VisualStateManager.GoToState(ProgressThumb, "Normal", true);
+        UpdateProgress();
     }
+
+    private void TrackGrid_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        if (_trackPointer == e.Pointer.PointerId) CancelDrag();
+    }
+
+    private void TrackGrid_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (!IsDragging) Preview.Visibility = Visibility.Collapsed;
+    }
+
+    private void Timeline_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => e.Handled = true;
 }

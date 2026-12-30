@@ -4,19 +4,11 @@ using BiliLite.Models.Common;
 using BiliLite.Models.Common.Season;
 using BiliLite.Models.Exceptions;
 using BiliLite.Models.Requests.Api;
-using BiliLite.Models.Responses;
 using BiliLite.Services;
-using Microsoft.Toolkit.Uwp.Helpers;
-using Microsoft.Toolkit.Uwp.UI.Controls;
-using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
-using Windows.System;
-using Windows.UI;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Media;
 
 namespace BiliLite.Extensions
 {
@@ -96,70 +88,6 @@ namespace BiliLite.Extensions
             if (SettingService.Account.Logined || await NotificationShowExtensions.ShowLoginDialog()) return true;
             NotificationShowExtensions.ShowMessageToast("请先登录后再操作");
             return false;
-        }
-
-        public static async Task CheckVersion(bool isSilentUpdateCheck = false)
-        {
-            try
-            {
-                var installed = SystemInformation.ApplicationVersion;
-                var current = new Version(installed.Major, installed.Minor, installed.Build, installed.Revision);
-                using var client = new HttpClient();
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("BiliUWP-Lite/" + current);
-                var json = Newtonsoft.Json.Linq.JObject.Parse(await client.GetStringAsync(
-                    "https://api.github.com/repos/Yizuka17/BiliUWP-Lite/releases/latest"));
-                var tag = json.Value<string>("tag_name");
-                if (string.IsNullOrEmpty(tag) || !Version.TryParse(tag.TrimStart('v', 'V'), out var latest))
-                    throw new Exception("无法识别发布版本");
-                var ver = new NewVersionResponse
-                {
-                    Version = latest.ToString(),
-                    VersionDesc = json.Value<string>("body") ?? "",
-                    Url = json.Value<string>("html_url"),
-                };
-                var ignoreVersion = SettingService.GetValue(SettingConstants.Other.IGNORE_VERSION, "");
-                if (ignoreVersion.Equals(ver.Version)) return;
-                if (latest > current)
-                {
-                    var dialog = new ContentDialog();
-
-                    dialog.Title = $"发现新版本 Ver {ver.Version}";
-                    MarkdownTextBlock markdownText = new MarkdownTextBlock()
-                    {
-                        Text = ver.VersionDesc,
-                        TextWrapping = Windows.UI.Xaml.TextWrapping.Wrap,
-                        IsTextSelectionEnabled = true,
-                        Background = new SolidColorBrush(Colors.Transparent)
-                    };
-                    markdownText.LinkClicked += new EventHandler<LinkClickedEventArgs>(async (sender, args) =>
-                    {
-                        await LauncherExtensions.OpenInBrowserAsync(args.Link);
-                    });
-                    dialog.Content = markdownText;
-                    dialog.PrimaryButtonText = "查看详情";
-                    dialog.CloseButtonText = "取消";
-                    dialog.SecondaryButtonText = "忽略该版本";
-
-                    dialog.PrimaryButtonClick += new Windows.Foundation.TypedEventHandler<ContentDialog, ContentDialogButtonClickEventArgs>(async (sender, e) =>
-                    {
-                        await LauncherExtensions.OpenInBrowserAsync(ver.Url);
-                    });
-                    dialog.SecondaryButtonClick += (sender, e) =>
-                    {
-                        SettingService.SetValue(SettingConstants.Other.IGNORE_VERSION, ver.Version);
-                    };
-                    await NotificationShowExtensions.ShowContentDialog(dialog);
-                }
-                else
-                {
-                    if (!isSilentUpdateCheck) NotificationShowExtensions.ShowMessageToast($"LatestRelease版本：Ver {ver.Version}；当前已是最新或更新版本");
-                }
-            }
-            catch (Exception ex)
-            {
-                NotificationShowExtensions.ShowMessageToast("检查更新失败；请检查日志");
-                _logger.Error($"检查更新失败：{ex.Message}", ex);
-            }
         }
     }
 }

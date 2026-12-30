@@ -195,6 +195,7 @@ namespace BiliLite.Controls
         {
             StandardControl.Visibility = mini ? Visibility.Collapsed : Visibility.Visible;
             MiniControl.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;
+            UpdateSubtitleMargin();
 
             if (presentation == null)
             {

@@ -12,6 +12,12 @@ namespace BiliLite.Modules
             "静音时优先非 AI 字幕，非静音时跳过 AI 字幕"
         };
 
+        public static ushort ResolveFontWeight(int pageWeight, bool bold)
+        {
+            var weight = pageWeight >= 1 && pageWeight <= 999 ? pageWeight : 400;
+            return (ushort)(bold ? Math.Max(700, weight) : weight);
+        }
+
         // Return -1 for no subtitle; preserve source order among equally preferred tracks.
         public static int Select(System.Collections.Generic.IEnumerable<bool> aiTracks, SubtitlePreference preference, bool muted)
         {

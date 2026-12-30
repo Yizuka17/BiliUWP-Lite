@@ -23,8 +23,8 @@ using BiliLite.ViewModels;
 using BiliLite.ViewModels.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Graphics.Canvas;
-using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.Text;
+using Microsoft.Graphics.Canvas.UI.Xaml;
 using NSDanmaku.Model;
 using System;
 using System.Collections.Generic;
@@ -38,7 +38,6 @@ using Windows.Foundation;
 using Windows.Graphics.Display;
 using Windows.Media;
 using Windows.Storage;
-using Windows.Storage.Streams;
 using Windows.System.Display;
 using Windows.UI;
 using Windows.UI.Input;
@@ -49,8 +48,6 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Imaging;
-using Windows.UI.Xaml.Shapes;
 using PlayInfo = BiliLite.Models.Common.Video.PlayInfo;
 //https://go.microsoft.com/fwlink/?LinkId=234236 上介绍了“用户控件”项模板
 
@@ -72,7 +69,6 @@ namespace BiliLite.Controls
         public event PropertyChangedEventHandler PropertyChanged;
         private GestureRecognizer gestureRecognizer;
         private bool m_firstMediaPlayed;
-        private ThemeService m_themeService;
         private bool m_isLocalFileMode;
         private readonly IPlayerSponsorBlockControl m_playerSponsorBlockControl;
         private readonly IPlayerControlToolBar m_playerControlToolBar;
@@ -247,11 +243,16 @@ namespace BiliLite.Controls
             m_viewModel = new PlayControlViewModel();
             m_playSpeedMenuService = App.ServiceProvider.GetRequiredService<PlaySpeedMenuService>();
             m_playerToastService = App.ServiceProvider.GetRequiredService<PlayerToastService>();
-            m_themeService = App.ServiceProvider.GetRequiredService<ThemeService>();
             m_playerToastService.Init(this);
             InitializeComponent();
             PlayerInteractionSurface.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(Grid_PointerMoved), true);
-            Loaded += (_, _) => { SettingService.ValueChanged -= TypographySettingChanged; SettingService.ValueChanged += TypographySettingChanged; ApplyDanmakuTypography(); };
+            Loaded += (_, _) =>
+            {
+                SettingService.ValueChanged -= TypographySettingChanged;
+                SettingService.ValueChanged += TypographySettingChanged;
+                ApplyDanmakuTypography();
+                ApplySubtitleTypography();
+            };
             Unloaded += (_, _) => SettingService.ValueChanged -= TypographySettingChanged;
 
             m_videoPlayerConfig = new PlayerConfig();
@@ -921,10 +922,12 @@ namespace BiliLite.Controls
             });
             //字幕底部距离
             SubtitleSettingBottom.Value = SettingService.GetValue<double>(SettingConstants.Player.SUBTITLE_BOTTOM, 40);
-            BorderSubtitle.Margin = new Thickness(0, 0, 0, SubtitleSettingBottom.Value);
+            BottomControlBar.SizeChanged += (_, _) => UpdateSubtitleMargin();
+            CompactProgress.SizeChanged += (_, _) => UpdateSubtitleMargin();
+            UpdateSubtitleMargin();
             SubtitleSettingBottom.ValueChanged += new RangeBaseValueChangedEventHandler((e, args) =>
             {
-                BorderSubtitle.Margin = new Thickness(0, 0, 0, SubtitleSettingBottom.Value);
+                UpdateSubtitleMargin();
                 SettingService.SetValue<double>(SettingConstants.Player.SUBTITLE_BOTTOM, SubtitleSettingBottom.Value);
             });
             //字幕转换
@@ -1114,6 +1117,16 @@ namespace BiliLite.Controls
         {
             VirtualProgressBar.Visibility = m_showCompactProgress && control.Visibility == Visibility.Collapsed
                 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateSubtitleMargin();
+        }
+
+        private void UpdateSubtitleMargin()
+        {
+            // 控制栏显示时让出章节和轨道的高度，收起后恢复用户选择的底部距离。
+            var reserved = control.Visibility == Visibility.Visible && StandardControl.Visibility == Visibility.Visible
+                ? BottomControlBar.ActualHeight
+                : VirtualProgressBar.Visibility == Visibility.Visible ? CompactProgress.ActualHeight : 0;
+            BorderSubtitle.Margin = new Thickness(0, 0, 0, Math.Max(SubtitleSettingBottom.Value, reserved));
         }
 
         private bool IsPlayerTextInputFocused()
@@ -1162,7 +1175,7 @@ namespace BiliLite.Controls
                 if (transform == null) return;
                 var local = transform.TransformPoint(position);
                 pointer_in_player = new Rect(0, 0, PlayerInteractionSurface.ActualWidth, PlayerInteractionSurface.ActualHeight).Contains(local);
-                if (!pointer_in_player || HandlingGesture || HandlingHolding || BottomProgress.IsDragging) return;
+                if (!pointer_in_player || HandlingGesture || HandlingHolding || BottomProgress.IsDragging || CompactProgress.IsDragging) return;
                 if (coreWindow.PointerCursor == null)
                     coreWindow.PointerCursor = new Windows.UI.Core.CoreCursor(Windows.UI.Core.CoreCursorType.Arrow, 0);
                 ShowControl(true);
@@ -1330,6 +1343,7 @@ namespace BiliLite.Controls
             m_lastAutomaticSubtitleMuted = null;
             CurrentPlayIndex = index;
             CurrentPlayItem = PlayInfos[index];
+            SetChapters(null);
             ShowPlaybackCover();
             PlayerSettingCurrentCodec.Text = "当前编码：等待加载";
             ResetSponsorSegments();
@@ -1512,24 +1526,22 @@ namespace BiliLite.Controls
 
         }
 
-        private async void SubtitleTimer_Tick(object sender, object e)
+        private void SubtitleTimer_Tick(object sender, object e)
         {
             if (GetCurrentPlayState() != PlayState.Playing) return;
+            UpdateSubtitleAt(m_seekTarget ?? GetCurrentPosition());
+        }
 
-            if (subtitles == null)
-            {
-                return;
-            }
-            var time = GetCurrentPosition();
-            if (subtitles.body == null) return;
+        private void UpdateSubtitleAt(double time)
+        {
+            if (subtitles?.body == null) return;
             var first = subtitles.body.FirstOrDefault(x => x.from <= time && x.to >= time);
-            if (first != null)
+            if (!string.IsNullOrEmpty(first?.content))
             {
                 if (first.content == currentSubtitleText) return;
-                BorderSubtitle.Visibility = Visibility.Visible;
-                BorderSubtitle.Child = await GenerateSubtitleItem(first.content);
-                BorderSubtitle.Background = new SolidColorBrush(SubtitleSettingOutsideBorderColor.Text.StrToColor());
                 currentSubtitleText = first.content;
+                BorderSubtitle.Visibility = Visibility.Visible;
+                UpdateSubtitle();
             }
             else
             {
@@ -1538,79 +1550,84 @@ namespace BiliLite.Controls
             }
         }
 
-        private async void UpdateSubtitle()
+        private string m_subtitleFontFamily;
+        private int m_subtitlePageWeight;
+
+        private void ApplySubtitleTypography()
         {
-            if (BorderSubtitle.Visibility == Visibility.Visible && currentSubtitleText != "")
-            {
-                BorderSubtitle.Child = await GenerateSubtitleItem(currentSubtitleText);
-            }
-
-
+            m_subtitleFontFamily = SettingService.GetValue(SettingConstants.UI.FONT_FAMILY, "");
+            m_subtitlePageWeight = SettingService.GetValue(FontCatalog.UiWeightKey, 0);
+            UpdateSubtitle();
         }
 
-        private async Task<Grid> GenerateSubtitleItem(string text)
+        private void UpdateSubtitle()
         {
-            //行首行尾加空格，防止字体描边超出
-            text = " " + text.Replace("\n", " \n ") + " ";
-
-            var fontSize = (float)SubtitleSettingSize.Value;
-            var color = (SubtitleSettingColor.SelectedItem as ComboBoxItem).Tag.ToString().StrToColor();
-            var borderColor = (SubtitleSettingBorderColor.SelectedItem as ComboBoxItem).Tag.ToString().StrToColor();
-
-            CanvasHorizontalAlignment canvasHorizontalAlignment = CanvasHorizontalAlignment.Center;
-            TextAlignment textAlignment = TextAlignment.Center;
-            if (SubtitleSettingAlign.SelectedIndex == 1)
+            if (m_isDisposing || BorderSubtitle.Visibility != Visibility.Visible || string.IsNullOrEmpty(currentSubtitleText)) return;
+            try
             {
-                canvasHorizontalAlignment = CanvasHorizontalAlignment.Left;
-                textAlignment = TextAlignment.Left;
-            }
-            else if (SubtitleSettingAlign.SelectedIndex == 2)
-            {
-                canvasHorizontalAlignment = CanvasHorizontalAlignment.Right;
-                textAlignment = TextAlignment.Right;
-            }
-            CanvasDevice device = CanvasDevice.GetSharedDevice();
-            CanvasTextFormat fmt = new CanvasTextFormat() { FontSize = fontSize, HorizontalAlignment = canvasHorizontalAlignment, };
-            var tb = new TextBlock { Text = text, FontSize = fontSize, TextAlignment = textAlignment };
-            if (SubtitleSettingBold.IsOn)
-            {
-                fmt.FontWeight = FontWeights.Bold;
-                tb.FontWeight = FontWeights.Bold;
-            }
-
-            tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-
-            var myBitmap = new CanvasRenderTarget(device, (float)tb.DesiredSize.Width + 4, (float)tb.DesiredSize.Height, displayInformation.LogicalDpi);
-
-            CanvasTextLayout canvasTextLayout = new CanvasTextLayout(device, text, fmt, (float)tb.DesiredSize.Width + 4, (float)tb.DesiredSize.Height);
-
-            CanvasGeometry combinedGeometry = CanvasGeometry.CreateText(canvasTextLayout);
-
-            using (var ds = myBitmap.CreateDrawingSession())
-            {
-                ds.Clear(Colors.Transparent);
-                ds.DrawGeometry(combinedGeometry, borderColor, 4f, new CanvasStrokeStyle()
+                BorderSubtitle.Background = new SolidColorBrush(SubtitleSettingOutsideBorderColor.Text.StrToColor());
+                try
                 {
-                    DashStyle = CanvasDashStyle.Solid
-                });
-                ds.FillGeometry(combinedGeometry, color);
+                    BorderSubtitle.Child = GenerateSubtitleItem(currentSubtitleText, m_subtitleFontFamily);
+                }
+                catch (Exception) when (!string.IsNullOrWhiteSpace(m_subtitleFontFamily))
+                {
+                    // 备份可能来自另一台设备，只有默认字体绘制成功后才缓存回退。
+                    BorderSubtitle.Child = GenerateSubtitleItem(currentSubtitleText, null);
+                    m_subtitleFontFamily = null;
+                }
             }
-            Image image = new Image();
-            BitmapImage im = new BitmapImage();
-            using (InMemoryRandomAccessStream oStream = new InMemoryRandomAccessStream())
+            catch (Exception ex)
             {
-                await myBitmap.SaveAsync(oStream, CanvasBitmapFileFormat.Png, 1.0f);
-                await im.SetSourceAsync(oStream);
+                _logger.Warn("字幕绘制失败，使用普通文本", ex);
+                BorderSubtitle.Child = new TextBlock
+                {
+                    Text = currentSubtitleText, FontSize = SubtitleSettingSize.Value,
+                    Foreground = new SolidColorBrush(Colors.White), TextWrapping = TextWrapping.Wrap
+                };
             }
-            image.Width = tb.DesiredSize.Width;
-            image.Source = im;
-            image.Stretch = Stretch.Uniform;
-            Grid grid = new Grid();
+        }
 
-            grid.Tag = text;
-            grid.Children.Add(image);
+        private Image GenerateSubtitleItem(string text, string family)
+        {
+            var device = CanvasDevice.GetSharedDevice();
+            using var format = new CanvasTextFormat
+            {
+                FontSize = (float)SubtitleSettingSize.Value,
+                FontWeight = new FontWeight { Weight = SubtitlePreferences.ResolveFontWeight(m_subtitlePageWeight, SubtitleSettingBold.IsOn) },
+                HorizontalAlignment = SubtitleSettingAlign.SelectedIndex == 1 ? CanvasHorizontalAlignment.Left :
+                    SubtitleSettingAlign.SelectedIndex == 2 ? CanvasHorizontalAlignment.Right : CanvasHorizontalAlignment.Center,
+                WordWrapping = CanvasWordWrapping.NoWrap
+            };
+            if (!string.IsNullOrWhiteSpace(family)) format.FontFamily = family;
 
-            return grid;
+            // 用同一份布局测量和绘制，保留字形超出行框的部分和四周描边。
+            using var layout = new CanvasTextLayout(device, text, format, 0, 0);
+            var bounds = layout.LayoutBounds;
+            bounds.Union(layout.DrawBounds);
+            const float padding = 3;
+            var width = (float)Math.Ceiling(bounds.Width + 2 * padding);
+            var height = (float)Math.Ceiling(bounds.Height + 2 * padding);
+            var x = padding - (float)bounds.X;
+            var y = padding - (float)bounds.Y;
+            var color = ((ComboBoxItem)SubtitleSettingColor.SelectedItem).Tag.ToString().StrToColor();
+            var border = ((ComboBoxItem)SubtitleSettingBorderColor.SelectedItem).Tag.ToString().StrToColor();
+            var source = new CanvasImageSource(device, width, height, displayInformation.LogicalDpi);
+            using (var ds = source.CreateDrawingSession(Colors.Transparent))
+            {
+                if (border.A != 0)
+                {
+                    for (int dx = -1; dx <= 1; dx++)
+                        for (int dy = -1; dy <= 1; dy++)
+                        {
+                            if (dx == 0 && dy == 0) continue;
+                            var offset = dx == 0 || dy == 0 ? 2f : 1.4142f;
+                            ds.DrawTextLayout(layout, x + dx * offset, y + dy * offset, border);
+                        }
+                }
+                ds.DrawTextLayout(layout, x, y, color);
+            }
+            return new Image { Source = source, MaxWidth = width, Stretch = Stretch.Uniform };
         }
 
 
@@ -1625,6 +1642,7 @@ namespace BiliLite.Controls
             subtitles = null;
             currentSubtitleText = "";
             BorderSubtitle.Visibility = Visibility.Collapsed;
+            BorderSubtitle.Child = null;
         }
 
 
@@ -2163,6 +2181,7 @@ namespace BiliLite.Controls
             var player_info = playItem.InitialPlayerInfo ?? await playerHelper.GetPlayInfo(playItem.avid, playItem.cid);
             playItem.InitialPlayerInfo = null;
             if (CurrentPlayItem != playItem || m_isDisposing) return;
+            SetChapters(player_info.ViewPoints);
             if (player_info.subtitle != null && player_info.subtitle.subtitles != null && player_info.subtitle.subtitles.Count != 0)
             {
                 var menu = new MenuFlyout();
@@ -2205,13 +2224,6 @@ namespace BiliLite.Controls
                     m_viewModel.Questions = interactionVideoVM.Info.edges.questions;
                     TopTitle.Text = interactionVideoVM.Select.title;
                 }
-            }
-
-            if (player_info.ViewPoints != null && player_info.ViewPoints.Any())
-            {
-                m_viewModel.ViewPoints = player_info.ViewPoints;
-                m_viewModel.ShowViewPointsBtn = true;
-                UpdateViewPointPosition();
             }
 
             var online = await playerHelper.GetOnline(playItem.avid, playItem.cid);
@@ -2946,7 +2958,7 @@ namespace BiliLite.Controls
             try
             {
                 var point = e.GetCurrentPoint(null);
-                if (e.Pointer.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse)
+                if (e.Pointer.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse && !CompactProgress.IsDragging)
                     ShowControl(true);
                 // 悬停无需送入手势识别器；已由子控件处理的移动也不重复处理。
                 if (!point.IsInContact || e.Handled) return;
@@ -3814,6 +3826,7 @@ namespace BiliLite.Controls
             }
 
             ResetForSeek(normalized);
+            UpdateSubtitleAt(normalized);
             var seekTask = m_videoPlayer.SetPosition(normalized);
             _ = LogSeekFaultAsync(seekTask, normalized, duration, origin);
         }
@@ -3880,6 +3893,7 @@ namespace BiliLite.Controls
             // 播放器销毁前关掉小窗，且不回接播放
             CloseMiniWindowIfPlaying();
             m_danmakuGeneration++;
+            SettingService.ValueChanged -= TypographySettingChanged;
             SettingService.ValueChanged -= VoteCapsuleSettingChanged;
             SettingService.ValueChanged -= ProgressVisibilitySettingChanged;
             m_positionTimer?.Stop();
@@ -4227,34 +4241,28 @@ namespace BiliLite.Controls
             m_danmakuController.UpdateSize(SplitView.ActualWidth, SplitView.ActualHeight);
             // 更新画面比例
             _ = m_videoPlayer.SetRatioMode(PlayerSettingRatio.SelectedIndex);
-
-            UpdateViewPointPosition();
         }
 
-        private void UpdateViewPointPosition()
+        private void SetChapters(IEnumerable<PlayerInfoViewPoint> points)
         {
-            if (m_viewModel.ViewPoints == null || m_viewModel.ViewPoints.Count <= 1) return;
+            var chapters = PlayerInfoViewPoint.Normalize(points);
+            m_viewModel.ViewPoints = chapters;
+            m_viewModel.ShowViewPointsBtn = chapters.Count > 0;
+            m_viewModel.ShowViewPointsView = false;
+            var timeline = chapters.Where(p => p.Type == 2).ToList();
+            BottomProgress.SetChapters(timeline);
+            CompactProgress.SetChapters(timeline);
+            ToolTipService.SetToolTip(TopBtnViewPoints, timeline.Count == 0 ? "看点" : "看点（右键显示或隐藏分段）");
+            TopBtnViewPoints.Opacity = timeline.Count == 0 || BottomProgress.ShowChapters ? 1 : 0.6;
+        }
 
-            BottomProgressCanvas.Children.Clear();
-            var duration = CurrentPlayItem.duration;
-            var accentColor = (Color)m_themeService.AccentThemeResource["SystemAccentColor"];
-            var brush = new SolidColorBrush(accentColor);
-
-            foreach (var viewPoint in m_viewModel.ViewPoints.Skip(1))
-            {
-                var x = (((double)viewPoint.From / duration) * BottomProgress.ActualWidth) / 2;
-                var line = new Line
-                {
-                    X1 = x,
-                    X2 = x,
-                    Y1 = 5,
-                    Y2 = 15,
-                    Stroke = brush,
-                    StrokeThickness = 1,
-                };
-                BottomProgressCanvas.Children.Add(line);
-                Canvas.SetLeft(line, x);
-            }
+        private void TopBtnViewPoints_RightTapped(object sender, RightTappedRoutedEventArgs e)
+        {
+            if (!m_viewModel.ViewPoints.Any(p => p.Type == 2)) return;
+            e.Handled = true;
+            BottomProgress.ShowChapters = !BottomProgress.ShowChapters;
+            CompactProgress.ShowChapters = BottomProgress.ShowChapters;
+            TopBtnViewPoints.Opacity = BottomProgress.ShowChapters ? 1 : 0.6;
         }
 
         private void TopBtnViewPoints_OnClick(object sender, RoutedEventArgs e)
@@ -4331,9 +4339,15 @@ namespace BiliLite.Controls
         }
         private void TypographySettingChanged(object sender, string key)
         {
-            if (key != SettingConstants.UI.FONT_FAMILY && key != FontCatalog.UiWeightKey &&
+            var pageChanged = key == SettingConstants.UI.FONT_FAMILY || key == FontCatalog.UiWeightKey;
+            if (!pageChanged &&
                 key != SettingConstants.VideoDanmaku.DANMAKU_FONT_FAMILY && key != FontCatalog.VideoWeightKey && key != SettingConstants.VideoDanmaku.BOLD) return;
-            _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, ApplyDanmakuTypography);
+            _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            {
+                if (m_isDisposing) return;
+                if (pageChanged) ApplySubtitleTypography();
+                ApplyDanmakuTypography();
+            });
         }
     }
 }

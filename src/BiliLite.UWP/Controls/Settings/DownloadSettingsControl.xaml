@@ -45,6 +45,30 @@
             <Button x:Name="DownloadChangePath" Margin="0,8">修改存放目录</Button>
         </controls:SettingsCard>
 
+        <controls:SettingsCard Header="更新包存放目录" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+            <controls:SettingsCard.HeaderIcon>
+                <SymbolIcon Symbol="Download" />
+            </controls:SettingsCard.HeaderIcon>
+            <StackPanel Spacing="8">
+                <Button Padding="4" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch"
+                        Style="{StaticResource TransparentButtonStyle}" Click="OpenUpdateFolder"
+                        ToolTipService.ToolTip="打开更新包目录">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <SymbolIcon Symbol="Folder" Foreground="Orange" Margin="0,0,8,0" />
+                        <TextBlock x:Name="UpdatePackagePath" Grid.Column="1" TextWrapping="Wrap" />
+                    </Grid>
+                </Button>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="修改存放目录" Click="ChooseUpdateFolder" />
+                    <Button x:Name="ResetUpdatePath" Content="恢复默认" Click="ResetUpdateFolder" />
+                </StackPanel>
+            </StackPanel>
+        </controls:SettingsCard>
+
         <controls:SettingsCard Header="旧版下载目录">
             <controls:SettingsCard.Description>
                 <Button

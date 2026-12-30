@@ -26,7 +26,14 @@ namespace BiliLite.Controls.Settings
             switch (button.Tag as string)
             {
                 case "btnCheckUpdate":
-                    await BiliExtensions.CheckVersion();
+                    btnCheckUpdate.IsEnabled = false;
+                    btnCheckUpdate.Content = "正在检查…";
+                    try { await AppUpdateService.CheckAsync(); }
+                    finally
+                    {
+                        btnCheckUpdate.Content = "检查更新";
+                        btnCheckUpdate.IsEnabled = true;
+                    }
                     break;
                 case "exportJson":
                 case "importJson":

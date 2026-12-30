@@ -154,6 +154,7 @@ namespace BiliLite.Models.Common.Settings
 
             // Download Settings
             { "下载存放目录", "DownloadSettings:txtDownloadPath" },
+            { "更新包存放目录", "DownloadSettings:UpdatePackagePath" },
             { "旧版下载目录", "DownloadSettings:txtDownloadOldPath" },
             { "截图保存目录", "DownloadSettings:txtScreenshotPath" },
             { "加载旧版下载的视频", "DownloadSettings:swDownloadLoadOld" },

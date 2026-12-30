@@ -32,6 +32,15 @@ namespace BiliLite.Player
 
         public static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
+        public static bool TryGetTrackPosition(double x, double width, double duration, out double position)
+        {
+            position = 0;
+            if (!IsFinite(x) || !IsFinite(width) || width <= 0 || !IsFinite(duration) || duration <= 0)
+                return false;
+            position = ClampRatio(x, width) * duration;
+            return true;
+        }
+
         /// <summary>
         /// 把任意进度值规整为合法值：非有限数回退到 fallback；负值归 0；
         /// 时长已知时不超过时长。

@@ -21,6 +21,42 @@ namespace BiliLite.Controls.Settings
             m_downloadService = App.ServiceProvider.GetRequiredService<DownloadService>();
             InitializeComponent();
             LoadDownlaod();
+            RefreshUpdateFolder();
+        }
+
+        private void RefreshUpdateFolder()
+        {
+            UpdatePackagePath.Text = UpdatePackageFolder.DisplayPath;
+            ResetUpdatePath.IsEnabled = UpdatePackageFolder.IsCustom;
+        }
+
+        private async void ChooseUpdateFolder(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.Downloads };
+                picker.FileTypeFilter.Add("*");
+                var folder = await picker.PickSingleFolderAsync();
+                if (folder == null) return;
+                UpdatePackageFolder.Select(folder);
+                RefreshUpdateFolder();
+            }
+            catch (Exception)
+            {
+                NotificationShowExtensions.ShowMessageToast("无法使用此目录，请选择可写入的本地文件夹");
+            }
+        }
+
+        private async void OpenUpdateFolder(object sender, RoutedEventArgs e)
+        {
+            await UpdatePackageFolder.OpenAsync();
+            RefreshUpdateFolder();
+        }
+
+        private void ResetUpdateFolder(object sender, RoutedEventArgs e)
+        {
+            UpdatePackageFolder.Reset();
+            RefreshUpdateFolder();
         }
 
         private void LoadDownlaod()

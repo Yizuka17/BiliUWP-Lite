@@ -660,13 +660,14 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <Grid x:Name="VirtualProgressBar" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Grid x:Name="VirtualProgressBar" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <local:PlayerProgressBar x:Name="CompactProgress" Grid.Row="1" Height="5" IsInteractive="False"
+                        <local:PlayerProgressBar x:Name="CompactProgress" Grid.Row="1" IsCompact="True"
+                            PositionChanged="BottomProgress_OnPositionChanged"
                             Duration="{x:Bind m_viewModel.Duration, Mode=OneWay}"
                             Position="{x:Bind m_viewModel.Position, Mode=OneWay}" />
                     </Grid>
@@ -739,6 +740,7 @@
                                         Padding="0"
                                         Background="Transparent"
                                         Click="TopBtnViewPoints_OnClick"
+                                        RightTapped="TopBtnViewPoints_RightTapped"
                                         ToolTipService.ToolTip="看点"
                                         Visibility="{x:Bind m_viewModel.ShowViewPointsBtn, Mode=OneWay}">
                                         <Image
@@ -795,7 +797,7 @@
 
 
                             </Grid>
-                            <Grid Grid.Row="2">
+                            <Grid Grid.Row="2" x:Name="BottomControlBar">
                                 <Grid.Background>
                                     <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
                                         <GradientStop Color="#00000000" />
@@ -806,20 +808,12 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition />
                                 </Grid.RowDefinitions>
-                                <Grid Margin="8,0">
-                                    <!--<Slider
-                                    x:Name="BottomProgress"
-                                    Foreground="{ThemeResource SystemAccentColor}"
-                                    Maximum="{Binding ElementName=Player, Path=Duration, Mode=OneWay}"
-                                    ThumbToolTipValueConverter="{StaticResource progress}"
-                                    Value="{Binding ElementName=Player, Path=Position, Mode=OneWay}" />-->
-                                    <local:PlayerProgressBar
-                                        x:Name="BottomProgress"
-                                        Position="{x:Bind m_viewModel.Position, Mode=OneWay}"
-                                        PositionChanged="BottomProgress_OnPositionChanged"
-                                        Duration="{x:Bind m_viewModel.Duration, Mode=OneWay}" />
-                                    <Canvas x:Name="BottomProgressCanvas" />
-                                </Grid>
+                                <local:PlayerProgressBar
+                                    x:Name="BottomProgress" Margin="10,0"
+                                    AutomationProperties.AutomationId="Player.Timeline"
+                                    Position="{x:Bind m_viewModel.Position, Mode=OneWay}"
+                                    PositionChanged="BottomProgress_OnPositionChanged"
+                                    Duration="{x:Bind m_viewModel.Duration, Mode=OneWay}" />
                                 <Grid Grid.Row="1" Padding="0,0,0,8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />

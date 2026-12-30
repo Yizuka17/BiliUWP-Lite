@@ -13,6 +13,11 @@
     <Compile Include="../../src/BiliLite.UWP/Models/Common/Video/SoundQualityDictionary.cs" Link="SoundQualityDictionary.cs" />
     <Compile Include="../../src/BiliLite.UWP/Models/Common/Video/PlayUrlInfos/BiliDashAudioPlayUrlInfo.cs" Link="BiliDashAudioPlayUrlInfo.cs" />
     <Compile Include="../../src/BiliLite.UWP/Modules/Player/HasSubtitleItemModel.cs" Link="HasSubtitleItemModel.cs" />
+    <Compile Include="../../src/BiliLite.UWP/Modules/Player/PlayerInfoViewPoint.cs" Link="PlayerInfoViewPoint.cs" />
+    <Compile Include="../../src/BiliLite.UWP/Player/PlayerSeek.cs" Link="PlayerSeek.cs" />
+    <Compile Include="../../src/BiliLite.UWP/Models/Responses/NewVersionResponse.cs" Link="NewVersionResponse.cs" />
+    <Compile Include="../../src/BiliLite.UWP/Services/UpdatePackageTransfer.cs" Link="UpdatePackageTransfer.cs" />
+    <Reference Include="Newtonsoft.Json"><HintPath>$(MSBuildToolsPath)/Newtonsoft.Json.dll</HintPath></Reference>
     <Compile Include="../../src/BiliLite.UWP/Models/Common/Player/PlaybackPreferenceRules.cs" Link="PlaybackPreferenceRules.cs" />
     <Compile Include="../../src/BiliLite.UWP/Models/Common/Player/SponsorBlockPreferences.cs" Link="SponsorBlockPreferences.cs" />
     <Compile Include="../../src/BiliLite.UWP/Services/SponsorBlockApi.cs" Link="SponsorBlockApi.cs" />

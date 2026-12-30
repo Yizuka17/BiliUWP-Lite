@@ -300,21 +300,6 @@ namespace BiliLite.Modules
         public List<PlayerInfoViewPoint> ViewPoints { get; set; }
     }
 
-    public class PlayerInfoViewPoint
-    {
-        public int Type { get; set; }
-
-        public long From { get; set; }
-
-        public long To { get; set; }
-
-        public string Content { get; set; }
-
-        public string ImgUrl { get; set; }
-
-        public string LogoUrl { get; set; }
-    }
-
     public class PlayerOnlineInfo
     {
         public string total { get; set; }

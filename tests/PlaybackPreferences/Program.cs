@@ -3,6 +3,10 @@ using BiliLite.Models.Common.Player;
 using BiliLite.Models.Common.Video;
 using BiliLite.Models.Common.Video.PlayUrlInfos;
 using BiliLite.Modules;
+using BiliLite.Player;
+using BiliLite.Models.Responses;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using BiliLite.Services;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -12,6 +16,65 @@ void Check(bool condition, string message)
 {
     if (!condition) throw new Exception(message);
     checks++;
+}
+
+var stableRelease = new NewVersionResponse { Tag = "v4.9.0", Assets = new[]
+{
+    new UpdateAsset { Name = "BiliLite_4.9.0.0_x64.msix", Size = 100, Digest = "sha256:" + new string('a', 64),
+        Url = NewVersionResponse.Releases + "/download/v4.9.0/BiliLite_4.9.0.0_x64.msix" }
+} };
+Check(stableRelease.ParseVersion() == new Version(4, 9, 0, 0) && stableRelease.FindPackage("x64") != null,
+    "Three-part GitHub tags resolve to four-part package identities while retaining the download URL");
+using (var package = new MemoryStream())
+{
+    using (var archive = new ZipArchive(package, ZipArchiveMode.Create, true))
+    {
+        archive.CreateEntry("AppxSignature.p7x");
+        using var manifest = new StreamWriter(archive.CreateEntry("AppxManifest.xml").Open());
+        manifest.Write("""<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"><Identity Name="Demo" Publisher="CN=Demo" ProcessorArchitecture="x64" Version="1.2.3.4" /></Package>""");
+    }
+    var hash = "sha256:" + Convert.ToHexString(SHA256.HashData(package.ToArray())).ToLowerInvariant();
+    var release = Newtonsoft.Json.JsonConvert.DeserializeObject<NewVersionResponse>($$"""
+        {"tag_name":"v1.2.3.4","body":"Notes","assets":[{"name":"BiliLite.Release.cer"},
+        {"name":"BiliLite_1.2.3.4_x64.msix","size":{{package.Length}},"digest":"{{hash}}",
+        "browser_download_url":"https://github.com/Yizuka17/BiliUWP-Lite/releases/download/v1.2.3.4/BiliLite_1.2.3.4_x64.msix"}]}
+        """);
+    var asset = release.FindPackage("x64");
+    Check(release.ParseVersion() == new Version(1, 2, 3, 4) && asset != null && release.FindPackage("arm64") == null,
+        "Pick only the MSIX matching the version and installed architecture");
+    using var updateClient = new HttpClient(new UpdateTestHandler(package.ToArray()));
+    using var copy = new MemoryStream();
+    var downloadProgress = new DownloadTestProgress();
+    await UpdatePackageTransfer.DownloadAsync(updateClient, asset, copy, downloadProgress, CancellationToken.None);
+    Check(copy.ToArray().SequenceEqual(package.ToArray()) && downloadProgress.Last == package.Length,
+        "Follow the GitHub CDN redirect and finish at the exact release size");
+    using var canceled = new CancellationTokenSource();
+    canceled.Cancel();
+    try
+    {
+        await UpdatePackageTransfer.DownloadAsync(updateClient, asset, copy, downloadProgress, canceled.Token);
+        Check(false, "Transfer must honor cancellation");
+    }
+    catch (OperationCanceledException) { Check(copy.Length == package.Length, "Cancellation leaves no extra bytes"); }
+    bool Valid(string name = "Demo", string publisher = "CN=Demo", string architecture = "x64", string version = "1.2.3.4")
+    {
+        package.Position = 0;
+        try { asset.Verify(package, name, publisher, architecture, Version.Parse(version)); return true; }
+        catch (InvalidDataException) { return false; }
+    }
+    Check(Valid(), "Accept the matching digest, size and manifest for Windows signature verification");
+    Check(!Valid("Other") && !Valid(publisher: "CN=Other") && !Valid(architecture: "arm64") && !Valid(version: "1.2.3.5"),
+        "Reject mismatched identity, publisher, architecture or version");
+    asset.Size++;
+    Check(!Valid(), "An incomplete download is not installable");
+    asset.Size--;
+    asset.Digest = "sha256:" + new string('0', 64);
+    Check(!Valid(), "Mismatched release hash is rejected");
+    asset.Digest = null;
+    Check(release.FindPackage("x64") == null, "Missing digest disables in-app installation");
+    asset.Digest = hash;
+    asset.Url = "https://example.com/test.msix";
+    Check(release.FindPackage("x64") == null, "Reject unexpected download URLs");
 }
 
 var tap = new TriplePress();
@@ -112,6 +175,29 @@ foreach (var mode in Enum.GetValues<SubtitlePreference>())
     Check(SubtitlePreferences.Select(new[] { true, true }, mode, true) == (mode == SubtitlePreference.PreferHuman || mode == SubtitlePreference.Auto ? 0 : -1), "Muted automatic preference");
 }
 Check(SubtitlePreferences.Select(new[] { false, true }, SubtitlePreference.PreferHuman, false) == 0, "Human first remains first");
+Check(SubtitlePreferences.ResolveFontWeight(0, false) == 400, "Default subtitle weight is normal");
+Check(SubtitlePreferences.ResolveFontWeight(300, false) == 300, "Subtitles follow the page weight");
+Check(SubtitlePreferences.ResolveFontWeight(300, true) == 700, "Subtitle bold overrides a light page weight");
+Check(SubtitlePreferences.ResolveFontWeight(900, true) == 900, "Subtitle bold preserves a heavier page weight");
+Check(SubtitlePreferences.ResolveFontWeight(-1, true) == 700 && SubtitlePreferences.ResolveFontWeight(1000, false) == 400,
+    "Invalid page weights fall back to the subtitle defaults");
+var chapters = PlayerInfoViewPoint.Normalize(new PlayerInfoViewPoint[] {
+    new() { From = 120, To = 999, Content = "Ending" }, null, new() { From = -3 },
+    new() { From = 0, To = 30 }, new() { From = 30, Content = "Main" },
+    new() { From = 0, To = 30, Content = "Intro" }
+});
+Check(PlayerInfoViewPoint.Normalize(null).Count == 0, "A new video can clear all previous chapters");
+Check(chapters.Select(p => p.Content).SequenceEqual(new[] { "Intro", "Main", "Ending" }),
+    "Discard invalid entries, order chapters and prefer a titled duplicate");
+Check(PlayerInfoViewPoint.EndAt(chapters, 0, 180) == 30 && PlayerInfoViewPoint.EndAt(chapters, 1, 180) == 120 &&
+    PlayerInfoViewPoint.EndAt(chapters, 2, 180) == 180, "Use chapter ends, infer missing ends and clip to duration");
+Check(PlayerSeek.TryGetTrackPosition(150, 800, 180, out var trackTime) && trackTime == 33.75,
+    "A track click keeps the fractional position instead of snapping to a chapter");
+Check(PlayerSeek.TryGetTrackPosition(-5, 800, 180, out trackTime) && trackTime == 0 &&
+    PlayerSeek.TryGetTrackPosition(900, 800, 180, out trackTime) && trackTime == 180, "Dragging beyond either edge clamps");
+Check(!PlayerSeek.TryGetTrackPosition(10, 0, 180, out _) && !PlayerSeek.TryGetTrackPosition(10, 200, 0, out _) &&
+    !PlayerSeek.TryGetTrackPosition(double.NaN, 200, 180, out _) &&
+    !PlayerSeek.TryGetTrackPosition(10, 200, double.PositiveInfinity, out _), "Invalid geometry or duration cannot trigger a seek");
 Check(PlaybackResumePosition.Resolve(180, 600, 5) == 180, "Resume at exact last watched position");
 Check(PlaybackResumePosition.Resolve(598, 600, 5) == 0, "Replay completed video from beginning");
 Check(PlaybackResumePosition.Resolve(1, 600, 5) == 1, "Resume cannot become negative");
@@ -255,3 +341,24 @@ foreach (var path in Directory.EnumerateFiles(sources, "*.cs", SearchOption.AllD
     Check(errors.Length == 0, string.Join(Environment.NewLine, errors.Select(x => x.ToString())));
 }
 Console.WriteLine($"Passed {behaviorChecks} behavior checks and {checks - behaviorChecks} C# syntax checks.");
+
+sealed class DownloadTestProgress : IProgress<long>
+{
+    public long Last { get; private set; }
+    public void Report(long value) => Last = value;
+}
+
+sealed class UpdateTestHandler(byte[] package) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (request.RequestUri.Host == "github.com")
+        {
+            var redirect = new HttpResponseMessage(System.Net.HttpStatusCode.Redirect);
+            redirect.Headers.Location = new Uri("https://release-assets.githubusercontent.com/test.msix");
+            return Task.FromResult(redirect);
+        }
+        return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(package) });
+    }
+}

@@ -871,6 +871,16 @@
     <Compile Include="Models\Common\Video\VideoPlayType.cs" />
     <Compile Include="Extensions\ApiModelExtensions.cs" />
     <Compile Include="Extensions\BiliExtensions.cs" />
+    <Compile Include="Controls\Dialogs\AppUpdateDialog.xaml.cs">
+      <DependentUpon>AppUpdateDialog.xaml</DependentUpon>
+    </Compile>
+    <Page Include="Controls\Dialogs\AppUpdateDialog.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Compile Include="Services\AppUpdateService.cs" />
+    <Compile Include="Services\UpdatePackageFolder.cs" />
+    <Compile Include="Services\UpdatePackageTransfer.cs" />
     <Compile Include="Extensions\ExceptionExtensions.cs" />
     <Compile Include="Extensions\HttpResultsExtensions.cs" />
     <Compile Include="Extensions\LauncherExtensions.cs" />
@@ -1096,6 +1106,7 @@
     <Compile Include="ViewModels\User\HistoryViewModel.cs" />
     <Compile Include="Modules\User\MyFollowSeasonVM.cs" />
     <Compile Include="Modules\Player\HasSubtitleItemModel.cs" />
+    <Compile Include="Modules\Player\PlayerInfoViewPoint.cs" />
     <Compile Include="Modules\Player\PlayerVM.cs" />
     <Compile Include="ViewModels\Rank\RankViewModel.cs" />
     <Compile Include="ViewModels\Home\RecommendPageViewModel.cs" />

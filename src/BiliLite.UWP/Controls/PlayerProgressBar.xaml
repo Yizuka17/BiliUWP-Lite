@@ -11,18 +11,38 @@
     d:DesignWidth="400"
     mc:Ignorable="d">
 
+    <Grid DoubleTapped="Timeline_DoubleTapped">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid x:Name="ChapterStrip" Height="21" Visibility="Collapsed" RequestedTheme="Dark">
+            <Grid.Resources>
+                <Style x:Key="ChapterButtonStyle" TargetType="Button">
+                    <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="MinWidth" Value="0" />
+                    <Setter Property="Padding" Value="2,0" />
+                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                    <Setter Property="VerticalAlignment" Value="Stretch" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="Background" Value="#99656565" />
+                    <Setter Property="Foreground" Value="White" />
+                </Style>
+            </Grid.Resources>
+        </Grid>
     <Grid
         x:Name="TrackGrid"
-        Height="21"
+        Grid.Row="1"
+        Height="24"
         VerticalAlignment="Center"
         Background="Transparent"
+        PointerCanceled="TrackGrid_PointerCaptureLost"
+        PointerCaptureLost="TrackGrid_PointerCaptureLost"
+        PointerExited="TrackGrid_PointerExited"
         PointerMoved="TrackGrid_PointerMoved"
-        PointerPressed="TrackGrid_PointerPressed">
-        <ToolTipService.ToolTip>
-            <ToolTip Name="ProgressToolTip" RequestedTheme="{x:Bind ActualTheme, Mode=OneWay}"
-                Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
-                Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}" />
-        </ToolTipService.ToolTip>
+        PointerPressed="TrackGrid_PointerPressed"
+        PointerReleased="TrackGrid_PointerReleased">
 
         <!--  可视背景条（5px 高度，位于中间）  -->
         <Rectangle
@@ -40,6 +60,7 @@
             Fill="{ThemeResource SystemAccentColor}" />
 
         <Canvas x:Name="SegmentCanvas" Height="5" VerticalAlignment="Center" IsHitTestVisible="False" />
+        <Grid x:Name="ChapterMarkers" VerticalAlignment="Top" Height="15" IsHitTestVisible="False" />
 
         <!--  Thumb 容器及组件的垂直居中处理  -->
         <Canvas Height="20" VerticalAlignment="Center">
@@ -219,13 +240,20 @@
                 Width="20"
                 Height="20"
                 VerticalAlignment="Center"
-                DragCompleted="ProgressThumb_DragCompleted"
-                DragDelta="ProgressThumb_DragDelta"
+                IsHitTestVisible="False"
                 Style="{StaticResource SliderThumbStyle}">
                 <Thumb.RenderTransform>
                     <TranslateTransform Y="-1" />
                 </Thumb.RenderTransform>
             </Thumb>
+        </Canvas>
+    </Grid>
+        <Canvas VerticalAlignment="Top" Height="0" IsHitTestVisible="False">
+            <Border x:Name="Preview" Canvas.Top="-37" Visibility="Collapsed"
+                    Background="#E51A1A1A" CornerRadius="5" Padding="9,5">
+                <TextBlock x:Name="PreviewText" Foreground="White" FontSize="13"
+                           TextTrimming="CharacterEllipsis" />
+            </Border>
         </Canvas>
     </Grid>
 
