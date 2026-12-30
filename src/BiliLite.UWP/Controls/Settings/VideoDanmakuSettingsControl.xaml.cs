@@ -65,14 +65,8 @@ namespace BiliLite.Controls.Settings
                 });
             });
             //弹幕最大数量
-            numDanmakuMaxNum.Value = SettingService.GetValue<double>(SettingConstants.VideoDanmaku.MAX_NUM, 0);
-            numDanmakuMaxNum.Loaded += new RoutedEventHandler((sender, e) =>
-            {
-                numDanmakuMaxNum.ValueChanged += new TypedEventHandler<NumberBox, NumberBoxValueChangedEventArgs>((obj, args) =>
-                {
-                    SettingService.SetValue(SettingConstants.VideoDanmaku.MAX_NUM, args.NewValue);
-                });
-            });
+            DanmakuNumberSettings.BindLimit(this, numDanmakuMaxNum);
+            DanmakuNumberSettings.BindBlur(this, DanmakuMotionBlur);
 
             SwitchDanmakuDebugMode.IsOn = SettingService.GetValue(SettingConstants.VideoDanmaku.DANMAKU_DEBUG_MODE, false);
             SwitchDanmakuDebugMode.Loaded += (_, _) =>

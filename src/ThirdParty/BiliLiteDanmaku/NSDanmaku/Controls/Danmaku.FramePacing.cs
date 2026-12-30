@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media.Animation;
@@ -24,9 +25,10 @@ namespace NSDanmaku.Controls
         private readonly Stopwatch animationClock = Stopwatch.StartNew();
         private readonly Dictionary<Storyboard, ActiveAnimation> animations =
             new Dictionary<Storyboard, ActiveAnimation>();
-        private DispatcherTimer frameTimer;
+        private DispatcherQueueTimer frameTimer;
         private bool animationPaused;
         private int frameRateLimit = 60;
+        private TimeSpan rollingDuration = TimeSpan.FromSeconds(10);
         private int clearGeneration;
 
         public void SetFrameRateLimit(int framesPerSecond)
@@ -40,27 +42,29 @@ namespace NSDanmaku.Controls
             {
                 foreach (var animation in animations.Values.ToArray())
                 {
-                    if (limited)
+                    if (limited || animationPaused)
                     {
-                        animation.Storyboard.Stop();
+                        if (animation.StoryboardStarted) animation.Storyboard.Stop();
                         animation.StoryboardStarted = false;
                         animation.Sample?.Invoke(animationClock.Elapsed - animation.StartedAt);
                     }
-                    else
-                    {
-                        var time = animationClock.Elapsed - animation.StartedAt;
-                        if (time >= animation.Duration) FinishAnimation(animation);
-                        else
-                        {
-                            animation.Storyboard.Begin();
-                            animation.StoryboardStarted = true;
-                            animation.Storyboard.SeekAlignedToLastTick(time);
-                            if (animationPaused) animation.Storyboard.Pause();
-                        }
-                    }
+                    else StartStoryboardAtCurrentTime(animation);
                 }
             }
             UpdateFrameTimer();
+        }
+
+        private void StartStoryboardAtCurrentTime(ActiveAnimation animation)
+        {
+            var time = animationClock.Elapsed - animation.StartedAt;
+            if (time >= animation.Duration)
+            {
+                FinishAnimation(animation);
+                return;
+            }
+            animation.Storyboard.Begin();
+            animation.StoryboardStarted = true;
+            animation.Storyboard.SeekAlignedToLastTick(time);
         }
 
         private void StartAnimation(Storyboard storyboard, Grid item, Panel layer, TimeSpan duration, Action<TimeSpan> sample)
@@ -76,7 +80,7 @@ namespace NSDanmaku.Controls
             };
             animations.Add(storyboard, animation);
             storyboard.Completed += (_, __) => FinishAnimation(animation);
-            if (frameRateLimit < 60)
+            if (frameRateLimit < 60 || animationPaused)
             {
                 sample?.Invoke(TimeSpan.Zero);
             }
@@ -84,17 +88,46 @@ namespace NSDanmaku.Controls
             {
                 storyboard.Begin();
                 animation.StoryboardStarted = true;
-                if (animationPaused) storyboard.Pause();
             }
             UpdateFrameTimer();
         }
 
-        private void StartRollingAnimation(Grid item)
+        private void UpdateRollingDuration(TimeSpan duration)
+        {
+            if (rollingDuration == duration) return;
+            rollingDuration = duration;
+            var now = animationClock.Elapsed;
+            foreach (var animation in animations.Values.ToArray())
+            {
+                if (animation.Layer != grid_Scroll) continue;
+                // 保留已走过的比例，调速和改变播放倍速都不重置位置。
+                var elapsed = now - animation.StartedAt;
+                if (elapsed >= animation.Duration)
+                {
+                    FinishAnimation(animation);
+                    continue;
+                }
+                var progress = elapsed.TotalSeconds / animation.Duration.TotalSeconds;
+                var offset = TimeSpan.FromTicks((long)(duration.Ticks * progress));
+                animation.StartedAt = now - offset;
+                animation.Duration = duration;
+                var storyboard = animation.Storyboard;
+                if (animation.StoryboardStarted) storyboard.Stop();
+                animation.StoryboardStarted = false;
+                storyboard.Duration = new Duration(duration);
+                storyboard.Children[0].Duration = storyboard.Duration;
+                // 暂停时立即 Begin + Pause 会停在屏外的起点，恢复时再启动合成动画。
+                if (frameRateLimit >= 60 && !animationPaused) StartStoryboardAtCurrentTime(animation);
+                else animation.Sample(offset);
+            }
+        }
+
+        private void StartRollingAnimation(Grid item, double measuredWidth)
         {
             var transform = (Windows.UI.Xaml.Media.TranslateTransform)item.RenderTransform;
             double from = transform.X;
-            double to = -item.DesiredSize.Width;
-            var duration = TimeSpan.FromSeconds(DanmakuDuration);
+            double to = -measuredWidth;
+            var duration = rollingDuration;
             var movement = new DoubleAnimation
             {
                 From = from,
@@ -106,7 +139,7 @@ namespace NSDanmaku.Controls
             Storyboard.SetTarget(movement, transform);
             Storyboard.SetTargetProperty(movement, "X");
             StartAnimation(storyboard, item, grid_Scroll, duration,
-                time => transform.X = Interpolate(from, to, time, duration));
+                time => transform.X = Interpolate(from, to, time, rollingDuration));
         }
 
         private static double Interpolate(double from, double to, TimeSpan elapsed, TimeSpan duration)
@@ -120,6 +153,10 @@ namespace NSDanmaku.Controls
         {
             if (!animations.Remove(animation.Storyboard)) return;
             if (animation.StoryboardStarted) animation.Storyboard.Stop();
+            if (animation.Layer == grid_Scroll)
+                rollingRows[Grid.GetRow(animation.Item)].Remove(animation.Item);
+            else if (animation.Layer == grid_Top || animation.Layer == grid_Bottom)
+                fixedRows.Remove(Grid.GetRow(animation.Item));
             animation.Layer.Children.Remove(animation.Item);
             animation.Item.Children.Clear();
             UpdateFrameTimer();
@@ -134,10 +171,12 @@ namespace NSDanmaku.Controls
             }
             if (frameTimer == null)
             {
-                frameTimer = new DispatcherTimer();
+                // XAML DispatcherTimer 在低刷新率下可能每两次渲染才触发一次。
+                frameTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+                frameTimer.IsRepeating = true;
                 frameTimer.Tick += SampleAnimations;
             }
-            var interval = TimeSpan.FromSeconds(1.0 / frameRateLimit);
+            var interval = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / frameRateLimit);
             if (animations.Values.All(animation => animation.Sample == null))
             {
                 var now = animationClock.Elapsed;
@@ -145,14 +184,20 @@ namespace NSDanmaku.Controls
                     animation.Duration - (now - animation.StartedAt));
                 if (untilNextExpiry > interval) interval = untilNextExpiry;
             }
-            if (frameTimer.Interval != interval) frameTimer.Interval = interval;
-            if (!frameTimer.IsEnabled) frameTimer.Start();
+            // 修改 Interval 不会提前已排队的 Tick。固定弹幕等待期间有滚动弹幕进入时要重新计时。
+            if (frameTimer.Interval != interval)
+            {
+                frameTimer.Stop();
+                frameTimer.Interval = interval;
+            }
+            if (!frameTimer.IsRunning) frameTimer.Start();
         }
 
         private readonly List<ActiveAnimation> expiredAnimations = new List<ActiveAnimation>();
 
-        private void SampleAnimations(object sender, object args)
+        private void SampleAnimations(DispatcherQueueTimer sender, object args)
         {
+            if (animationPaused || frameRateLimit >= 60) return;
             var now = animationClock.Elapsed;
             foreach (var animation in animations.Values)
             {
@@ -182,7 +227,13 @@ namespace NSDanmaku.Controls
             animationPaused = false;
             animationClock.Start();
             if (frameRateLimit >= 60)
-                foreach (var animation in animations.Values) animation.Storyboard.Resume();
+            {
+                foreach (var animation in animations.Values.ToArray())
+                {
+                    if (animation.StoryboardStarted) animation.Storyboard.Resume();
+                    else StartStoryboardAtCurrentTime(animation);
+                }
+            }
             UpdateFrameTimer();
         }
 
@@ -193,6 +244,8 @@ namespace NSDanmaku.Controls
             foreach (var animation in animations.Values.ToArray())
                 if (animation.StoryboardStarted) animation.Storyboard.Stop();
             animations.Clear();
+            rollingRows.Clear();
+            fixedRows.Clear();
         }
     }
 }

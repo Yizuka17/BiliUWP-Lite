@@ -58,8 +58,14 @@
         <controls:SettingsCard x:Name="SCFontFamily" Header="页面字体和字重" Description="应用于除图标外的界面文字，选择后立即生效" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
             <shared:FontPicker x:Name="PageFontPicker" />
         </controls:SettingsCard>
-        <controls:SettingsCard x:Name="SCKeepRecommend" Header="下拉刷新时保留推荐列表" Description="开启后将新推荐插入列表前方，并用空位标出上次刷新位置；关闭时重新加载列表">
+        <controls:SettingsCard x:Name="SCKeepRecommend" Header="刷新时保留推荐列表" Description="将新推荐插到列表前面，点击“上次刷新位置”可回到顶部。关闭后刷新会替换旧列表。">
             <ToggleSwitch x:Name="SwitchKeepRecommend" />
+        </controls:SettingsCard>
+        <controls:SettingsCard x:Name="SCRecommendRefreshCount" Header="首页推荐刷新数量"
+                               Description="下拉或点击刷新时，尽量补足过滤和去重后的条数。可设 1–120 条，默认 60 条。">
+            <muxc:NumberBox x:Name="RecommendRefreshCount" Width="160"
+                            AutomationProperties.Name="首页推荐刷新数量"
+                            SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" />
         </controls:SettingsCard>
 
         <controls:SettingsExpander Header="主题" IsExpanded="True">

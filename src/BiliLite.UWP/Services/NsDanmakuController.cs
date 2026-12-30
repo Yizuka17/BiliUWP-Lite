@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.Graphics.Canvas;
-using Microsoft.Graphics.Canvas.Geometry;
+using Microsoft.Graphics.Canvas.Effects;
 using Microsoft.Graphics.Canvas.Text;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Windows.Graphics.Display;
@@ -14,6 +14,7 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
 using AutoMapper;
+using BiliLite.Models.Common;
 using BiliLite.Models.Common.Danmaku;
 using BiliLite.Services.Interfaces;
 using BiliLite.ViewModels.Video;
@@ -29,6 +30,9 @@ namespace BiliLite.Services
         private int m_fontWeight = 400;
         private int m_renderStyle = 2;
         private Danmaku m_danmakuControl;
+        private bool m_paused;
+        private int m_motionBlurFrameRate;
+        private int m_motionBlurStrength;
         private int m_renderBatchVersion;
         private IDictionary<int, List<NSDanmaku.Model.DanmakuModel>> m_danmakuPool;
 
@@ -47,12 +51,9 @@ namespace BiliLite.Services
         public override void Init(FrameworkElement danmakuElement)
         {
             m_danmakuControl = danmakuElement as Danmaku;
-            m_danmakuControl.ItemFactory = model =>
-            {
-                var item = new Grid { Tag = model };
-                DrawDanmakuItem(item, model);
-                return item.Children.Count == 0 ? null : item;
-            };
+            m_motionBlurStrength = (int)SettingService.GetValue<double>(
+                SettingConstants.VideoDanmaku.MOTION_BLUR, SettingConstants.VideoDanmaku.DEFAULT_MOTION_BLUR);
+            m_danmakuControl.ItemFactory = model => DrawDanmakuItem(new Grid { Tag = model }, model);
             m_danmakuControl.DanmakuStyle = (DanmakuBorderStyle)1;
             RefreshPowerMode();
         }
@@ -153,8 +154,12 @@ namespace BiliLite.Services
 
         private void ApplyDanmakuDuration()
         {
-            if (m_danmakuControl != null)
-                m_danmakuControl.DanmakuDuration = Math.Max(1, (int)Math.Round(DanmakuViewModel.Speed / PlaybackRate));
+            if (m_danmakuControl == null) return;
+            var seconds = 10d / (DanmakuViewModel.SpeedMultiplier * PlaybackRate);
+            if (m_danmakuControl.DanmakuDuration == seconds) return;
+            m_danmakuControl.DanmakuDuration = seconds;
+            if (m_motionBlurFrameRate > 0 && m_motionBlurStrength > 0)
+                RepaintVisibleDanmaku(scrollingOnly: true);
         }
 
         public override void SetTopMargin(double topMargin)
@@ -221,14 +226,15 @@ namespace BiliLite.Services
             catch (Exception ex) { GlobalLogger.FromCurrentType().Warn("弹幕绘制失败", ex); }
         }
 
-        private void RepaintVisibleDanmaku()
+        private void RepaintVisibleDanmaku(bool scrollingOnly = false)
         {
             if (DanmakuViewModel.IsHide) return;
             void Visit(DependencyObject node)
             {
                 if (node is Grid item && item.Tag is DanmakuModel model)
                 {
-                    if (model.location != DanmakuLocation.Position && !string.IsNullOrEmpty(model.text))
+                    if (model.location != DanmakuLocation.Position && !string.IsNullOrEmpty(model.text)
+                        && (!scrollingOnly || model.location == DanmakuLocation.Scroll))
                         DrawDanmakuItem(item, model);
                     return;
                 }
@@ -237,7 +243,22 @@ namespace BiliLite.Services
             if (m_danmakuControl != null) Visit(m_danmakuControl);
         }
 
-        private void DrawDanmakuItem(Grid item, DanmakuModel model)
+        public void SetMotionBlurStrength(int value)
+        {
+            if (m_motionBlurStrength == value) return;
+            m_motionBlurStrength = value;
+            if (m_motionBlurFrameRate > 0) RepaintVisibleDanmaku(scrollingOnly: true);
+        }
+
+        private float GetMotionBlurAmount(double travel, double duration, int frameRate, float fontSize)
+        {
+            if (frameRate <= 0 || duration <= 0) return 0;
+            // 按每帧位移调整，满档时也不超过 1.6 DIP 和字号的 6%。
+            var maximum = Math.Min(1.6, fontSize * 0.06);
+            return (float)(Math.Min(travel / duration / frameRate * 0.25, maximum) * m_motionBlurStrength / 100);
+        }
+
+        private Grid DrawDanmakuItem(Grid item, DanmakuModel model)
         {
             try
             {
@@ -252,13 +273,16 @@ namespace BiliLite.Services
                 };
                 using var layout = new CanvasTextLayout(device, model.text, format, 0, 0);
                 var ink = layout.DrawBounds;
-                const float padding = 4;
+                // 调节模糊和暂停时保持图面尺寸相同，防止动画终点漂移。
+                float padding = model.location == DanmakuLocation.Scroll ? 7 : 4;
                 var width = (float)Math.Max(1, Math.Ceiling(ink.Width + padding * 2));
-                var height = (float)Math.Max(1, Math.Ceiling(ink.Height + padding * 2));
-                var source = new CanvasImageSource(device, width, height, dpi);
-                using (var drawing = source.CreateDrawingSession(Colors.Transparent))
+                var height = (float)Math.Max(1, Math.Ceiling(ink.Height + 8));
+                // 新条目测宽后可能仍会追尾。返回空项让调度器跳过，只有绘制错误才回退到默认控件。
+                if (model.location == DanmakuLocation.Scroll && item.Children.Count == 0 &&
+                    !m_danmakuControl.CanPlaceRollingItem(width)) return item;
+                void DrawText(CanvasDrawingSession drawing)
                 {
-                    var x = padding - (float)ink.X; var y = padding - (float)ink.Y;
+                    var x = padding - (float)ink.X; var y = 4 - (float)ink.Y;
                     var border = (model.color.R * 299 + model.color.G * 587 + model.color.B * 114) / 1000 > 70 ? Colors.Black : Colors.White;
                     // Draw glyph runs through DirectWrite. Converting complex custom-font glyphs
                     // into filled paths can produce broken tessellation on some GPUs.
@@ -270,28 +294,63 @@ namespace BiliLite.Services
                                 if (dx != 0 || dy != 0) drawing.DrawTextLayout(layout, x + dx, y + dy, border);
                     drawing.DrawTextLayout(layout, x, y, model.color);
                 }
+                var source = new CanvasImageSource(device, width, height, dpi);
+                var blur = model.location == DanmakuLocation.Scroll
+                    ? GetMotionBlurAmount(m_danmakuControl.ActualWidth + width, m_danmakuControl.DanmakuDuration,
+                        m_motionBlurFrameRate, format.FontSize)
+                    : 0;
+                using (var drawing = source.CreateDrawingSession(Colors.Transparent))
+                {
+                    if (blur > 0)
+                    {
+                        // 生成弹幕图面时只做一次水平模糊，逐帧更新只移动图面。
+                        using var text = new CanvasCommandList(device);
+                        using (var commands = text.CreateDrawingSession()) DrawText(commands);
+                        using var effect = new DirectionalBlurEffect { Source = text, Angle = 0, BlurAmount = blur };
+                        drawing.DrawImage(effect);
+                    }
+                    else DrawText(drawing);
+                }
                 var image = new Image { Source = source, Width = width, Height = height, Stretch = Stretch.Fill };
                 item.Children.Clear(); item.Children.Add(image);
                 item.Width = width; item.Height = height;
+                return item;
             }
-            catch (Exception ex) { GlobalLogger.FromCurrentType().Warn("弹幕绘制失败", ex); }
+            catch (Exception ex)
+            {
+                GlobalLogger.FromCurrentType().Warn("弹幕绘制失败", ex);
+                return null;
+            }
         }
 
         public override void Pause()
         {
+            m_paused = true;
             m_danmakuControl?.PauseDanmaku();
+            SetMotionBlurFrameRate(0);
         }
 
         public override void Resume()
         {
             if (DanmakuViewModel.IsHide) return;
+            m_paused = false;
             RefreshPowerMode();
             m_danmakuControl?.ResumeDanmaku();
         }
 
         public override void RefreshPowerMode()
         {
-            if (!DanmakuViewModel.IsHide) m_danmakuControl?.SetFrameRateLimit(DanmakuPowerMode.FrameRate);
+            if (DanmakuViewModel.IsHide || m_danmakuControl == null) return;
+            var frameRate = DanmakuPowerMode.FrameRate;
+            m_danmakuControl.SetFrameRateLimit(frameRate);
+            SetMotionBlurFrameRate(m_paused || frameRate >= 60 ? 0 : frameRate);
+        }
+
+        private void SetMotionBlurFrameRate(int frameRate)
+        {
+            if (m_motionBlurFrameRate == frameRate) return;
+            m_motionBlurFrameRate = frameRate;
+            if (m_motionBlurStrength > 0) RepaintVisibleDanmaku(scrollingOnly: true);
         }
 
         public override void Dispose()

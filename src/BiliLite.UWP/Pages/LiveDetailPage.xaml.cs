@@ -713,6 +713,7 @@ namespace BiliLite.Pages
                 m_danmakuController.SetFontZoom(DanmuSettingFontZoom.Value);
             });
             //弹幕速度
+            DanmakuNumberSettings.BindBlur(this, DanmakuMotionBlur, m_danmakuController);
             m_danmakuController.SetSpeed(SettingService.GetValue<int>(SettingConstants.Live.SPEED, 10));
             DanmuSettingSpeed.ValueChanged += new RangeBaseValueChangedEventHandler((e, args) =>
             {
@@ -1309,7 +1310,7 @@ namespace BiliLite.Pages
                 MiniControl.Visibility = Visibility.Collapsed;
                 await ApplicationView.GetForCurrentView().TryEnterViewModeAsync(ApplicationViewMode.Default);
                 m_danmakuController.SetFontZoom(SettingService.GetValue<double>(SettingConstants.VideoDanmaku.FONT_ZOOM, 1));
-                m_danmakuController.SetSpeed(SettingService.GetValue<int>(SettingConstants.VideoDanmaku.SPEED, 10));
+                m_danmakuController.SetSpeed(SettingService.GetValue<int>(SettingConstants.Live.SPEED, 10));
                 m_danmakuController.Clear();
                 if (SettingService.GetValue<Visibility>(SettingConstants.VideoDanmaku.SHOW, Visibility.Visible) == Visibility.Visible)
                 {

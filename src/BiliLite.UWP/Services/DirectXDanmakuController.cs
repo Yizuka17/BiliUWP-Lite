@@ -42,7 +42,7 @@ namespace BiliLite.Services
         private double m_fontZoom = 1;
         private double m_area = 1;
         private double m_opacity = 1;
-        private int m_speed = 10;
+        private double RollingSpeedBase => 5 * DanmakuViewModel.SpeedMultiplier * PlaybackRate;
         private bool m_bold = true;
         private double m_outlineSize = 2;
         private bool m_resyncOnShow;
@@ -58,7 +58,6 @@ namespace BiliLite.Services
                 IsHide = false,
                 SizeZoom = 1,
                 Area = 1,
-                Speed = 10,
                 Opacity = 1,
                 Bold = true,
             };
@@ -73,13 +72,13 @@ namespace BiliLite.Services
             }
 
             var configuration = DanmakuConfiguration.CreateDefault();
-            configuration.AutoControlDensity = false;
+            configuration.AutoControlDensity = true;
             configuration.RollingDensity = -1;
             configuration.IsTextBold = m_bold;
             configuration.FontFamilyName = m_fontFamily;
             configuration.FontSizeScale = m_fontZoom;
             configuration.RollingAreaRatio = (float)m_area;
-            configuration.RollingSpeedBase = m_speed / 2.0 * PlaybackRate;
+            configuration.RollingSpeedBase = RollingSpeedBase;
             configuration.TextOpacity = m_opacity;
             configuration.OutlineSize = m_outlineSize;
 
@@ -136,6 +135,7 @@ namespace BiliLite.Services
         public override void HideScroll()
         {
             m_renderer?.SetLayerRenderState(DXLayer.RollingLayerId, false);
+            m_renderer?.SetLayerRenderState(DXLayer.ReverseRollingLayerId, false);
         }
 
         public override void ShowTop()
@@ -151,6 +151,7 @@ namespace BiliLite.Services
         public override void ShowScroll()
         {
             m_renderer?.SetLayerRenderState(DXLayer.RollingLayerId, true);
+            m_renderer?.SetLayerRenderState(DXLayer.ReverseRollingLayerId, true);
         }
 
         public override void SetFont(string fontName)
@@ -182,7 +183,6 @@ namespace BiliLite.Services
         public override void SetSpeed(int speed)
         {
             base.SetSpeed(speed);
-            m_speed = speed;
             UpdateConfiguration();
         }
 
@@ -367,7 +367,7 @@ namespace BiliLite.Services
                 IsTextBold = m_bold,
                 TextOpacity = m_opacity,
                 RollingAreaRatio = (float)m_area,
-                RollingSpeedBase = m_speed / 2.0 * PlaybackRate,
+                RollingSpeedBase = RollingSpeedBase,
                 OutlineSize = m_outlineSize,
             });
         }

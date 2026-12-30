@@ -141,6 +141,30 @@ Check(recommendations.Last() == "bottom" && recommendations.Count(x => x == "mar
 recommendations.Clear();
 MergeRecommendations(new[] { "initial" });
 Check(recommendations.SequenceEqual(new[] { "initial" }), "Initial list has no spurious marker");
+Check(RecommendationRefresh.DefaultCount == 60 && RecommendationRefresh.NormalizeCount(double.NaN) == 60,
+    "A new or cleared refresh count defaults to 60");
+Check(RecommendationRefresh.NormalizeCount(0) == 1 && RecommendationRefresh.NormalizeCount(999) == 120
+    && RecommendationRefresh.NormalizeCount(23.9) == 23, "The refresh target is a bounded integer");
+var requestCount = 0;
+var refreshPages = new Queue<List<string>>(new[]
+{
+    new List<string> { "old1", "new1", "new1" }, new List<string>(),
+    new List<string> { "new1", "new2", "new3", "new4" }
+});
+var collected = await RecommendationRefresh.CollectAsync<string>(3, 5, new[] { "old1" }, x => x,
+    () => Task.FromResult(refreshPages.Dequeue()));
+Check(collected.SequenceEqual(new[] { "new1", "new2", "new3" }), "Skip old and duplicate items and refill past a filtered page");
+var sixty = await RecommendationRefresh.CollectAsync<int>(60, 12, Array.Empty<string>(), x => x.ToString(),
+    () => Task.FromResult(Enumerable.Range(requestCount++ * 10, 10).ToList()));
+Check(sixty.SequenceEqual(Enumerable.Range(0, 60)) && requestCount == 6, "Stop as soon as 60 unique entries arrive");
+requestCount = 0;
+var empty = await RecommendationRefresh.CollectAsync<string>(60, 4, new[] { "repeat" }, x => x,
+    () => { requestCount++; return Task.FromResult(new List<string> { "repeat" }); });
+Check(requestCount == 4 && empty.Count == 0, "Repeated pages cannot cause unbounded requests");
+requestCount = 0;
+var partialRefresh = await RecommendationRefresh.CollectAsync<string>(60, 12, Array.Empty<string>(), x => x,
+    () => Task.FromResult(++requestCount == 1 ? new List<string> { "usable" } : null));
+Check(requestCount == 2 && partialRefresh.SequenceEqual(new[] { "usable" }), "Keep usable cards if a later page fails");
 SettingService.SetValue(SettingConstants.Player.CODEC_PRIORITY, "HEVC → AV1 → AVC");
 Check(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_H264).SequenceEqual(DefaultVideoTypeOptions.GetCodecPriority(PlayUrlCodecMode.DASH_AV1)), "Saved explicit codec order survives preferred-codec changes");
 
@@ -200,6 +224,27 @@ Check(!DanmakuPlaybackTiming.IsBackwardJitter(10000, 9000), "A genuine backward 
 Check(DanmakuPlaybackTiming.IsContinuousAdvance(1000, 7500, 6500, 1), "A delayed update during continuous playback is not a seek");
 Check(!DanmakuPlaybackTiming.IsContinuousAdvance(1000, 7500, 100, 1), "A real forward seek is recognized");
 Check(DanmakuPlaybackTiming.IsContinuousAdvance(1000, 7500, 3250, 2), "Continuity accounts for playback speed");
+var lanes = new BiliLite.DanmakuLayout.DanmakuYSlotManager(60);
+lanes.Begin(1000, 200, -1, null);
+lanes.Occupy(0, 30, 0, 400, 200);
+Check(lanes.TryGetY(30, out var y) && y == 30, "Rolling comments avoid the fixed top row and can fit exactly");
+lanes.Occupy(30, 30, 1, 200, 100);
+Check(!lanes.TryGetY(1, out _), "Full lanes reject a comment instead of choosing a random Y");
+lanes.Begin(1000, 200, -1, null);
+lanes.Occupy(0, 60, -1, 910, 30);
+Check(!lanes.TryGetY(30, out _), "A long comment cannot catch a shorter one before it exits");
+lanes.Begin(1000, 200, -1, null);
+lanes.Occupy(0, 60, -1, 640, 30);
+Check(lanes.TryGetY(30, out y) && y == 0, "A safe gap allows reuse of the lane");
+lanes.Begin(1000, 200, 1, null);
+lanes.Occupy(0, 60, 1, 60, 30);
+Check(!lanes.TryGetY(30, out _), "Reverse rolling uses the trailing edge on the left");
+lanes.Begin(1000, 100, 0, 300);
+lanes.Occupy(270, 30, -1, 250, 100);
+Check(lanes.TryGetY(30, out y) && y == 30, "Bottom comments search upwards from the bottom edge");
+lanes.UpdateLength(18);
+lanes.Begin(1000, 100, 0, null);
+Check(!lanes.TryGetY(19, out _) && lanes.TryGetY(18, out _), "A smaller display area changes lane capacity immediately");
 var behaviorChecks = checks;
 var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 var sources = Path.Combine(root, "src/BiliLite.UWP");

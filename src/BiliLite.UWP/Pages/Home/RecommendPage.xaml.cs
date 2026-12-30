@@ -26,6 +26,7 @@ namespace BiliLite.Pages.Home
     {
         #region Fields
         private readonly RecommendPageViewModel m_viewModel;
+        private Task m_refreshTask = Task.CompletedTask;
 
         #endregion
 
@@ -43,10 +44,12 @@ namespace BiliLite.Pages.Home
 
         #region Public Methods
 
-        public async Task Refresh()
+        public Task Refresh()
         {
-            await m_viewModel.RefreshAsync();
-            if (m_viewModel.Items?.Count > 0) RecommendGridView.ScrollIntoView(m_viewModel.Items[0]);
+            RecommendGridView.ScrollTo(0, disableAnimation: true);
+            // 按钮和快捷键也通过下拉刷新控件发起请求，共用顶部动画和同一次加载。
+            if (m_refreshTask.IsCompleted) RecommendRefreshContainer.RequestRefresh();
+            return m_refreshTask;
         }
 
         public async void ScrollRecover()
@@ -89,12 +92,23 @@ namespace BiliLite.Pages.Home
         private async void RecommendGridView_ItemClick(object sender, ItemClickEventArgs e)
         {
             var data = e.ClickedItem as RecommendItemModel;
+            if (data?.IsRefreshMarker == true)
+            {
+                RecommendGridView.ScrollTo(0);
+                return;
+            }
             await VideoItemClicked(data);
         }
 
+        private async void BtnRefresh_Click(object sender, RoutedEventArgs e) => await Refresh();
+
         private async void RefreshContainer_RefreshRequested(Microsoft.UI.Xaml.Controls.RefreshContainer sender, Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs args)
         {
-            using (args.GetDeferral()) await Refresh();
+            using (args.GetDeferral())
+            {
+                if (m_refreshTask.IsCompleted) m_refreshTask = m_viewModel.RefreshAsync();
+                await m_refreshTask;
+            }
         }
 
         private async void BannerItem_Click(object sender, RoutedEventArgs e)
@@ -191,7 +205,7 @@ namespace BiliLite.Pages.Home
 
         private void BtnTop_Click(object sender, RoutedEventArgs e)
         {
-            RecommendGridView.ScrollIntoView(RecommendGridView.Items[0]);
+            RecommendGridView.ScrollTo(0);
         }
 
         private void BtnList_Click(object sender, RoutedEventArgs e)

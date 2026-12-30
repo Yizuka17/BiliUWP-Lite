@@ -76,14 +76,9 @@ namespace BiliLite.DanmakuFrost
             _render.SetRollingAreaRatio(value);
         }
 
-        /// <summary>
-        /// Default: 5
-        /// speed = value * 0.02
-        /// </summary>
-        /// <param name="value">in [1,10]</param>
-        public void SetRollingSpeed(int value)
+        public void SetRollingSpeedMultiplier(double multiplier)
         {
-            _render.SetRollingSpeed(value);
+            _render.SetRollingSpeedMultiplier(multiplier);
         }
 
         /// <param name="value">in [0,1]</param>

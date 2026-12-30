@@ -86,29 +86,6 @@
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
 
-        <controls:SettingsCard Header="配置管理" ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
-            <controls:SettingsCard.HeaderIcon>
-                <font:FontAwesome Margin="1,0" Icon="Solid_Cog" />
-            </controls:SettingsCard.HeaderIcon>
-            <toolkit:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" Orientation="Horizontal">
-                <Button
-                    x:Name="BtnExportSettings"
-                    Click="BtnExportSettings_OnClick">
-                    导出设置
-                </Button>
-                <Button
-                    x:Name="BtnExportSettingsWithAccount"
-                    Click="BtnExportSettingsWithAccount_OnClick">
-                    导出设置与登录信息
-                </Button>
-                <Button
-                    x:Name="BtnImportSettings"
-                    Click="BtnImportSettings_OnClick">
-                    导入设置
-                </Button>
-            </toolkit:WrapPanel>
-        </controls:SettingsCard>
-
         <!--<controls:SettingsExpander Header="外置插件">
             <controls:SettingsExpander.Items>
                 <Button Click="BtnSettingPlugin_OnClick">设置</Button>

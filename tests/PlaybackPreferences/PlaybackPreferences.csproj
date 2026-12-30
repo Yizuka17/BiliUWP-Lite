@@ -6,6 +6,7 @@
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/ThirdParty/BiliLiteDanmaku/DanmakuDirectX.Shared/DanmakuYSlotManager.cs" Link="DanmakuYSlotManager.cs" />
     <Compile Include="../../src/BiliLite.gRPC/Api/GrpcMessageFrame.cs" Link="GrpcMessageFrame.cs" />
     <Compile Include="../../src/BiliLite.UWP/Models/Common/DefaultVideoTypeOptions.cs" Link="DefaultVideoTypeOptions.cs" />
     <Compile Include="../../src/BiliLite.UWP/Models/Common/Video/TriplePress.cs" Link="TriplePress.cs" />

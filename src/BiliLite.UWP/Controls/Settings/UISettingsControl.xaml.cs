@@ -6,6 +6,7 @@ using Windows.Storage;
 using Windows.Storage.Pickers;
 using BiliLite.Models.Common;
 using BiliLite.Models.Common.Home;
+using BiliLite.Models.Common.Player;
 using BiliLite.Models.Common.Settings;
 using BiliLite.Services;
 using BiliLite.ViewModels.Settings;
@@ -46,6 +47,20 @@ namespace BiliLite.Controls.Settings
             PageFontPicker.Initialize(SettingConstants.UI.FONT_FAMILY, FontCatalog.UiWeightKey);
             SwitchKeepRecommend.IsOn = SettingService.GetValue(SettingConstants.UI.KEEP_RECOMMEND_ON_REFRESH, true);
             SwitchKeepRecommend.Toggled += (_, _) => SettingService.SetValue(SettingConstants.UI.KEEP_RECOMMEND_ON_REFRESH, SwitchKeepRecommend.IsOn);
+            RecommendRefreshCount.Minimum = RecommendationRefresh.MinimumCount;
+            RecommendRefreshCount.Maximum = RecommendationRefresh.MaximumCount;
+            RecommendRefreshCount.Value = RecommendationRefresh.NormalizeCount(SettingService.GetValue(
+                SettingConstants.UI.RECOMMEND_REFRESH_COUNT, RecommendationRefresh.DefaultCount));
+            RecommendRefreshCount.ValueChanged += (box, args) =>
+            {
+                var count = RecommendationRefresh.NormalizeCount(args.NewValue);
+                if (args.NewValue != count)
+                {
+                    box.Value = count;
+                    return;
+                }
+                SettingService.SetValue(SettingConstants.UI.RECOMMEND_REFRESH_COUNT, count);
+            };
             //主题
             cbTheme.SelectedIndex = SettingService.GetValue<int>(SettingConstants.UI.THEME, 0);
             cbTheme.Loaded += new RoutedEventHandler((sender, e) =>

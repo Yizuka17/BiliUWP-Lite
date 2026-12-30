@@ -21,8 +21,6 @@ namespace DanmakuDirectX
     internal sealed partial class DanmakuRenderEngine : IDisposable
     {
         private const float TopBottomDurationMs = 3000f;
-        private const float RollingSpeedWidthFactor = 0.0015f;
-        private const float RollingSpeedWidthCap = 0.2f;
         private const int MaxDanmakuSize = 16384;
 
         private enum CommandKind
@@ -707,7 +705,6 @@ namespace DanmakuDirectX
             }
 
             var items = layer.Items;
-            var slotManager = layer.YSlotManager;
             var canvasWidth = _canvasWidth;
             var canvasHeight = _canvasHeight;
             var count = 0;
@@ -729,11 +726,6 @@ namespace DanmakuDirectX
                 {
                     case DanmakuMode.Rolling:
                         item.X -= _frameElapsedMs * AdjustRollingSpeed(item.Width);
-                        if (item.NeedToReleaseYSlot && item.X < canvasWidth - item.Width - 48f)
-                        {
-                            slotManager.ReleaseYSlot(item.Id, (uint)item.StartY);
-                            item.NeedToReleaseYSlot = false;
-                        }
 
                         if (item.X < -item.Width * 1.2f)
                         {
@@ -744,11 +736,6 @@ namespace DanmakuDirectX
 
                     case DanmakuMode.ReverseRolling:
                         item.X += _frameElapsedMs * AdjustRollingSpeed(item.Width);
-                        if (item.NeedToReleaseYSlot && item.X > 48f)
-                        {
-                            slotManager.ReleaseYSlot(item.Id, (uint)item.StartY);
-                            item.NeedToReleaseYSlot = false;
-                        }
 
                         if (item.X >= canvasWidth)
                         {
@@ -764,11 +751,6 @@ namespace DanmakuDirectX
                         if (durationMs > maxDuration)
                         {
                             remove = true;
-                            if (item.NeedToReleaseYSlot)
-                            {
-                                slotManager.ReleaseYSlot(item.Id, (uint)item.StartY);
-                                item.NeedToReleaseYSlot = false;
-                            }
                         }
 
                         break;
@@ -853,19 +835,13 @@ namespace DanmakuDirectX
 
         private float AdjustRollingSpeed(float width)
         {
-            var factor = Math.Min(width * RollingSpeedWidthFactor, RollingSpeedWidthCap) + 1f;
-            return _configState.RollingSpeed * factor;
+            return _configState.RollingSpeed * BiliLite.DanmakuLayout.DanmakuYSlotManager.SpeedFactor(width);
         }
 
         private void RemoveItemAt(RenderLayer layer, int index)
         {
             var item = layer.Items[index];
 
-            if (item.NeedToReleaseYSlot)
-            {
-                layer.YSlotManager.ReleaseYSlot(item.Id, (uint)item.StartY);
-                item.NeedToReleaseYSlot = false;
-            }
 
             if (item.HasTexture)
             {

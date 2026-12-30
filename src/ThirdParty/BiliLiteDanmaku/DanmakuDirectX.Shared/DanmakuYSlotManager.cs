@@ -2,126 +2,69 @@
 //   src/Danmaku.Core/DanmakuYSlotManager.cs —— 结构与算法沿用上游，命名与线程模型按本仓库调整。
 using System;
 
-namespace DanmakuDirectX
+namespace BiliLite.DanmakuLayout
 {
-    /// <summary>
-    /// Y 轴槽位管理器：把画布纵向按像素切成槽位，保证同层弹幕不重叠。
-    /// 槽位按弹幕高度整体占用，弹幕滚出安全区后释放。
-    /// </summary>
+    // 寒霜和 DirectX 共用。只在新弹幕入场时检查活跃项，复用缓冲区，不在每帧扫描轨道。
     internal sealed class DanmakuYSlotManager
     {
-        private readonly Random _random = new Random();
-        private Slot[] _slots = new Slot[0];
-        private readonly object _sync = new object();
+        private volatile int _length;
+        private int[] _occupiedUntil = new int[0];
+        private int _limit;
+        private float _bottom;
+        private float _canvasWidth;
+        private float _speedFactor;
+        private int _direction;
 
-        public DanmakuYSlotManager(uint length)
+        public DanmakuYSlotManager(uint length) => UpdateLength(length);
+        public void UpdateLength(uint length) => _length = (int)length;
+
+        public static float SpeedFactor(float width) => 1f + Math.Min(width * 0.0015f, 0.2f);
+
+        // direction 取 -1（向左）、1（向右）或 0（固定）。底部弹幕改从底边向上找空位。
+        public void Begin(float canvasWidth, float width, int direction, float? bottom)
         {
-            _slots = new Slot[length];
+            _canvasWidth = canvasWidth;
+            _speedFactor = SpeedFactor(width);
+            _direction = direction;
+            _bottom = bottom ?? 0;
+            _limit = bottom.HasValue ? Math.Max(0, Math.Min(_length, (int)_bottom)) : _length;
+            if (_occupiedUntil.Length < _limit) _occupiedUntil = new int[_limit];
+            else Array.Clear(_occupiedUntil, 0, _limit);
         }
 
-        public int Length
+        public void Occupy(float top, float height, int direction, float x, float width)
         {
-            get { return _slots.Length; }
-        }
-
-        /// <summary>
-        /// 调整槽位数量（画布尺寸变化时调用）。
-        /// </summary>
-        public void UpdateLength(uint newLength)
-        {
-            lock (_sync)
+            if (direction != 0 && direction == _direction)
             {
-                if (_slots.Length == (int)newLength)
-                {
-                    return;
-                }
-
-                _slots = new Slot[newLength];
+                // 前一条尾部完全离屏前，后发的较长弹幕也不能追上它。
+                var remaining = direction < 0 ? x + width : _canvasWidth - x;
+                var gap = _canvasWidth - remaining;
+                if (gap >= 12 && gap >= 12 + remaining * (_speedFactor / SpeedFactor(width) - 1)) return;
             }
+
+            if (_bottom > 0) top = _bottom - top - height;
+            var start = Math.Max(0, (int)Math.Floor(top));
+            if (start >= _limit) return;
+            var end = (int)Math.Ceiling(top + height);
+            _occupiedUntil[start] = Math.Max(_occupiedUntil[start], end);
         }
 
-        /// <summary>
-        /// 申请一段高度为 <paramref name="height"/> 的槽位。
-        /// </summary>
-        /// <param name="danmakuId">占用者标识。</param>
-        /// <param name="height">需要的高度（像素）。</param>
-        /// <param name="y">分配到的起始 Y。</param>
-        /// <returns>true 表示找到空闲槽位；false 表示已满，返回的是随机 Y。</returns>
-        public bool GetY(uint danmakuId, uint height, out uint y)
+        public bool TryGetY(float height, out float y)
         {
-            lock (_sync)
+            y = 0;
+            if (height <= 0 || height > _limit) return false;
+            var start = 0;
+            for (int i = 0; i < _limit; i++)
             {
-                var length = _slots.Length;
-
-                if (height == 0 || height > (uint)length)
+                start = Math.Max(start, _occupiedUntil[i]);
+                if (start + height > _limit) break;
+                if (i + 1 - start >= height)
                 {
-                    y = 0;
-                    return false;
-                }
-
-                var index = 0;
-                while (index + height <= (uint)length)
-                {
-                    var found = true;
-                    for (uint i = 0; i < height; i++)
-                    {
-                        if (_slots[index + i].Length > 0)
-                        {
-                            found = false;
-                            index = (int)(index + i + _slots[index + i].Length);
-                            break;
-                        }
-                    }
-
-                    if (found)
-                    {
-                        _slots[index].Id = danmakuId;
-                        _slots[index].Length = height;
-                        y = (uint)index;
-                        return true;
-                    }
-                }
-
-                var max = length - (int)height;
-                y = max > 0 ? (uint)_random.Next(0, max) : 0u;
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// 释放槽位。
-        /// </summary>
-        public void ReleaseYSlot(uint danmakuId, uint y)
-        {
-            lock (_sync)
-            {
-                if (y < _slots.Length && _slots[y].Id == danmakuId)
-                {
-                    _slots[y].Id = 0;
-                    _slots[y].Length = 0;
+                    y = start;
+                    return true;
                 }
             }
-        }
-
-        /// <summary>
-        /// 清空所有槽位。
-        /// </summary>
-        public void Clear()
-        {
-            lock (_sync)
-            {
-                for (var i = 0; i < _slots.Length; i++)
-                {
-                    _slots[i].Id = 0;
-                    _slots[i].Length = 0;
-                }
-            }
-        }
-
-        private struct Slot
-        {
-            public uint Id;
-            public uint Length;
+            return false;
         }
     }
 }

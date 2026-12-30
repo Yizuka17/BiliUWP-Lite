@@ -88,6 +88,11 @@
                 Value="0" />
         </controls:SettingsCard>
 
+        <controls:SettingsCard Header="省电模式弹幕水平模糊" Description="仅 NSDanmaku 的 30 帧滚动弹幕生效。范围 0–100，默认 60，0 关闭。暂停和 60 帧时保持清晰。">
+            <controls1:NumberBox x:Name="DanmakuMotionBlur" Width="200" SmallChange="5"
+                AutomationProperties.Name="省电模式弹幕水平模糊" SpinButtonPlacementMode="Inline" />
+        </controls:SettingsCard>
+
         <controls:SettingsCard Description="仅「寒霜弹幕使」与「寒霜弹幕使(DirectX)」可启用" Header="调试模式">
             <controls:SettingsCard.HeaderIcon>
                 <font:FontAwesome Icon="Solid_ListOl" />

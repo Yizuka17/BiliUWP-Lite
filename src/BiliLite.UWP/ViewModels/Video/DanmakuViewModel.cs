@@ -18,7 +18,9 @@ namespace BiliLite.ViewModels.Video
 
         public double SizeZoom { get; set; }
 
-        public int Speed { get; set; }
+        public int Speed { get; set; } = 10;
+        public double SpeedMultiplier => Speed / 10d;
+        public string SpeedLabel => $"{Speed}（{SpeedMultiplier:0.0}×）";
 
         public double Opacity { get; set; }
 

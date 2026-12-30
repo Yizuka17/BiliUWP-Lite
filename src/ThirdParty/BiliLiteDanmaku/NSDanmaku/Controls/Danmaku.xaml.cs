@@ -130,22 +130,23 @@ namespace NSDanmaku.Controls
         /// <summary>
         /// 滚动弹幕动画持续时间,单位:秒,越小弹幕移动速度越快
         /// </summary>
-        public int DanmakuDuration
+        public double DanmakuDuration
         {
-            get { return (int)GetValue(DanmakuDurationProperty); }
+            get { return (double)GetValue(DanmakuDurationProperty); }
             set { SetValue(DanmakuDurationProperty, value); }
         }
 
         public static readonly DependencyProperty DanmakuDurationProperty =
-            DependencyProperty.Register("DanmakuDuration", typeof(int), typeof(Danmaku), new PropertyMetadata(10, OnDanmakuDurationChanged));
+            DependencyProperty.Register("DanmakuDuration", typeof(double), typeof(Danmaku), new PropertyMetadata(10d, OnDanmakuDurationChanged));
         private static void OnDanmakuDurationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            var value = Convert.ToInt32(e.NewValue);
-            if (value <= 0)
+            var value = (double)e.NewValue;
+            if (!(value > 0) || double.IsInfinity(value))
             {
-                value = 1;
+                ((Danmaku)d).DanmakuDuration = 1;
+                return;
             }
-           ((Danmaku)d).SetDanmakuDuration(value);
+            ((Danmaku)d).UpdateRollingDuration(TimeSpan.FromSeconds(value));
         }
         public void SetDanmakuDuration(int value)
         {
@@ -267,105 +268,68 @@ namespace NSDanmaku.Controls
                 grid_Scroll.RowDefinitions.Add(new RowDefinition());
             }
         }
-        private int GetTopAvailableRow()
+        private readonly HashSet<int> fixedRows = new HashSet<int>();
+        private int GetFixedRow(bool bottom)
         {
-
-            var max = grid_Top.RowDefinitions.Count/2;
-
-            for (int i = 0; i < max; i++)
+            var count = grid_Scroll.RowDefinitions.Count;
+            for (int i = 0; i < count / 2; i++)
             {
-
-                var row = grid_Top.Children.FirstOrDefault(x=>Grid.GetRow((x as Grid)) == i);
-                if (row!=null)
-                {
-                    continue;
-                }
-                else
-                {
-                    return i;
-                }
-
+                int row = bottom ? count - i - 1 : i;
+                if (fixedRows.Contains(row)) continue;
+                if (!rollingRows.TryGetValue(row, out var items) || items.Count == 0) return row;
             }
             return -1;
         }
-        private int GetBottomAvailableRow()
+
+        private readonly Dictionary<int, List<Grid>> rollingRows = new Dictionary<int, List<Grid>>();
+
+        private void AddRollingItem(Grid item)
         {
+            // 加入已加载的滚动层后，下一次布局前 DesiredSize 可能会被清零。
+            item.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var measuredWidth = item.DesiredSize.Width;
+            if (measuredWidth <= 0) return;
 
-            var max = grid_Bottom.RowDefinitions.Count/2;
-            for (int i = 1; i <= max; i++)
-            {
-                var rowNum = grid_Bottom.RowDefinitions.Count - i;
-                var row = grid_Bottom.Children.FirstOrDefault(x => Grid.GetRow((x as Grid)) == rowNum);
-                if (row != null)
-                {
-                    continue;
-                }
-                else
-                {
-                    return rowNum;
-                }
-            }
-            //for (int i = grid_Bottom.RowDefinitions.Count; i >= 0; i--)
-            //{
-            //    var row = grid_Bottom.Children.FirstOrDefault(x => Grid.GetRow((x as Grid)) == i);
-            //    if (row != null)
-            //    {
-            //        continue;
-            //    }
-            //    else
-            //    {
-            //        if (i>=max)
-            //        {
-            //            return i;
-            //        }
-
-            //    }
-
-            //}
-            return -1;
+            var row = GetScrollAvailableRow(measuredWidth);
+            if (row < 0) return;
+            Grid.SetRow(item, row);
+            item.HorizontalAlignment = HorizontalAlignment.Left;
+            item.VerticalAlignment = VerticalAlignment.Center;
+            item.RenderTransform = new TranslateTransform { X = gv.ActualWidth };
+            grid_Scroll.Children.Add(item);
+            if (!rollingRows.TryGetValue(row, out var items))
+                rollingRows[row] = items = new List<Grid>();
+            items.Add(item);
+            StartRollingAnimation(item, measuredWidth);
         }
-        private int GetScrollAvailableRow(Grid item)
+
+        public bool CanPlaceRollingItem(double width) =>
+            grid_Scroll.Visibility == Visibility.Visible && GetScrollAvailableRow(width) >= 0;
+
+        private int GetScrollAvailableRow(double newWidth)
         {
             var width = grid_Scroll.ActualWidth;
-            //计算弹幕尺寸
-            item.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var newWidth = item.DesiredSize.Width;
-            if (newWidth <= 0) return -1;
-
             var max = grid_Scroll.RowDefinitions.Count*DanmakuArea;
 
             for (int i = 0; i < max; i++)
             {
-                //1、检查当前行是否存在弹幕
-                var lastItem=grid_Scroll.Children.LastOrDefault(x => Grid.GetRow((x as Grid)) == i);
-                if (lastItem == null)
+                if (fixedRows.Contains(i)) continue;
+                if (!rollingRows.TryGetValue(i, out var items) || items.Count == 0)
                 {
                     return i;
                 }
 
-                var lastWidth = lastItem.DesiredSize.Width;
+                var lastItem = items[items.Count - 1];
+                var lastWidth = lastItem.Width > 0 ? lastItem.Width : lastItem.DesiredSize.Width;
+                if (lastWidth <= 0) continue;
                 var lastX = (lastItem.RenderTransform as TranslateTransform).X;
 
-                //2、前弹幕必须已经完全从右侧移动完毕
-                if (lastX > width- lastWidth)
-                {
-                    continue;
-                }
-                //3、后弹幕速度小于等于前弹幕速度
-                var lastSpeed = (lastWidth + width) / DanmakuDuration;
-                var newSpeed = (newWidth + width) / DanmakuDuration;
-                if (newSpeed<= lastSpeed)
-                {
+                // 既要能完整入场，也要给前一条留出完全退场的时间。
+                var remaining = lastX + lastWidth;
+                var gap = width - remaining;
+                if (gap < 8) continue;
+                if (newWidth <= lastWidth || remaining * (width + newWidth) <= (width - 8) * (width + lastWidth))
                     return i;
-                }
-                //4、弹幕移动期间不会重叠
-                var runDistance =width- lastX;
-                var t1 = (runDistance - newWidth) / (newSpeed - lastSpeed);
-                var t2 = lastX / lastSpeed;
-                if (t1 > t2)
-                {
-                    return i;
-                }
             }
             return -1;
         }
@@ -410,28 +374,7 @@ namespace NSDanmaku.Controls
                 location = DanmakuLocation.Scroll,
                 size = 25
             };
-            int generation = clearGeneration;
-            Grid grid = await CreateNewDanmuControl(m);
-            if (generation != clearGeneration) return;
-            if (own)
-            {
-                grid.BorderBrush = new SolidColorBrush(color.Value);
-                grid.BorderThickness = new Thickness(1);
-            }
-            var r = GetScrollAvailableRow(grid);
-            if (r == -1)
-            {
-                return;
-            }
-            Grid.SetRow(grid, r);
-            grid.HorizontalAlignment = HorizontalAlignment.Left;
-            grid.VerticalAlignment = VerticalAlignment.Center;
-            grid_Scroll.Children.Add(grid);
-
-            TranslateTransform moveTransform = new TranslateTransform();
-            moveTransform.X = gv.ActualWidth;
-            grid.RenderTransform = moveTransform;
-            StartRollingAnimation(grid);
+            await AddScrollDanmu(m, own);
         }
         /// <summary>
         /// 添加一条弹幕
@@ -469,33 +412,18 @@ namespace NSDanmaku.Controls
         /// <param name="own">是否自己发送的</param>
         public async Task AddScrollDanmu(DanmakuModel m, bool own)
         {
+            // 连最短的弹幕也无法入场时，跳过 Win2D 排版和绘制。测量后仍按真实宽度检查追尾。
+            if (!CanPlaceRollingItem(0)) return;
             int generation = clearGeneration;
             Grid grid = await CreateNewDanmuControl(m);
-            if (generation != clearGeneration) return;
+            if (generation != clearGeneration || grid.Children.Count == 0) return;
 
             if (own)
             {
                 grid.BorderBrush = new SolidColorBrush(m.color);
                 grid.BorderThickness = new Thickness(1);
             }
-            var r = GetScrollAvailableRow(grid);
-            if (r == -1)
-            {
-                grid = null;
-                return;
-            }
-
-            Grid.SetRow(grid, r);
-            grid.HorizontalAlignment = HorizontalAlignment.Left;
-            grid.VerticalAlignment = VerticalAlignment.Center;
-            grid_Scroll.Children.Add(grid);
-
-            TranslateTransform moveTransform = new TranslateTransform();
-            moveTransform.X = gv.ActualWidth;
-            grid.RenderTransform = moveTransform;
-            StartRollingAnimation(grid);
-
-
+            AddRollingItem(grid);
         }
 
         /// <summary>
@@ -504,24 +432,7 @@ namespace NSDanmaku.Controls
         /// <param name="m">参数</param>
         public void AddScrollImageDanmu(BitmapImage m)
         {
-            Grid grid = null;
-            grid = DanmakuItemControl.CreateImageControl(m);
-            var r = GetScrollAvailableRow(grid);
-            if (r == -1)
-            {
-                return;
-            }
-            Grid.SetRow(grid, r);
-            grid.HorizontalAlignment = HorizontalAlignment.Left;
-            grid.VerticalAlignment = VerticalAlignment.Center;
-            grid_Scroll.Children.Add(grid);
-
-            TranslateTransform moveTransform = new TranslateTransform();
-            moveTransform.X = gv.ActualWidth;
-            grid.RenderTransform = moveTransform;
-            StartRollingAnimation(grid);
-
-
+            AddRollingItem(DanmakuItemControl.CreateImageControl(m));
         }
         /// <summary>
         ///  添加顶部弹幕
@@ -530,7 +441,7 @@ namespace NSDanmaku.Controls
         /// <param name="own">是否自己发送的</param>
         public async Task AddTopDanmu(DanmakuModel m, bool own)
         {
-
+            if (grid_Top.Visibility != Visibility.Visible || GetFixedRow(false) < 0) return;
             int generation = clearGeneration;
 
             Grid grid = await CreateNewDanmuControl(m);
@@ -542,7 +453,7 @@ namespace NSDanmaku.Controls
                 grid.BorderThickness = new Thickness(1);
             }
 
-            var r = GetTopAvailableRow();
+            var r = GetFixedRow(false);
             if (r == -1)
             {
                 return;
@@ -552,6 +463,7 @@ namespace NSDanmaku.Controls
             grid.VerticalAlignment = VerticalAlignment.Top;
             Grid.SetRow(grid, r);
             grid_Top.Children.Add(grid);
+            fixedRows.Add(r);
 
 
             //创建空转换动画
@@ -576,6 +488,7 @@ namespace NSDanmaku.Controls
         /// <param name="own">是否自己发送的</param>
         public async Task AddBottomDanmu(DanmakuModel m, bool own)
         {
+            if (grid_Bottom.Visibility != Visibility.Visible || GetFixedRow(true) < 0) return;
             int generation = clearGeneration;
             Grid grid = await CreateNewDanmuControl(m);
             if (generation != clearGeneration) return;
@@ -586,13 +499,14 @@ namespace NSDanmaku.Controls
             }
             grid.HorizontalAlignment = HorizontalAlignment.Center;
             grid.VerticalAlignment = VerticalAlignment.Top;
-            var row = GetBottomAvailableRow();
+            var row = GetFixedRow(true);
             if (row == -1)
             {
                 return;
             }
             Grid.SetRow(grid, row);
             grid_Bottom.Children.Add(grid);
+            fixedRows.Add(row);
 
 
             //创建空转换动画

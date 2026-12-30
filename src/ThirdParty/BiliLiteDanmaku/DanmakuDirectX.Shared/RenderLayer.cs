@@ -1,6 +1,7 @@
 // 派生自 Richasy/danmaku-kernel（MIT，Copyright (c) Richasy）：
 //   src/Danmaku.Core/Models/RenderLayer.cs、Models/DanmakuDirectXRenderItem.cs —— 结构与算法沿用上游，命名与线程模型按本仓库调整。
 using System;
+using BiliLite.DanmakuLayout;
 using SharpDX.Direct2D1;
 using SharpDX.DirectWrite;
 using DWriteTextLayout = SharpDX.DirectWrite.TextLayout;
@@ -15,9 +16,6 @@ namespace DanmakuDirectX
     {
         /// <summary>原始数据。</summary>
         public DanmakuItem Item;
-
-        /// <summary>槽位占用 / 释放用的标识（取文本哈希）。</summary>
-        public uint Id;
 
         /// <summary>实际字号（已乘 DPI 缩放与全局字号系数）。</summary>
         public float FontSize;
@@ -61,9 +59,6 @@ namespace DanmakuDirectX
         /// <summary>是否已经记录首次上屏时间。</summary>
         public volatile bool IsFirstRenderTimeSet;
 
-        /// <summary>是否需要释放 Y 槽位。</summary>
-        public volatile bool NeedToReleaseYSlot;
-
         /// <summary>透明度覆盖（&lt;0 表示使用全局配置）。</summary>
         public float OpacityOverride = -1f;
 
@@ -102,7 +97,6 @@ namespace DanmakuDirectX
             Bitmap = null;
             Key = default(TextureKey);
             HasTexture = false;
-            Id = 0;
             FontSize = 0f;
             Width = 0f;
             Height = 0f;
@@ -116,7 +110,6 @@ namespace DanmakuDirectX
             TranslationSpeedY = 0f;
             FirstRenderTime = TimeSpan.Zero;
             IsFirstRenderTimeSet = false;
-            NeedToReleaseYSlot = false;
             OpacityOverride = -1f;
             BitmapOffset = 0f;
         }
@@ -197,7 +190,6 @@ namespace DanmakuDirectX
             }
 
             Items.Clear();
-            YSlotManager.Clear();
         }
     }
 }

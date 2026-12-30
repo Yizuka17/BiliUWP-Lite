@@ -12,6 +12,9 @@ namespace BiliLite.Models.Common
             [SettingKey(typeof(bool))]
             public const string KEEP_RECOMMEND_ON_REFRESH = "KeepRecommendOnRefresh";
 
+            [SettingKey(typeof(int))]
+            public const string RECOMMEND_REFRESH_COUNT = "RecommendRefreshCount";
+
             /// <summary>
             /// 加载原图
             /// </summary>
@@ -716,6 +719,9 @@ namespace BiliLite.Models.Common
             /// </summary>
             [SettingKey(typeof(double))]
             public const string MAX_NUM = "VideoDanmuMaxNum";
+            [SettingKey(typeof(double))]
+            public const string MOTION_BLUR = "NsDanmakuMotionBlur";
+            public const int DEFAULT_MOTION_BLUR = 60;
             /// <summary>
             /// 弹幕云屏蔽等级
             /// </summary>

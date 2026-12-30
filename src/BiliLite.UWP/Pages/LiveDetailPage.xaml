@@ -798,13 +798,15 @@
                                                             StepFrequency="0.05"
                                                             Value="{x:Bind Path=m_danmakuController.DanmakuViewModel.SizeZoom, Mode=OneWay}" />
                                                         <TextBlock Margin="0,4,0,0">
-                                                            弹幕速度<Run Text="{x:Bind Path=m_danmakuController.DanmakuViewModel.Speed, Mode=OneWay, Converter={StaticResource NumberToStringConvert}}" /></TextBlock>
+                                                            弹幕速度 <Run Text="{x:Bind Path=m_danmakuController.DanmakuViewModel.SpeedLabel, Mode=OneWay}" /></TextBlock>
                                                         <Slider
                                                             x:Name="DanmuSettingSpeed"
                                                             Maximum="25"
                                                             Minimum="1"
                                                             StepFrequency="1"
                                                             Value="{x:Bind Path=m_danmakuController.DanmakuViewModel.Speed, Mode=OneWay}" />
+                                                        <muxc:NumberBox x:Name="DanmakuMotionBlur" Margin="0,4,0,8"
+                                                            Header="省电模式水平模糊（0–100）" SmallChange="5" SpinButtonPlacementMode="Inline" />
                                                         <TextBlock Margin="0,4,0,0">
                                                             弹幕透明度<Run Text="{x:Bind Path=m_danmakuController.DanmakuViewModel.Opacity, Mode=OneWay, Converter={StaticResource NumberToStringConvert}}" /></TextBlock>
                                                         <Slider

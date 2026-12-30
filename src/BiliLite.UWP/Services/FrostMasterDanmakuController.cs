@@ -41,7 +41,7 @@ namespace BiliLite.Services
         {
             m_danmakuCanvas = danmakuElement as CanvasAnimatedControl;
             m_danmakuMaster = new DanmakuFrostMaster(m_danmakuCanvas);
-            m_danmakuMaster.SetAutoControlDensity(false);
+            m_danmakuMaster.SetAutoControlDensity(true);
             m_danmakuMaster.SetRollingDensity(-1);
             m_danmakuMaster.SetIsTextBold(true);
             m_danmakuMaster.SetBorderColor(Colors.Blue);
@@ -91,6 +91,7 @@ namespace BiliLite.Services
         public override void HideScroll()
         {
             m_danmakuMaster.SetLayerRenderState(DanmakuDefaultLayerDef.RollingLayerId, false);
+            m_danmakuMaster.SetLayerRenderState(DanmakuDefaultLayerDef.ReverseRollingLayerId, false);
         }
 
         public override void ShowTop()
@@ -106,6 +107,7 @@ namespace BiliLite.Services
         public override void ShowScroll()
         {
             m_danmakuMaster.SetLayerRenderState(DanmakuDefaultLayerDef.RollingLayerId, true);
+            m_danmakuMaster.SetLayerRenderState(DanmakuDefaultLayerDef.ReverseRollingLayerId, true);
         }
 
         public override void SetFontWeight(int weight) => m_danmakuMaster?.SetFontWeight(weight);
@@ -124,8 +126,7 @@ namespace BiliLite.Services
         public override void SetSpeed(int speed)
         {
             base.SetSpeed(speed);
-            speed /= 2;
-            m_danmakuMaster.SetRollingSpeed(speed);
+            m_danmakuMaster.SetRollingSpeedMultiplier(DanmakuViewModel.SpeedMultiplier);
         }
 
         public override void SetTopMargin(double topMargin)
@@ -151,12 +152,6 @@ namespace BiliLite.Services
             base.SetArea(area);
             m_danmakuMaster.SetRollingAreaRatio((int)(area*10));
         }
-
-        //public override void SetDensity(int density)
-        //{
-        //    base.SetDensity(density);
-        //    //m_danmakuMaster.SetRollingDensity(density-1);
-        //}
 
         public override void Load(IEnumerable danmakuList)
         {

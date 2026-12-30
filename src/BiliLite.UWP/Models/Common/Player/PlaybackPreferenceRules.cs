@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace BiliLite.Models.Common.Player
 {
@@ -74,6 +75,33 @@ namespace BiliLite.Models.Common.Player
 
     public static class RecommendationRefresh
     {
+        public const int MinimumCount = 1;
+        public const int DefaultCount = 60;
+        public const int MaximumCount = 120;
+
+        public static int NormalizeCount(double count) =>
+            double.IsNaN(count) ? DefaultCount : (int)Math.Max(MinimumCount, Math.Min(MaximumCount, count));
+
+        public static async Task<List<T>> CollectAsync<T>(int target, int maxPages, IEnumerable<string> existing,
+            Func<T, string> key, Func<Task<List<T>>> nextPage)
+        {
+            var seen = new HashSet<string>(existing);
+            var fresh = new List<T>(target);
+            for (int i = 0; i < maxPages; i++)
+            {
+                var page = await nextPage();
+                // null 表示请求失败或没有后续页。整页都被过滤时仍可继续翻页。
+                if (page == null) break;
+                foreach (var item in page)
+                {
+                    if (!seen.Add(key(item))) continue;
+                    fresh.Add(item);
+                    if (fresh.Count == target) return fresh;
+                }
+            }
+            return fresh;
+        }
+
         public static void Merge<T>(IList<T> items, IEnumerable<T> incoming, Func<T, string> key,
             Func<T, bool> isMarker, Func<T> createMarker, bool prepend)
         {
@@ -82,7 +110,12 @@ namespace BiliLite.Models.Common.Player
             if (!prepend) { foreach (var item in fresh) items.Add(item); return; }
             if (fresh.Count == 0) return;
             for (var i = items.Count - 1; i >= 0; i--) if (isMarker(items[i])) items.RemoveAt(i);
-            if (items.Count > 0) items.Insert(0, createMarker());
+            if (items.Count > 0) fresh.Add(createMarker());
+            if (items is List<T> list)
+            {
+                list.InsertRange(0, fresh);
+                return;
+            }
             for (var i = fresh.Count - 1; i >= 0; i--) items.Insert(0, fresh[i]);
         }
     }

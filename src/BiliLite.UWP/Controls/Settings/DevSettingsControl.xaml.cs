@@ -8,8 +8,6 @@ using Microsoft.Toolkit.Uwp.Helpers;
 using Newtonsoft.Json;
 using System;
 using System.Collections.ObjectModel;
-using System.Threading.Tasks;
-using Windows.ApplicationModel.Core;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.UI.Xaml;
@@ -22,7 +20,6 @@ namespace BiliLite.Controls.Settings
 {
     public sealed partial class DevSettingsControl : UserControl
     {
-        private static readonly ILogger _logger = GlobalLogger.FromCurrentType();
         private readonly DevSettingsControlViewModel m_viewModel;
         private readonly PluginService m_pluginService;
         private readonly IMapper m_mapper;
@@ -93,53 +90,6 @@ namespace BiliLite.Controls.Settings
             SettingService.SetValue(SettingConstants.Other.REQUEST_BUILD, build);
             RequestBuildTextBox.Text = build;
             NotificationShowExtensions.ShowMessageToast("已恢复默认");
-        }
-
-        private async void BtnExportSettings_OnClick(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                var exportService = App.ServiceProvider.GetRequiredService<SettingsImportExportService>();
-                await exportService.ExportSettings();
-            }
-            catch (Exception ex)
-            {
-                _logger.Error("导出失败", ex);
-                NotificationShowExtensions.ShowMessageToast("导出失败，已记录错误");
-            }
-        }
-
-        private async void BtnImportSettings_OnClick(object sender, RoutedEventArgs e)
-        {
-            var importService = App.ServiceProvider.GetRequiredService<SettingsImportExportService>();
-            if (!await importService.ImportSettings())
-            {
-                return;
-            }
-
-            NotificationShowExtensions.ShowMessageToast("导入成功，正在重启应用");
-            // 等用户看提示
-            await Task.Delay(3000);
-            var result = await CoreApplication.RequestRestartAsync("");
-
-            if (result == AppRestartFailureReason.NotInForeground || result == AppRestartFailureReason.Other)
-            {
-                NotificationShowExtensions.ShowMessageToast("重启失败，请手动重启应用");
-            }
-        }
-
-        private async void BtnExportSettingsWithAccount_OnClick(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                var exportService = App.ServiceProvider.GetRequiredService<SettingsImportExportService>();
-                await exportService.ExportSettingsWithAccount();
-            }
-            catch (Exception ex)
-            {
-                _logger.Error("导出失败", ex);
-                NotificationShowExtensions.ShowMessageToast("导出失败，已记录错误");
-            }
         }
 
         private async void BtnOpenLogFolder_OnClick(object sender, RoutedEventArgs e)

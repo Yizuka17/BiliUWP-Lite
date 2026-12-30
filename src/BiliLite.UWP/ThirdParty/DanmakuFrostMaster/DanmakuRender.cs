@@ -1,3 +1,4 @@
+using BiliLite.DanmakuLayout;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Effects;
 using Microsoft.Graphics.Canvas.Geometry;
@@ -54,7 +55,7 @@ namespace BiliLite.DanmakuFrost
         private double _elapsedSinceDrawMs;
         public void SetPlaybackRate(double value) => _playbackRate = (float)value;
 
-        private volatile float _rollingSpeed = Default_Rolling_Speed; // 1 to 10
+        private volatile float _rollingSpeed = Default_Rolling_Speed;
         private double _textOpacity = 1.0;
         private Color _borderColor = Colors.Blue;
         private string _defaultFontFamilyName = Default_Font_Family_Name;
@@ -129,12 +130,9 @@ namespace BiliLite.DanmakuFrost
             }
         }
 
-        public void SetRollingSpeed(int value)
+        public void SetRollingSpeedMultiplier(double multiplier)
         {
-            if (value >= 1 && value <= 10)
-            {
-                _rollingSpeed = value * 0.02f;
-            }
+            _rollingSpeed = Default_Rolling_Speed * (float)multiplier;
         }
 
         public void SetOpacity(double value)
@@ -331,8 +329,36 @@ namespace BiliLite.DanmakuFrost
         public void RenderDanmakuItem(uint layerId, DanmakuItem danmakuItem)
         {
             if (layerId >= _renderLayerList.Length) throw new ArgumentOutOfRangeException(nameof(layerId));
-            if (_isStopped || danmakuItem == null) return;
+            if (_isStopped || danmakuItem == null || !_renderLayerList[layerId].IsEnabled) return;
             _pendingItems.Enqueue((layerId, danmakuItem));
+        }
+
+        private static int Direction(DanmakuMode mode) =>
+            mode == DanmakuMode.Rolling ? -1 : mode == DanmakuMode.ReverseRolling ? 1 : 0;
+
+        private bool TryPlace(RenderLayer layer, DanmakuRenderItem next)
+        {
+            var slots = layer.YSlotManager;
+            var bottom = _noOverlapSubtitle ? Math.Max(CanvasHeight - 100f, CanvasHeight * 0.8f) : CanvasHeight;
+            slots.Begin(CanvasWidth, next.Width, Direction(next.Mode),
+                next.Mode == DanmakuMode.Bottom ? (float?)(bottom - next.MarginBottom) : null);
+            foreach (var other in _renderLayerList)
+            {
+                if (!other.IsEnabled || (!_autoControlDensity && other != layer)) continue;
+                lock (other.RenderList)
+                {
+                    foreach (var item in other.RenderList)
+                    {
+                        if (item.Mode == DanmakuMode.Advanced || item.Mode == DanmakuMode.Subtitle) continue;
+                        var top = item.Mode == DanmakuMode.Bottom
+                            ? bottom - item.MarginBottom - item.Height - item.StartY : item.StartY;
+                        slots.Occupy(top, item.Height, Direction(item.Mode), item.X, item.Width);
+                    }
+                }
+            }
+            if (!slots.TryGetY(next.Height, out var y)) return false;
+            next.StartY = y;
+            return true;
         }
 
         private void RenderDanmakuItemCore(uint layerId, DanmakuItem danmakuItem)
@@ -351,7 +377,10 @@ namespace BiliLite.DanmakuFrost
                 return;
             }
 
-            DanmakuYSlotManager ySlotManager = _renderLayerList[layerId].YSlotManager;
+            var layer = _renderLayerList[layerId];
+            if (!layer.IsEnabled) return;
+            if (_rollingDensity > 0 && danmakuItem.Mode == DanmakuMode.Rolling && layer.RenderList.Count >= _rollingDensity)
+                return;
             DanmakuRenderItem renderItem = null;
             bool added = false;
 
@@ -366,13 +395,6 @@ namespace BiliLite.DanmakuFrost
                 if (renderItem.Mode == DanmakuMode.Unknown)
                 {
                     Logger.Log($"Ignore unknown danmaku type ({renderItem.Mode}): {renderItem.Text}");
-                    return;
-                }
-
-                if (!_autoControlDensity && _rollingDensity > 0 && renderItem.Mode == DanmakuMode.Rolling && _renderLayerList[layerId].RenderList.Count >= _rollingDensity)
-                {
-                    // Skip rendering due to _rollingDensity
-                    renderItem.Dispose();
                     return;
                 }
 
@@ -400,7 +422,10 @@ namespace BiliLite.DanmakuFrost
                         }
                     }
 
-                    // Do initial rendering
+                    // 轨道不足时不创建 GPU 图面，保留字幕和高级弹幕自己的定位规则。
+                    if (renderItem.Mode != DanmakuMode.Advanced && renderItem.Mode != DanmakuMode.Subtitle
+                        && !TryPlace(layer, renderItem)) return;
+
                     renderItem.RenderTarget = new CanvasRenderTarget(_device, renderItem.Width, renderItem.Height, _dpi);
                     using (CanvasDrawingSession drawingSession = renderItem.RenderTarget.CreateDrawingSession())
                     {
@@ -410,31 +435,11 @@ namespace BiliLite.DanmakuFrost
                             switch (renderItem.Mode)
                             {
                                 case DanmakuMode.Rolling:
-                                    {
-                                        renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out uint y);
-                                        renderItem.StartX = CanvasWidth;
-                                        renderItem.StartY = y;
-                                        break;
-                                    }
-                                case DanmakuMode.Bottom:
-                                    {
-                                        renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out uint y);
-                                        renderItem.StartY = y;
-                                        break;
-                                    }
-                                case DanmakuMode.Top:
-                                    {
-                                        renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out uint y);
-                                        renderItem.StartY = y;
-                                        break;
-                                    }
+                                    renderItem.StartX = CanvasWidth;
+                                    break;
                                 case DanmakuMode.ReverseRolling:
-                                    {
-                                        renderItem.NeedToReleaseYSlot = ySlotManager.GetY(renderItem.Id, (uint)renderItem.Height, out uint y);
-                                        renderItem.StartX = -renderItem.Width;
-                                        renderItem.StartY = y;
-                                        break;
-                                    }
+                                    renderItem.StartX = -renderItem.Width;
+                                    break;
                                 case DanmakuMode.Advanced:
                                     {
                                         if (renderItem.AlignmentMode == DanmakuAlignmentMode.Default)
@@ -551,13 +556,6 @@ namespace BiliLite.DanmakuFrost
                             }
                             renderItem.X = renderItem.StartX;
 
-                            if (_autoControlDensity && renderItem.AllowDensityControl && !renderItem.NeedToReleaseYSlot)
-                            {
-                                // Skip rendering due to _autoControlDensity
-                                renderItem.Dispose();
-                                return;
-                            }
-
                             {
                                 var bounds = textLayout.DrawBounds;
                                 var drawX = (renderItem.Width - (float)bounds.Width) / 2f - (float)bounds.X;
@@ -606,7 +604,7 @@ namespace BiliLite.DanmakuFrost
 
                 lock (_renderLayerList[layerId].RenderList)
                 {
-                    if (typographyVersion != _typographyVersion) { renderItem.Dispose(); return; }
+                    if (!layer.IsEnabled || typographyVersion != _typographyVersion) return;
                     _renderLayerList[layerId].RenderList.Add(renderItem);
                     added = true;
                 }
@@ -620,7 +618,6 @@ namespace BiliLite.DanmakuFrost
             {
                 if (!added && renderItem != null)
                 {
-                    if (renderItem.NeedToReleaseYSlot) ySlotManager.ReleaseYSlot(renderItem.Id, (uint)renderItem.StartY);
                     renderItem.Dispose();
                 }
             }
@@ -668,6 +665,7 @@ namespace BiliLite.DanmakuFrost
         public void SetLayerRenderState(uint layerId, bool render)
         {
             _renderLayerList[layerId].IsEnabled = render;
+            if (!render) _renderLayerList[layerId].Clear();
         }
 
         public void SetSubtitleLayer(uint layerId)
@@ -778,7 +776,6 @@ namespace BiliLite.DanmakuFrost
                                 if (_device.IsDeviceLost(ex.HResult)) throw;
                                 Logger.Log($"重建弹幕位图失败: {ex.Message}");
                             }
-                            if (item.NeedToReleaseYSlot) layer.YSlotManager.ReleaseYSlot(item.Id, (uint)item.StartY);
                             item.Dispose();
                             layer.RenderList.RemoveAt(i);
                         }
@@ -805,8 +802,6 @@ namespace BiliLite.DanmakuFrost
             }
             for (uint layerId = 0; layerId < _renderLayerList.Length; layerId++)
             {
-                DanmakuYSlotManager ySlotManager = _renderLayerList[layerId].YSlotManager;
-
                 List<DanmakuRenderItem> renderList = _renderLayerList[layerId].RenderList;
                 lock (renderList)
                 {
@@ -843,11 +838,6 @@ namespace BiliLite.DanmakuFrost
                                     {
                                         renderItem.X -= elapsedMs * AdjustRollingSpeedByWidth(_rollingSpeed, renderItem.Width);
                                     }
-                                    if (renderItem.NeedToReleaseYSlot && renderItem.X < CanvasWidth - renderItem.Width - 48)
-                                    {
-                                        ySlotManager.ReleaseYSlot(renderItem.Id, (uint)renderItem.StartY);
-                                        renderItem.NeedToReleaseYSlot = false;
-                                    }
                                     if (renderItem.X < -renderItem.Width)
                                     {
                                         removeItem = true;
@@ -863,10 +853,6 @@ namespace BiliLite.DanmakuFrost
                                     if (durationMs > maxDurationMs)
                                     {
                                         removeItem = true;
-                                        if (renderItem.NeedToReleaseYSlot)
-                                        {
-                                            ySlotManager.ReleaseYSlot(renderItem.Id, (uint)renderItem.StartY);
-                                        }
                                     }
 
                                     break;
@@ -876,11 +862,6 @@ namespace BiliLite.DanmakuFrost
                                     if (!sender.Paused)
                                     {
                                         renderItem.X += elapsedMs * AdjustRollingSpeedByWidth(_rollingSpeed, renderItem.Width);
-                                    }
-                                    if (renderItem.NeedToReleaseYSlot && renderItem.X > 48f)
-                                    {
-                                        ySlotManager.ReleaseYSlot(renderItem.Id, (uint)renderItem.StartY);
-                                        renderItem.NeedToReleaseYSlot = false;
                                     }
                                     if (renderItem.X >= CanvasWidth)
                                     {
@@ -1118,16 +1099,14 @@ namespace BiliLite.DanmakuFrost
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static float AdjustRollingSpeedByWidth(float rollingSpeed, float width)
         {
-            return rollingSpeed * (Math.Min(width * 0.0015f, 0.2f) + 1f);
+            return rollingSpeed * DanmakuYSlotManager.SpeedFactor(width);
         }
 
         [DebuggerDisplay("{Text} at {FirstRenderTime.TotalMilliseconds}")]
         private class DanmakuRenderItem
         {
-            public readonly uint Id;
             public readonly bool HasBorder;
             public readonly bool HasOutline;
-            public readonly bool AllowDensityControl;
             public readonly float FontSize;
             public readonly float OutlineSize;
             public readonly string FontFamilyName;
@@ -1148,7 +1127,6 @@ namespace BiliLite.DanmakuFrost
             public volatile float Height;
             public volatile float X;
             public volatile float Y;
-            public volatile bool NeedToReleaseYSlot;
 
             #region For Advanced mode
 
@@ -1195,15 +1173,11 @@ namespace BiliLite.DanmakuFrost
 
             #endregion
 
-            private static uint _nextId = 1;
-
             public DanmakuRenderItem(DanmakuItem danmakuItem)
             {
-                Id = GetNextId();
                 KeepDefinedFontSize = danmakuItem.KeepDefinedFontSize;
                 HasBorder = danmakuItem.HasBorder;
                 HasOutline = danmakuItem.HasOutline;
-                AllowDensityControl = danmakuItem.AllowDensityControl;
                 FontSize = danmakuItem.BaseFontSize;
                 OutlineSize = danmakuItem.OutlineSize;
                 FontFamilyName = danmakuItem.FontFamilyName;
@@ -1262,15 +1236,6 @@ namespace BiliLite.DanmakuFrost
                 }
             }
 
-            private static uint GetNextId()
-            {
-                if (_nextId == 0)
-                {
-                    // Avoid 0 as id value
-                    _nextId = 1;
-                }
-                return _nextId++;
-            }
         }
 
         [DebuggerDisplay("IsEnabled:{IsEnabled} Count:{RenderList.Count}")]
@@ -1284,7 +1249,7 @@ namespace BiliLite.DanmakuFrost
             public readonly List<DanmakuRenderItem> RenderList = new List<DanmakuRenderItem>();
             public readonly DanmakuYSlotManager YSlotManager = new DanmakuYSlotManager(0);
             public readonly bool RequireStrictRenderOrder;
-            public bool IsEnabled = true;
+            public volatile bool IsEnabled = true;
 
             public bool IsSubtitleLayer
             {
@@ -1330,7 +1295,6 @@ namespace BiliLite.DanmakuFrost
                     }
                     RenderList.Clear();
                 }
-                YSlotManager.Clear();
             }
 
             public void SetSubtitleLayer(bool isSubtitleLayer)

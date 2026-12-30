@@ -652,19 +652,16 @@ namespace BiliLite.Controls
                     m_danmakuController.SetOpacity(DanmuSettingOpacity.Value);
                 });
                 //弹幕最大值
-                DanmuSettingMaxNum.Value = SettingService.GetValue<double>(SettingConstants.VideoDanmaku.MAX_NUM, 0);
-                m_danmakuController.SetDensity((int)DanmuSettingMaxNum.Value);
-                DanmuSettingMaxNum.ValueChanged += async (e, args) =>
+                DanmakuNumberSettings.BindBlur(this, DanmakuMotionBlur, m_danmakuController);
+                DanmakuNumberSettings.BindLimit(this, DanmuSettingMaxNum, async limit =>
                 {
-                    SettingService.SetValue<double>(SettingConstants.VideoDanmaku.MAX_NUM, DanmuSettingMaxNum.Value);
-                    m_danmakuController.SetDensity((int)DanmuSettingMaxNum.Value);
-                    if (!m_useNsDanmaku)
+                    m_danmakuController.SetDensity(limit);
+                    if (!m_useNsDanmaku && CurrentPlayItem != null && !m_isDisposing)
                     {
-                        var segIndex = System.Convert.ToInt32(Math.Ceiling(GetCurrentPosition() / (60 * 6d)));
-                        if (segIndex <= 0) segIndex = 1;
-                        await LoadDanmaku(segIndex);
+                        await SetDanmaku();
                     }
-                };
+                });
+                m_danmakuController.SetDensity((int)DanmuSettingMaxNum.Value);
 
                 //弹幕云屏蔽等级
                 DanmuSettingShieldLevel.Value = SettingService.GetValue<int>(SettingConstants.VideoDanmaku.SHIELD_LEVEL, 0);
@@ -977,7 +974,7 @@ namespace BiliLite.Controls
             {
                 var needDistinct = DanmuSettingMerge.IsOn;
                 var level = DanmuSettingShieldLevel.Value;
-                var max = System.Convert.ToInt32(DanmuSettingMaxNum.Value);
+                var max = m_danmakuController.DanmakuViewModel.Density;
                 //云屏蔽
                 danmakus = danmakus.Where(x => x.Weight >= level);
                 //去重
@@ -1014,13 +1011,19 @@ namespace BiliLite.Controls
                     DanmuSettingDisableColorful.IsOn,
                     x => x.TextColor == Colors.White);
 
-                // 同屏密度
+                // 每秒最大数量
                 if (max > 0)
                 {
-                    // 弹幕按每秒分组，每组取前x项
-                    danmakus = danmakus.GroupBy(x => (x.StartMs / 1000) * 1000)
-                        .ToDictionary(x => (int)x.Key, x => x.ToList())
-                        .SelectMany(x => x.Value.Take(max));
+                    // 进入引擎调度队列前即丢弃超限项，不再为整段弹幕创建分组列表。
+                    var counts = new Dictionary<uint, int>();
+                    danmakus = danmakus.Where(item =>
+                    {
+                        var second = item.StartMs / 1000;
+                        counts.TryGetValue(second, out var count);
+                        if (count >= max) return false;
+                        counts[second] = count + 1;
+                        return true;
+                    });
                 }
 
                 // 保留整段数据，回退时由引擎按目标时间重新定位。
@@ -1216,7 +1219,7 @@ namespace BiliLite.Controls
             m_lastNsDanmakuSecond = currentSecond;
             for (var position = firstSecond; position <= currentSecond; position++)
             {
-                SelectNsDanmakuAndLoad(position, DanmuSettingShieldLevel.Value, DanmuSettingMerge.IsOn, (int)DanmuSettingMaxNum.Value);
+                SelectNsDanmakuAndLoad(position, DanmuSettingShieldLevel.Value, DanmuSettingMerge.IsOn, m_danmakuController.DanmakuViewModel.Density);
             }
             m_nsSeekStart = 0;
         }
@@ -1750,9 +1753,10 @@ namespace BiliLite.Controls
                 else
                 {
                     var items = BilibiliDanmakuXmlParser.GetDanmakuList(text, null, false, out _, out _, out _);
-                    m_danmakuController.Load(items);
+                    var filtered = FilterFrostDanmaku(items);
+                    m_danmakuController.Load(filtered);
                     m_loadedFrostSegment = 0;
-                    TxtDanmuCount.Text = items.Count.ToString();
+                    TxtDanmuCount.Text = filtered.Count.ToString();
                 }
             }
             catch (Exception ex)

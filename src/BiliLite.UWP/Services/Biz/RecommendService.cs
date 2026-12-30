@@ -68,11 +68,11 @@ public class RecommendService : BaseBizService
     /// 失败返回 null —— 错误已由 <see cref="BaseBizService.HandleError"/> 提示过，
     /// 调用方保留当前列表不要清空（清空会把失败放大成"首页空白"）。
     /// </returns>
-    public async Task<List<RecommendItemModel>> GetRecommendItems(string idx = "0")
+    public async Task<List<RecommendItemModel>> GetRecommendItems(string idx = "0", bool singlePage = false)
     {
         try
         {
-            return IsWebSource ? await GetWebRecommendItems(idx) : await GetAppRecommendItems(idx);
+            return IsWebSource ? await GetWebRecommendItems(idx) : await GetAppRecommendItems(idx, singlePage ? 1 : AppRequestPage);
         }
         catch (Exception ex)
         {
@@ -113,14 +113,14 @@ public class RecommendService : BaseBizService
     }
 
     /// <summary>
-    /// App 端推荐：一次请求 3 页（每页 10 条），用上一批最后一条的 idx 接力往下翻。
+    /// App 端推荐：默认请求 3 页，手动刷新时每次只取一页，达到目标后就停止。
     /// </summary>
-    private async Task<List<RecommendItemModel>> GetAppRecommendItems(string idx)
+    private async Task<List<RecommendItemModel>> GetAppRecommendItems(string idx, int pages)
     {
         var recommendItems = new List<RecommendItemModel>();
         var requestIdx = idx;
 
-        for (var i = 0; i < AppRequestPage; i++)
+        for (var i = 0; i < pages; i++)
         {
             if (i > 0) requestIdx = recommendItems.LastOrDefault()?.Idx;
             var result = await m_recommendAPI.Recommend(requestIdx).Request();

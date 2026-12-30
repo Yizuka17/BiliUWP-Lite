@@ -144,6 +144,7 @@
       <DependentUpon>ChatMessageTemplate.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\Common\CustomTabViewItem.cs" />
+    <Compile Include="Controls\DanmakuNumberSettings.cs" />
     <Compile Include="Controls\Common\DanmakuListControl.xaml.cs">
       <DependentUpon>DanmakuListControl.xaml</DependentUpon>
     </Compile>
@@ -516,6 +517,9 @@
     <Compile Include="Services\FontCatalog.cs" />
     <Compile Include="Services\CacheFolderService.cs" />
     <Compile Include="ThirdParty\DanmakuFrostMaster\*.cs" />
+    <Compile Include="..\ThirdParty\BiliLiteDanmaku\DanmakuDirectX.Shared\DanmakuYSlotManager.cs">
+      <Link>ThirdParty\DanmakuFrostMaster\DanmakuYSlotManager.cs</Link>
+    </Compile>
     <Content Include="ThirdParty\DanmakuFrostMaster\LICENSE.txt" />
     <Content Include="..\ThirdParty\BiliLiteDanmaku\LICENSE">
       <Link>ThirdParty\BiliLiteDanmaku\LICENSE</Link>

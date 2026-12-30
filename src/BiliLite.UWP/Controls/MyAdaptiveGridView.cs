@@ -86,9 +86,9 @@ namespace BiliLite.Controls
             }
         }
 
-        public void ScrollTo(double offset)
+        public void ScrollTo(double offset, bool disableAnimation = false)
         {
-            scrollViewer?.ChangeView(null, offset, null);
+            scrollViewer?.ChangeView(null, offset, null, disableAnimation);
         }
 
         public async Task ScrollRecover()

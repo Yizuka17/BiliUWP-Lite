@@ -121,7 +121,7 @@ namespace BiliLite.Services.Interfaces
         /// </summary>
         public virtual void SetSpeed(int speed)
         {
-            DanmakuViewModel.Speed = speed;
+            DanmakuViewModel.Speed = Math.Max(1, Math.Min(25, speed));
         }
 
         /// <summary>

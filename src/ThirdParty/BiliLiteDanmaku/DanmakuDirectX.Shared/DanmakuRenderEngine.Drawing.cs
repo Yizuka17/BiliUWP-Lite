@@ -50,9 +50,9 @@ namespace DanmakuDirectX
             }
 
             var layer = _layers[layerId];
+            if (!layer.IsEnabled) return;
 
-            if (!_configState.AutoControlDensity
-                && _configState.RollingDensity > 0
+            if (_configState.RollingDensity > 0
                 && item.Mode == DanmakuMode.Rolling
                 && layer.Items.Count >= _configState.RollingDensity)
             {
@@ -75,7 +75,6 @@ namespace DanmakuDirectX
             var renderItem = _pool.Count > 0 ? _pool.Pop() : new RenderItem();
             renderItem.Reset();
             renderItem.Item = item;
-            renderItem.Id = (uint)item.Text.GetHashCode();
             renderItem.FontSize = fontSize;
             renderItem.BitmapOffset = outlineSize;
             renderItem.Key = new TextureKey(
@@ -117,32 +116,19 @@ namespace DanmakuDirectX
                 return;
             }
 
-            var slotHeight = (uint)Math.Max(1f, Math.Ceiling(renderItem.Height));
-
             switch (item.Mode)
             {
                 case DanmakuMode.Rolling:
-                    renderItem.NeedToReleaseYSlot = layer.YSlotManager.GetY(renderItem.Id, slotHeight, out uint yRolling);
-                    renderItem.StartX = _canvasWidth;
-                    renderItem.StartY = yRolling;
-                    break;
-
-                case DanmakuMode.Bottom:
-                    renderItem.NeedToReleaseYSlot = layer.YSlotManager.GetY(renderItem.Id, slotHeight, out uint yBottom);
-                    renderItem.StartX = 0f;
-                    renderItem.StartY = yBottom;
-                    break;
-
-                case DanmakuMode.Top:
-                    renderItem.NeedToReleaseYSlot = layer.YSlotManager.GetY(renderItem.Id, slotHeight, out uint yTop);
-                    renderItem.StartX = 0f;
-                    renderItem.StartY = yTop;
-                    break;
-
                 case DanmakuMode.ReverseRolling:
-                    renderItem.NeedToReleaseYSlot = layer.YSlotManager.GetY(renderItem.Id, slotHeight, out uint yReverse);
-                    renderItem.StartX = -renderItem.Width;
-                    renderItem.StartY = yReverse;
+                case DanmakuMode.Top:
+                case DanmakuMode.Bottom:
+                    if (!TryPlace(layer, renderItem))
+                    {
+                        ReturnToPool(renderItem);
+                        return;
+                    }
+                    if (item.Mode == DanmakuMode.Rolling) renderItem.StartX = _canvasWidth;
+                    if (item.Mode == DanmakuMode.ReverseRolling) renderItem.StartX = -renderItem.Width;
                     break;
 
                 case DanmakuMode.Subtitle:
@@ -157,17 +143,6 @@ namespace DanmakuDirectX
 
             renderItem.X = renderItem.StartX;
             renderItem.Y = renderItem.StartY;
-
-            if (_configState.AutoControlDensity
-                && item.AllowDensityControl
-                && !renderItem.NeedToReleaseYSlot
-                && (item.Mode == DanmakuMode.Rolling || item.Mode == DanmakuMode.ReverseRolling))
-            {
-                // GetY 没抢到槽位（返回的是随机 Y），开启密度控制时直接丢弃这条。
-                LogDrop("Y 槽位已满（AutoControlDensity 开启）", item);
-                ReturnToPool(renderItem);
-                return;
-            }
 
             layer.Items.Add(renderItem);
             _dirty = true;
@@ -211,6 +186,34 @@ namespace DanmakuDirectX
             }
 
             return text.Length <= 40 ? text : text.Substring(0, 40) + "…";
+        }
+
+        private static int Direction(DanmakuMode mode) =>
+            mode == DanmakuMode.Rolling ? -1 : mode == DanmakuMode.ReverseRolling ? 1 : 0;
+
+        private bool TryPlace(RenderLayer layer, RenderItem next)
+        {
+            var slots = layer.YSlotManager;
+            var bottom = _configState.NoOverlapSubtitle
+                ? Math.Max(_canvasHeight - 100f, _canvasHeight * 0.8f) : _canvasHeight;
+            slots.Begin(_canvasWidth, next.Width, Direction(next.Item.Mode),
+                next.Item.Mode == DanmakuMode.Bottom ? (float?)(bottom - next.Item.MarginBottom) : null);
+            foreach (var other in _layers)
+            {
+                if (!other.IsEnabled || (!_configState.AutoControlDensity && other != layer)) continue;
+                foreach (var item in other.Items)
+                {
+                    var mode = item.Item.Mode;
+                    if (mode == DanmakuMode.Advanced || mode == DanmakuMode.Subtitle) continue;
+                    var top = mode == DanmakuMode.Bottom
+                        ? bottom - item.Item.MarginBottom - item.Height - item.StartY : item.StartY;
+                    slots.Occupy(top - item.BitmapOffset, item.Height + 2 * item.BitmapOffset,
+                        Direction(mode), item.X, item.Width);
+                }
+            }
+            if (!slots.TryGetY(next.Height + 2 * next.BitmapOffset, out var y)) return false;
+            next.StartY = y + next.BitmapOffset;
+            return true;
         }
 
         private void ReturnToPool(RenderItem renderItem)

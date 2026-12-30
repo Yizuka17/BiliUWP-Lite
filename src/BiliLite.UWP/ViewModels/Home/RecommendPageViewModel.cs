@@ -44,6 +44,7 @@ namespace BiliLite.ViewModels.Home
         /// 只用来识别"用户中途切换了推荐来源" —— 那种情况下旧列表与旧游标都要作废，见 GetRecommend。
         /// </summary>
         private bool? m_itemsFromWeb;
+        private Task m_loadMoreTask = Task.CompletedTask;
 
         #endregion
 
@@ -56,15 +57,12 @@ namespace BiliLite.ViewModels.Home
             m_recommendApi = new RecommendAPI();
             m_followApi = new FollowAPI();
             Banner = new ObservableCollection<RecommendBannerItemModel>();
-            RefreshCommand = new RelayCommand(Refresh);
             LoadMoreCommand = new RelayCommand(LoadMore);
         }
 
         #endregion
 
         #region Properties
-
-        public ICommand RefreshCommand { get; private set; }
 
         public ICommand LoadMoreCommand { get; private set; }
 
@@ -111,13 +109,8 @@ namespace BiliLite.ViewModels.Home
 
                 var idx = Items.LastOrDefault()?.Idx;
 
-                if (string.IsNullOrEmpty(idx))
-                {
-                    await GetRecommend();
-                    return;
-                }
-
-                await GetRecommend(idx);
+                m_loadMoreTask = GetRecommend(string.IsNullOrEmpty(idx) ? "0" : idx);
+                await m_loadMoreTask;
             }
             catch (Exception ex)
             {
@@ -154,6 +147,47 @@ namespace BiliLite.ViewModels.Home
 
         #region Public Methods
 
+        private static string CardKey(RecommendItemModel item) =>
+            $"{item.CardGoto}:{item.Param ?? item.Idx}";
+
+        private List<RecommendItemModel> FilterPage(List<RecommendItemModel> page)
+        {
+            var banner = page.FirstOrDefault(x => x.CardGoto == "banner");
+            if (banner != null) LoadBanner(banner);
+            page.RemoveAll(x => x.CardGoto == "banner" || x.AdInfo != null);
+            return m_contentFilterService.FilterRecommendItems(page);
+        }
+
+        private async Task<List<RecommendItemModel>> CollectRefreshAsync(bool useWeb, bool keep)
+        {
+            var target = RecommendationRefresh.NormalizeCount(SettingService.GetValue(
+                SettingConstants.UI.RECOMMEND_REFRESH_COUNT, RecommendationRefresh.DefaultCount));
+            var existing = keep ? Items.Where(x => !x.IsRefreshMarker).Select(CardKey) : Enumerable.Empty<string>();
+            // 每页约 10 条（App）或 30 条（网页）。给过滤和去重留出额外页数，避免空转。
+            var pageSize = useWeb ? RecommendAPI.WebPageSize : 10;
+            var maxPages = (target + pageSize - 1) / pageSize + (useWeb ? 3 : 6);
+            var cursor = "0";
+            var requested = new HashSet<string>();
+            var pages = 0;
+            async Task<List<RecommendItemModel>> NextPage()
+            {
+                if (useWeb != m_recommendService.IsWebSource || string.IsNullOrEmpty(cursor)) return null;
+                if (!useWeb && !requested.Add(cursor)) return null;
+                var page = await m_recommendService.GetRecommendItems(cursor, singlePage: true);
+                if (page == null || useWeb != m_recommendService.IsWebSource) return null;
+                pages++;
+                // 网页版自己维护翻页状态；App 必须取过滤前的游标，哪怕最后一张卡被过滤掉。
+                cursor = useWeb ? "1" : page.LastOrDefault()?.Idx;
+                return FilterPage(page);
+            }
+
+            var result = await RecommendationRefresh.CollectAsync<RecommendItemModel>(target, maxPages, existing, CardKey, NextPage);
+            _logger.Debug($"首页刷新 source={(useWeb ? "web" : "app")} pages={pages} target={target} added={result.Count}");
+            if (result.Count == 0 && pages > 0 && useWeb == m_recommendService.IsWebSource)
+                NotificationShowExtensions.ShowMessageToast("暂时没有新的推荐");
+            return result;
+        }
+
         public async Task GetRecommend(string idx = "0", bool replace = false, bool prepend = false)
         {
             try
@@ -166,38 +200,24 @@ namespace BiliLite.ViewModels.Home
                 var useWeb = m_recommendService.IsWebSource;
                 var sourceChanged = m_itemsFromWeb.HasValue && m_itemsFromWeb.Value != useWeb;
 
-                // 拉取与解析在业务服务里, 这里只拿整理好的条目
-                var recommendItems = await m_recommendService.GetRecommendItems(sourceChanged ? "0" : idx);
-
-                // 失败时服务已经提示过: 保持现有列表不动, 别把失败放大成"首页空白"
-                if (recommendItems == null) return;
-
-                // 拿到新来源的内容之后, 才丢掉旧列表(失败时旧列表还在, 用户可以继续看)
-                if (sourceChanged) Items = null;
+                var keep = Items != null && !replace && !sourceChanged;
+                List<RecommendItemModel> recommendItems;
+                if (prepend)
+                {
+                    recommendItems = await CollectRefreshAsync(useWeb, keep);
+                    if (recommendItems.Count == 0) return;
+                }
+                else
+                {
+                    var page = await m_recommendService.GetRecommendItems(sourceChanged ? "0" : idx);
+                    if (page == null) return;
+                    recommendItems = FilterPage(page);
+                }
+                if (useWeb != m_recommendService.IsWebSource) return;
                 m_itemsFromWeb = useWeb;
 
-                var banner = recommendItems.FirstOrDefault(x => x.CardGoto == "banner");
-                if (banner != null)
+                foreach (var item in recommendItems)
                 {
-                    //处理banner
-                    LoadBanner(banner);
-                    recommendItems.Remove(banner);
-                }
-                for (var i = recommendItems.Count - 1; i >= 0; i--)
-                {
-                    if (recommendItems[i].ShowAd)
-                    {
-                        recommendItems.Remove(recommendItems[i]);
-                        continue;
-                    }
-
-                    if (recommendItems[i].AdInfo != null && recommendItems[i].AdInfo.CreativeContent == null)
-                    {
-                        recommendItems.Remove(recommendItems[i]);
-                        continue;
-                    }
-
-                    var item = recommendItems[i];
                     if (item.ThreePointV2 != null && item.ThreePointV2.Count > 0 && item.CardGoto == "av")
                     {
                         item.ThreePointV2.Insert(1, new RecommendThreePointV2ItemModel()
@@ -269,18 +289,21 @@ namespace BiliLite.ViewModels.Home
                     }
                 }
 
-                recommendItems = m_contentFilterService.FilterRecommendItems(recommendItems);
-                var items = new ObservableCollection<RecommendItemModel>(recommendItems);
-
-                if (Items == null || replace)
+                if (!keep)
                 {
-                    Items = items;
-                    //await GetRecommend(items.LastOrDefault().idx);
+                    Items = new ObservableCollection<RecommendItemModel>(recommendItems);
+                }
+                else if (prepend)
+                {
+                    // 离屏合并后只替换一次绑定列表，避免每插入一条都触发布局。
+                    var combined = Items.ToList();
+                    RecommendationRefresh.Merge(combined, recommendItems, CardKey, x => x.IsRefreshMarker,
+                        () => new RecommendItemModel { IsRefreshMarker = true, Title = "上次刷新位置" }, true);
+                    Items = new ObservableCollection<RecommendItemModel>(combined);
                 }
                 else
                 {
-                    RecommendationRefresh.Merge(Items, items, x => $"{x.CardGoto}:{x.Param ?? x.Idx}",
-                        x => x.IsRefreshMarker, () => new RecommendItemModel { IsRefreshMarker = true, Title = "上次刷新位置" }, prepend);
+                    RecommendationRefresh.Merge(Items, recommendItems, CardKey, x => x.IsRefreshMarker, null, false);
                 }
             }
             catch (Exception ex)
@@ -300,16 +323,15 @@ namespace BiliLite.ViewModels.Home
             }
         }
 
-        public async void Refresh() => await RefreshAsync();
-
         public async Task RefreshAsync()
         {
+            // 从列表底部发起刷新时，先等正在翻页的请求结束，避免并发改写游标。
+            await m_loadMoreTask;
             if (Loading)
             {
                 NotificationShowExtensions.ShowMessageToast("正在加载中....");
                 return;
             }
-            // Banner = null;
             await GetRecommend(replace: !SettingService.GetValue(SettingConstants.UI.KEEP_RECOMMEND_ON_REFRESH, true), prepend: true);
         }
 

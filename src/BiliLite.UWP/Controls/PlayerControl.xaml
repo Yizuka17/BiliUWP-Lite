@@ -189,7 +189,7 @@
                                         StepFrequency="0.05"
                                         Value="{x:Bind Path=m_danmakuController.DanmakuViewModel.SizeZoom, Mode=OneWay}" />
                                     <TextBlock Margin="0,4,0,0">
-                                        弹幕速度<Run Text="{x:Bind Path=m_danmakuController.DanmakuViewModel.Speed, Mode=OneWay, Converter={StaticResource NumberToStringConvert}}" /></TextBlock>
+                                        弹幕速度 <Run Text="{x:Bind Path=m_danmakuController.DanmakuViewModel.SpeedLabel, Mode=OneWay}" /></TextBlock>
                                     <Slider
                                         x:Name="DanmuSettingSpeed"
                                         Maximum="25"
@@ -212,14 +212,10 @@
                                         Minimum="0"
                                         StepFrequency="4"
                                         Value="0" />
-                                    <TextBlock Margin="0,4,0,0">
-                                        弹幕同屏密度(0为不限制)<Run Text="{x:Bind Path=DanmuSettingMaxNum.Value, Mode=OneWay, Converter={StaticResource NumberToStringConvert}}" /></TextBlock>
-                                    <Slider
-                                        x:Name="DanmuSettingMaxNum"
-                                        Maximum="50"
-                                        Minimum="0"
-                                        StepFrequency="1"
-                                        Value="0" />
+                                    <muxc:NumberBox x:Name="DanmuSettingMaxNum" Margin="0,4,0,8"
+                                        Header="弹幕每秒最大数量（0 不限制）" SpinButtonPlacementMode="Inline" />
+                                    <muxc:NumberBox x:Name="DanmakuMotionBlur" Margin="0,4,0,8"
+                                        Header="省电模式水平模糊（0–100）" SmallChange="5" SpinButtonPlacementMode="Inline" />
                                     <TextBlock Margin="0,4,0,0">
                                         弹幕字体
                                     </TextBlock>
