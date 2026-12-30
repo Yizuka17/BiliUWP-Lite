@@ -233,19 +233,19 @@ namespace NSDanmaku.Controls
             return base.MeasureOverride(availableSize);
         }
 
+        private double rowZoom;
+        private double rowHeight;
+
         private void SetRows(double height)
         {
-
-            var txt = new TextBlock() {
-                Text="测试test",
-                FontSize=25*DanmakuSizeZoom,
-            };
-            txt.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var rowHieght = txt.DesiredSize.Height;
-
-
-
-            int num = Convert.ToInt32(height / rowHieght);
+            if (rowHeight <= 0 || rowZoom != DanmakuSizeZoom)
+            {
+                rowZoom = DanmakuSizeZoom;
+                var txt = new TextBlock { Text = "测试test", FontSize = 25 * rowZoom };
+                txt.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                rowHeight = txt.DesiredSize.Height;
+            }
+            int num = Convert.ToInt32(height / rowHeight);
             if (grid_Top.RowDefinitions.Count == num && grid_Bottom.RowDefinitions.Count == num &&
                 grid_Scroll.RowDefinitions.Count == num) return;
 
@@ -281,7 +281,7 @@ namespace NSDanmaku.Controls
             return -1;
         }
 
-        private readonly Dictionary<int, List<Grid>> rollingRows = new Dictionary<int, List<Grid>>();
+        private readonly Dictionary<int, List<ActiveAnimation>> rollingRows = new Dictionary<int, List<ActiveAnimation>>();
 
         private void AddRollingItem(Grid item)
         {
@@ -298,9 +298,8 @@ namespace NSDanmaku.Controls
             item.RenderTransform = new TranslateTransform { X = gv.ActualWidth };
             grid_Scroll.Children.Add(item);
             if (!rollingRows.TryGetValue(row, out var items))
-                rollingRows[row] = items = new List<Grid>();
-            items.Add(item);
-            StartRollingAnimation(item, measuredWidth);
+                rollingRows[row] = items = new List<ActiveAnimation>();
+            items.Add(StartRollingAnimation(item, measuredWidth));
         }
 
         public bool CanPlaceRollingItem(double width) =>
@@ -310,6 +309,7 @@ namespace NSDanmaku.Controls
         {
             var width = grid_Scroll.ActualWidth;
             var max = grid_Scroll.RowDefinitions.Count*DanmakuArea;
+            var now = animationClock.Elapsed;
 
             for (int i = 0; i < max; i++)
             {
@@ -319,10 +319,12 @@ namespace NSDanmaku.Controls
                     return i;
                 }
 
-                var lastItem = items[items.Count - 1];
+                var lastAnimation = items[items.Count - 1];
+                var lastItem = lastAnimation.Item;
                 var lastWidth = lastItem.Width > 0 ? lastItem.Width : lastItem.DesiredSize.Width;
                 if (lastWidth <= 0) continue;
-                var lastX = (lastItem.RenderTransform as TranslateTransform).X;
+                // 合成器位移不会写回 XAML 属性，按同一播放时钟计算行内间距。
+                var lastX = lastAnimation.RollingX(now);
 
                 // 既要能完整入场，也要给前一条留出完全退场的时间。
                 var remaining = lastX + lastWidth;

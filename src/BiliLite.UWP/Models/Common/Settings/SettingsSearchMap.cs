@@ -140,6 +140,7 @@ namespace BiliLite.Models.Common.Settings
             { "弹幕顶部距离", "VideoDanmakuSettings:numDanmakuTopMargin" },
             { "弹幕每秒最大数量", "VideoDanmakuSettings:numDanmakuMaxNum" },
             { "省电模式弹幕水平模糊", "VideoDanmakuSettings:DanmakuMotionBlur" },
+            { "省电模式弹幕帧率", "VideoDanmakuSettings:DanmakuPowerSavingFrameRate" },
             { "弹幕屏蔽", "VideoDanmakuSettings:DanmuSettingSyncWords" },
             { "关键词屏蔽", "VideoDanmakuSettings:DanmuSettingTxtWord" },
             { "正则屏蔽", "VideoDanmakuSettings:DanmuSettingTxtRegex" },

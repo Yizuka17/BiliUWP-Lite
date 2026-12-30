@@ -28,13 +28,29 @@ namespace BiliLite.Controls
             ns?.SetMotionBlurStrength((int)box.Value);
         }
 
-        private static void Bind(FrameworkElement owner, NumberBox box, string key, int fallback, int maximum, Action<int> changed)
+        public static void BindFrameRate(FrameworkElement owner, NumberBox box, IDanmakuController controller = null)
         {
-            int Normalize(double value) => double.IsNaN(value) ? fallback : (int)Math.Max(0, Math.Min(maximum, value));
+            if (controller != null && !(controller is NsDanmakuController))
+            {
+                box.Visibility = Visibility.Collapsed;
+                return;
+            }
+            var ns = controller as NsDanmakuController;
+            Bind(owner, box, SettingConstants.VideoDanmaku.POWER_SAVING_FRAME_RATE,
+                SettingConstants.VideoDanmaku.DEFAULT_POWER_SAVING_FRAME_RATE,
+                SettingConstants.VideoDanmaku.MAX_POWER_SAVING_FRAME_RATE,
+                value => ns?.SetPowerSavingFrameRate(value), minimum: 30);
+            ns?.SetPowerSavingFrameRate((int)box.Value);
+        }
+
+        private static void Bind(FrameworkElement owner, NumberBox box, string key, int fallback, int maximum,
+            Action<int> changed, int minimum = 0)
+        {
+            int Normalize(double value) => double.IsNaN(value) ? fallback : (int)Math.Max(minimum, Math.Min(maximum, value));
             int Read() => Normalize(SettingService.GetValue<double>(key, fallback));
 
             var current = Read();
-            box.Minimum = 0;
+            box.Minimum = minimum;
             box.Maximum = maximum;
             box.Value = current;
             box.ValueChanged += (_, args) =>

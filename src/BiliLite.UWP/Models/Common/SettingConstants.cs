@@ -722,6 +722,10 @@ namespace BiliLite.Models.Common
             [SettingKey(typeof(double))]
             public const string MOTION_BLUR = "NsDanmakuMotionBlur";
             public const int DEFAULT_MOTION_BLUR = 60;
+            [SettingKey(typeof(double))]
+            public const string POWER_SAVING_FRAME_RATE = "NsDanmakuPowerSavingFrameRate";
+            public const int DEFAULT_POWER_SAVING_FRAME_RATE = 30;
+            public const int MAX_POWER_SAVING_FRAME_RATE = 60;
             /// <summary>
             /// 弹幕云屏蔽等级
             /// </summary>

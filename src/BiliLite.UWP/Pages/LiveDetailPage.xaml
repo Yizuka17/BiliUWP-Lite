@@ -805,6 +805,8 @@
                                                             Minimum="1"
                                                             StepFrequency="1"
                                                             Value="{x:Bind Path=m_danmakuController.DanmakuViewModel.Speed, Mode=OneWay}" />
+                                                        <muxc:NumberBox x:Name="DanmakuPowerSavingFrameRate" Margin="0,4,0,8"
+                                                            Header="省电模式帧率（30–60 FPS）" SmallChange="5" SpinButtonPlacementMode="Inline" />
                                                         <muxc:NumberBox x:Name="DanmakuMotionBlur" Margin="0,4,0,8"
                                                             Header="省电模式水平模糊（0–100）" SmallChange="5" SpinButtonPlacementMode="Inline" />
                                                         <TextBlock Margin="0,4,0,0">

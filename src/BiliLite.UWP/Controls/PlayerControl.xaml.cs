@@ -652,6 +652,7 @@ namespace BiliLite.Controls
                     m_danmakuController.SetOpacity(DanmuSettingOpacity.Value);
                 });
                 //弹幕最大值
+                DanmakuNumberSettings.BindFrameRate(this, DanmakuPowerSavingFrameRate, m_danmakuController);
                 DanmakuNumberSettings.BindBlur(this, DanmakuMotionBlur, m_danmakuController);
                 DanmakuNumberSettings.BindLimit(this, DanmuSettingMaxNum, async limit =>
                 {

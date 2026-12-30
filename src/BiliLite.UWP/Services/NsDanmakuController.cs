@@ -31,6 +31,7 @@ namespace BiliLite.Services
         private int m_renderStyle = 2;
         private Danmaku m_danmakuControl;
         private bool m_paused;
+        private int m_powerSavingFrameRate = SettingConstants.VideoDanmaku.DEFAULT_POWER_SAVING_FRAME_RATE;
         private int m_motionBlurFrameRate;
         private int m_motionBlurStrength;
         private int m_renderBatchVersion;
@@ -338,10 +339,17 @@ namespace BiliLite.Services
             m_danmakuControl?.ResumeDanmaku();
         }
 
+        public void SetPowerSavingFrameRate(int value)
+        {
+            if (m_powerSavingFrameRate == value) return;
+            m_powerSavingFrameRate = value;
+            RefreshPowerMode();
+        }
+
         public override void RefreshPowerMode()
         {
             if (DanmakuViewModel.IsHide || m_danmakuControl == null) return;
-            var frameRate = DanmakuPowerMode.FrameRate;
+            var frameRate = DanmakuPowerMode.IsSavingPower ? m_powerSavingFrameRate : 60;
             m_danmakuControl.SetFrameRateLimit(frameRate);
             SetMotionBlurFrameRate(m_paused || frameRate >= 60 ? 0 : frameRate);
         }

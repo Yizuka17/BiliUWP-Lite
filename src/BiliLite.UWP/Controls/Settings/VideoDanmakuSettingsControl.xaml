@@ -88,7 +88,12 @@
                 Value="0" />
         </controls:SettingsCard>
 
-        <controls:SettingsCard Header="省电模式弹幕水平模糊" Description="仅 NSDanmaku 的 30 帧滚动弹幕生效。范围 0–100，默认 60，0 关闭。暂停和 60 帧时保持清晰。">
+        <controls:SettingsCard Header="省电模式弹幕帧率" Description="NSDanmaku 在使用电池或开启节能模式时生效。默认 30 FPS，最高 60 FPS。提高帧率会增加耗电。">
+            <controls1:NumberBox x:Name="DanmakuPowerSavingFrameRate" Width="200" SmallChange="5"
+                AutomationProperties.Name="省电模式弹幕帧率" SpinButtonPlacementMode="Inline" />
+        </controls:SettingsCard>
+
+        <controls:SettingsCard Header="省电模式弹幕水平模糊" Description="仅 NSDanmaku 在省电模式下低于 60 FPS 的滚动弹幕生效。范围 0–100，默认 60，0 关闭。暂停时保持清晰。">
             <controls1:NumberBox x:Name="DanmakuMotionBlur" Width="200" SmallChange="5"
                 AutomationProperties.Name="省电模式弹幕水平模糊" SpinButtonPlacementMode="Inline" />
         </controls:SettingsCard>

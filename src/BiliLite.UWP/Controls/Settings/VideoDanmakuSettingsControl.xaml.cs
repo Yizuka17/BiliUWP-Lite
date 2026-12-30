@@ -66,6 +66,7 @@ namespace BiliLite.Controls.Settings
             });
             //弹幕最大数量
             DanmakuNumberSettings.BindLimit(this, numDanmakuMaxNum);
+            DanmakuNumberSettings.BindFrameRate(this, DanmakuPowerSavingFrameRate);
             DanmakuNumberSettings.BindBlur(this, DanmakuMotionBlur);
 
             SwitchDanmakuDebugMode.IsOn = SettingService.GetValue(SettingConstants.VideoDanmaku.DANMAKU_DEBUG_MODE, false);

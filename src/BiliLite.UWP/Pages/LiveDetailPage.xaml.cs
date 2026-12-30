@@ -713,6 +713,7 @@ namespace BiliLite.Pages
                 m_danmakuController.SetFontZoom(DanmuSettingFontZoom.Value);
             });
             //弹幕速度
+            DanmakuNumberSettings.BindFrameRate(this, DanmakuPowerSavingFrameRate, m_danmakuController);
             DanmakuNumberSettings.BindBlur(this, DanmakuMotionBlur, m_danmakuController);
             m_danmakuController.SetSpeed(SettingService.GetValue<int>(SettingConstants.Live.SPEED, 10));
             DanmuSettingSpeed.ValueChanged += new RangeBaseValueChangedEventHandler((e, args) =>
